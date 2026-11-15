@@ -55,7 +55,7 @@
     },
     {
       "id": "story", "name": "Story", "type": "spoken",
-      "settings": { "speaker": "kathy", "gain": 0.55, "room": 0.3 },
+      "settings": { "speaker": "", "gain": 0.55, "room": 0.3 },
       "patterns": { "passage": { "way": "passage", "text": "vocab:machine" } },
       "clips": [ { "section": "Break", "pattern": "passage" } ]
     }

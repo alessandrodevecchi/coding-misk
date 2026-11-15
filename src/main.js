@@ -32,7 +32,8 @@ const today = () => new Date().toISOString().slice(0, 10);
 const stamp = (o, fresh = false) => { if (fresh || !o.created) o.created = today(); if (fresh || !o.appVersion) o.appVersion = APP_VERSION; return o; };
 import { validateSong } from './song/validate.js';
 import { cropCode } from './song/crop.js';
-import { FORMAT, VERSION, SETTING_FIELDS, SECTION_DEFAULTS, VISUALS, VOICE_DEFAULT, VOICE_STYLES, styleOf, fromScenes, clipState } from './song/format.js';
+import { VOICES_FOLDED, voicesFolded, voicesFoldSummary } from './radio/song-controls.js';
+import { FORMAT, VERSION, SETTING_FIELDS, SECTION_DEFAULTS, VISUALS, VOICE_DEFAULT, VOICE_STYLES, voiceFxValue, styleOf, fromScenes, clipState } from './song/format.js';
 import { DEVICES, deviceArgs, newDevice, choiceLabel } from './song/rack.js';
 import { createRadio, usableRecipes } from './radio/radio.js';
 import { inventStyle } from './endless/style-maker.js';
@@ -3266,13 +3267,23 @@ const songSpoken = () => T.tracks.find(x => x.type === 'spoken') || null;
 const VOICE_FOLDS = 'coding-misk-voice-folds';
 const foldOpen = id => !!(store.get(VOICE_FOLDS, {}) || {})[id];
 document.addEventListener('toggle', e => {
-  const d = e.target; if (!d || !d.dataset || !d.dataset.vfold) return;
+  const d = e.target; if (!d || !d.dataset) return;
+  // a whole Voices group (voices-pick): open by default, its closed state kept per view
+  if (d.dataset.vgroup) {
+    const g = store.get(VOICES_FOLDED, {}) || {};
+    if (d.open) delete g[d.dataset.vgroup]; else g[d.dataset.vgroup] = true;
+    store.set(VOICES_FOLDED, g);
+    return;
+  }
+  if (!d.dataset.vfold) return;
   // (parts folded because the Live build is off keep the state the user left them in)
   if (d.closest('.no-live')) return;
   const f = store.get(VOICE_FOLDS, {}) || {};
   if (d.open) f[d.dataset.vfold] = true; else delete f[d.dataset.vfold];
   store.set(VOICE_FOLDS, f);
 }, true);
+// (the Voices fold of Compose opens as it was left, voices-pick)
+if ($('#live-voices-fold')) $('#live-voices-fold').open = !voicesFolded('compose-voices');
 function drawPart(box, sig, html, sync = null) {
   if (!box) return;
   if (box.dataset.sig === sig) { if (sync) sync(box); return; }
@@ -3327,8 +3338,15 @@ function vinstSongHtml(sp, off) {
   return `<p class="hint muted small">${esc(t('vinstSongHint2'))} <button class="plain link" data-vinst-open="${ti}">${esc(t('vinstOpenTrack'))}</button></p>${voicePanel(trackVoice(sp), { t, esc, mode: 'track', track: sp.id, only: 'main', off })}`;
 }
 // the Voce: traccia block: title row with its switch (the track's mute), presets, the folded Phrases and Sound parts
+// the Voices fold's closed head (voices-pick): whether the narrator speaks and the voice track plays
+function composeVoicesSum() {
+  const el = $('#live-voices-sum'), row = $('#live-narrator-row'); if (!el || !row) return;
+  const sp = songSpoken(), text = voicesFoldSummary(!row.classList.contains('off'), sp ? !sp.mute : null, t);
+  if (el.textContent !== text) el.textContent = text;
+}
 function renderSongVoice() {
   const box = $('#live-vinst'); if (!box) return;
+  composeVoicesSum();
   const sp = songSpoken();
   if (!sp) {
     box.classList.remove('off');
@@ -3461,7 +3479,9 @@ async function hearLine({ text, lang, speaker = '', settings = null, temp = fals
   const v = { ...VOICE_DEFAULT, ...(settings || {}) };
   try {
     const ctx = globalThis.getAudioContext();
-    globalThis.superdough({ s: s.b, n: s.n, gain: v.gain, speed: v.tempo, ...(v.cutoff < 18000 ? { cutoff: v.cutoff } : {}), ...(v.hpf > 0 ? { hcutoff: v.hpf } : {}), ...(v.drive > 0 ? { distort: v.drive } : {}), ...(v.room > 0 ? { room: v.room } : {}), ...(v.delay > 0 ? { delay: v.delay, delaytime: 0.25, delayfeedback: 0.4 } : {}), orbit: 12 }, ctx.currentTime + 0.05, 4);
+    // (the chain the radio and Compose write, voiceFxValue: pitch and tempo with the phase vocoder, the delay on 3/16 of
+    // a cycle at the default tempo; postgain as the code's, voices-pick)
+    globalThis.superdough({ s: s.b, n: s.n, ...voiceFxValue(v), postgain: v.gain, orbit: 12 }, ctx.currentTime + 0.1, 4, DEFAULT.bpm / 240);
   } catch (e) { toast(t('phNoSample')); }
 }
 // the kind and tag of a narrator line the user wrote (D2): explaining, the step's moment; poetic, the entering track

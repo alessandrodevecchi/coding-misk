@@ -2096,7 +2096,7 @@ export function createRadio({ root, t, tx, esc, store, options, recipes, player,
           <label class="ctrl" ${tip('radioIncomingTip')}><span class="lbl">${esc(t('radioIncoming'))}</span><select id="radio-incoming" data-no-knob>${['profile', 'hidden', 'visible'].map(k => `<option value="${k}"${opts.incoming === k ? ' selected' : ''}>${esc(t(`incoming:${k}`))}</option>`).join('')}</select></label>
         </div>
         <div class="radio-length">${lengthChips(sc)}<p class="hint muted small" id="radio-length-line">${esc(t(hasLength(opts.length) ? 'radioLenOn' : 'radioLenOff'))}</p>${ctl.freed ? `<p class="hint muted small" id="radio-target-off">${esc(t('radioTargetOff'))}</p>` : ''}</div>
-        ${voicesGroup(sc, { talkKnob: slider('talk', 'radioTalk', 'tipTalk'), vfold })}
+        ${voicesGroup(sc, { talkKnob: slider('talk', 'radioTalk', 'tipTalk'), vfold, foldGroup: true })}
         ${opts.profile === 'custom' ? customPanel(sc, { open: customOpen, ...radioCustomC() }) : ''}
         <p class="hint muted">${esc(t('radioNextHint'))}</p>
         <div class="radio-seed">

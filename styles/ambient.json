@@ -136,7 +136,6 @@
   },
   "voice": {
     "speakers": [
-      "kathy",
       ""
     ],
     "gain": 0.28,
@@ -165,7 +164,7 @@
     "weight": 0.3,
     "ways": { "passage": 2, "refrain": 1 },
     "vocab": "calm",
-    "speakers": ["albert"],
+    "speakers": ["rocko"],
     "lines": {
       "passage": [
         { "en": "The water is slow today. Let the light come in.", "it": "L'acqua è lenta oggi. Lascia entrare la luce." }

@@ -3,7 +3,7 @@
 //   { "at": 8, "add": "bass", "say": "more bass" }
 // The state at a bar is the song with every step up to that bar applied, so seeking, pausing and the code
 // shown in the editor always agree. Tracks named by an "add" step are silent before it; the others play from the start.
-import { SETTING_FIELDS, VOICE_DEFAULT } from './format.js';
+import { SETTING_FIELDS, VOICE_DEFAULT, voiceFxCode } from './format.js';
 import { DEVICES, checkRack, rackCode } from './rack.js';
 import { spokenBars, narratorStyle, poeticLine, movementLine, enteringTrack, placeSpoken, lineTexts, lineSounds, lineBank, lineEntries, withNarratorStyle, sampleSeconds, barSeconds, spokenContext, MAX_WORDS } from './spoken.js';
 import { kindOf, outranks, perBar, applyExclusive } from './speakers.js';
@@ -206,11 +206,13 @@ export function annotate(code, song, upTo, lang) {
 // the voice track a step speaks with: the one named by "voice", otherwise the first voice track (none: default settings)
 // the speakers and the languages each speaks (macOS system voices, real-voices D1); '' is the default voice (Samantha in
 // English, Alice in Italian). tools/voice-sample.mjs keeps a copy of this table (check:spoken asserts they agree).
-// siri4 (#82) speaks Italian only, with the macOS system voice (see SYSTEM_SPEAKERS in tools/voice-sample.mjs).
-export const SPEAKER_LANGS = { albert: ['en'], fred: ['en'], junior: ['en'], kathy: ['en'], siri4: ['it'] };
+// siri4 (#82) speaks Italian only, with the macOS system voice (see SYSTEM_SPEAKERS in tools/voice-sample.mjs); rocko
+// (voices-pick, #82) speaks both languages, with the system voices "Rocko (English (US))" and "Rocko (Italian (Italy))".
+export const SPEAKER_LANGS = { fred: ['en'], rocko: ['en', 'it'], siri4: ['it'] };
 export const SPEAKERS = Object.keys(SPEAKER_LANGS);
-// removed by real-voices: they were never installed (#63); read as the default voice
-export const REMOVED_SPEAKERS = ['eddy', 'flo', 'grandma', 'grandpa', 'reed', 'rocko', 'sandy', 'shelley'];
+// removed speakers, read as the default voice: by real-voices, never installed (#63); by voices-pick (#82), albert,
+// junior and kathy, left out after the owner's listening (rocko, removed by real-voices, is a speaker again)
+export const REMOVED_SPEAKERS = ['albert', 'eddy', 'flo', 'grandma', 'grandpa', 'junior', 'kathy', 'reed', 'sandy', 'shelley'];
 // a speaker read from data: a listed id, else '' (the default voice)
 export const speakerId = s => (SPEAKERS.includes(s) ? s : '');
 export const speaks = (lang, s) => (SPEAKER_LANGS[s] || []).includes(lang);
@@ -366,11 +368,9 @@ export function voiceCode(song, state, upTo, total, lang, files) {
   return narratorLines(song, state, upTo, lang, files).map(({ at, text, track, bank, n }) => {
     const v = { ...VOICE_DEFAULT, ...((track && track.settings) || {}) }, rest = total - at - 1;
     const lane = `<${at > 0 ? `0!${at} ` : ''}1${rest > 0 ? ` 0!${rest}` : ''}>`;
-    // speed changes length and pitch together; the phase vocoder (stretch) then moves the pitch alone to where it should be
-    const f3 = x => Math.round(x * 1000) / 1000, shift = f3(v.pitch / v.tempo);
-    const fx = (v.tempo !== 1 ? `.speed(${f3(v.tempo)})` : '') + (shift !== 1 ? `.stretch(${shift})` : '') + (v.cutoff < 18000 ? `.lpf(${v.cutoff})` : '') + (v.hpf > 0 ? `.hpf(${v.hpf})` : '')
-      + (v.drive > 0 ? `.distort(${v.drive})` : '') + (v.delay > 0 ? `.delay(${v.delay}).delaysync(0.1875).delayfeedback(0.4)` : '') + (v.room > 0 ? `.room(${v.room})` : '')
-      + rackCode(track && track.rack, 'voice');
+    // speed changes length and pitch together; the phase vocoder (stretch) then moves the pitch alone to where it should
+    // be (voiceFxPairs: the one chain of every voice, voices-pick)
+    const fx = voiceFxCode(v) + rackCode(track && track.rack, 'voice');
     const orbit = 15 + Math.max(0, (state.tracks || []).filter(t => t.type === 'voice').indexOf(track));
     // a line played alone (S$:) silences the plain ones: the voice speaks alone with it
     const label = (state.tracks || []).some(t => t.alone && !t.mute) ? 'S$:' : '$:';

@@ -1633,6 +1633,15 @@ button.plain.link { background: none; border: 0; padding: 0; color: var(--a1); t
 /* the Live build off: the narrator block says why it is silent (narrator-ghost-row) */
 .vb-note { margin: 0; color: var(--a2); }
 .vb-note[hidden] { display: none; }
+/* the whole Voices group in a fold (voices-pick): the native marker as the Sound parts, a summary while closed */
+.voices-fold { min-width: 0; }
+.voices-fold > summary { cursor: pointer; font-size: 12px; color: var(--muted); list-style-position: inside; }
+.voices-fold > summary .lbl { display: inline; }
+.voices-fold > summary .vf-sum { overflow-wrap: anywhere; }
+.voices-fold[open] > summary { margin-bottom: 8px; }
+.voices-fold[open] > summary .vf-sum { display: none; }
+.voices-fold > .vf-body { display: grid; gap: 8px; min-width: 0; }
+.live-voices .voices-fold > .vf-body { gap: 4px; }
 .voice-part { border-top: 1px dotted var(--line); padding-top: 4px; min-width: 0; }
 .voice-part > summary { cursor: pointer; font-size: 12px; color: var(--muted); list-style-position: inside; }
 .voice-part > summary .lbl { display: inline; }

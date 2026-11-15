@@ -741,8 +741,8 @@ const CHECKS = {
       const strip = s => JSON.stringify({ ...s, tracks: s.tracks.filter(t => t.type !== 'voice') });
       assert(strip(base[i]) === strip(dist[i]), 'the music moved');
     }
-    const sp = generateSession(recipes, { styles: ['ambient'], seed: 'suono-t', minutes: 40, voice: { presence: 'always', sound: { style: 'robot', speaker: 'kathy' } } }).songs.map(s => s.tracks.find(t => t.type === 'spoken'));
-    assert(sp.length && sp.every(t => t.settings.speaker === 'kathy' && t.settings.drive === 3.5 && t.settings.pitch === 0.7), 'voice track sound');
+    const sp = generateSession(recipes, { styles: ['ambient'], seed: 'suono-t', minutes: 40, voice: { presence: 'always', sound: { style: 'robot', speaker: 'rocko' } } }).songs.map(s => s.tracks.find(t => t.type === 'spoken'));
+    assert(sp.length && sp.every(t => t.settings.speaker === 'rocko' && t.settings.drive === 3.5 && t.settings.pitch === 0.7), 'voice track sound');
   },
   'phrase list (D5, D6, D16): sorted rows, heard bars, text and bars edits, fill, add, remove'() {
     const ex = EXAMPLE, id = ex.tracks.find(t => t.type === 'spoken').id;
@@ -773,29 +773,32 @@ const CHECKS = {
   },
   'voice helper (D8): the sample file names and banks of tools/voice-sample.mjs are the app\'s'() {
     for (const x of ['Serve più ritmo!', "l'ultimo treno", 'a brand new line, here']) assert(VS.saySlug(x) === saySlug(x), x);
-    assert(VS.sayBank('en', 'kathy') === 'say_en_kathy' && VS.sayBank('en', '') === 'say_en' && VS.MAX_WORDS === 12, 'banks');
+    assert(VS.sayBank('en', 'rocko') === 'say_en_rocko' && VS.sayBank('en', '') === 'say_en' && VS.MAX_WORDS === 12, 'banks');
   },
   'real voices (D1, D2): the speaker table, the language rule of sayBank, the same in tools/voice-sample.mjs'() {
-    assert(SPEAKERS.join() === 'albert,fred,junior,kathy,siri4' && SPEAKERS.every(s => SPEAKER_LANGS[s].join() === (s === 'siri4' ? 'it' : 'en')), `speakers ${SPEAKERS}`);
-    assert(sayBank('it', 'kathy') === 'say_it' && sayBank('en', 'kathy') === 'say_en_kathy' && sayBank('en', 'reed') === 'say_en' && sayBank('it', '') === 'say_it' && sayBank('it', 'siri4') === 'say_it_siri4' && sayBank('en', 'siri4') === 'say_en', 'sayBank');
+    // (voices-pick, #82: fred English, rocko both languages, siri4 Italian)
+    assert(SPEAKERS.join() === 'fred,rocko,siri4' && SPEAKERS.every(s => SPEAKER_LANGS[s].join() === { fred: 'en', rocko: 'en,it', siri4: 'it' }[s]), `speakers ${SPEAKERS}`);
+    assert(sayBank('it', 'fred') === 'say_it' && sayBank('en', 'fred') === 'say_en_fred' && sayBank('it', 'rocko') === 'say_it_rocko' && sayBank('en', 'rocko') === 'say_en_rocko' && sayBank('en', 'kathy') === 'say_en' && sayBank('en', 'reed') === 'say_en' && sayBank('it', '') === 'say_it' && sayBank('it', 'siri4') === 'say_it_siri4' && sayBank('en', 'siri4') === 'say_en', 'sayBank');
     assert(JSON.stringify(VS.SPEAKER_LANGS) === JSON.stringify(SPEAKER_LANGS) && VS.SPEAKERS.join() === SPEAKERS.join(), 'the two speaker tables differ');
     for (const lang of ['en', 'it', 'es']) for (const s of ['', ...SPEAKERS, ...REMOVED_SPEAKERS, 'nobody']) {
       assert(VS.sayBank(lang, s) === sayBank(lang, s), `sayBank ${lang} ${s}: ${VS.sayBank(lang, s)} against ${sayBank(lang, s)}`);
       assert(VS.speaks(lang, s) === speaks(lang, s), `speaks ${lang} ${s}`);
     }
     assert(SPEAKERS.every(s => speakerId(s) === s) && REMOVED_SPEAKERS.every(s => speakerId(s) === '') && speakerId(undefined) === '', 'speakerId');
-    // (in Italian only siri4 besides the default voice (#82): an English speaker's line is asked from say_it, never
-    // say_it_<speaker>)
-    assert(SPEAKERS.filter(s => speaks('it', s)).join() === 'siri4', 'Italian speakers');
+    // (in Italian rocko and siri4 besides the default voice (#82, voices-pick): an English-only speaker's line is asked
+    // from say_it, never say_it_<speaker>)
+    assert(SPEAKERS.filter(s => speaks('it', s)).join() === 'rocko,siri4', 'Italian speakers');
+    assert(['albert', 'junior', 'kathy'].every(s => REMOVED_SPEAKERS.includes(s) && speakerId(s) === '') && !REMOVED_SPEAKERS.includes('rocko'), 'voices-pick: albert, junior and kathy removed, rocko back');
   },
   'real voices (D3): a removed speaker reads as the default voice: an old song, a user style, validation'() {
     const keep = { ...spokenContext };
     try {
-      // an old song: narrator reed, a voice track grandpa and a story flo
+      // an old song: narrator kathy, a voice track junior and a story albert (removed by voices-pick, #82; the speakers
+      // removed by real-voices go the same way, speakerId above)
       const old = clone(EXAMPLE);
-      old.tracks.find(t => t.type === 'voice').settings.speaker = 'reed';
-      old.tracks.find(t => t.id === 'words').settings.speaker = 'grandpa';
-      const story = old.tracks.find(t => t.id === 'story'); if (story) story.settings.speaker = 'flo';
+      old.tracks.find(t => t.type === 'voice').settings.speaker = 'kathy';
+      old.tracks.find(t => t.id === 'words').settings.speaker = 'junior';
+      const story = old.tracks.find(t => t.id === 'story'); if (story) story.settings.speaker = 'albert';
       // (the removed speakers always spoke with the default voice: they still do, none is drawn in their place)
       for (const t of old.tracks.filter(x => x.type === 'spoken')) assert(speakerOf(old, t) === '', `${t.id}: ${speakerOf(old, t)} for a removed speaker`);
       assert(narratorSpeaker(old) === '', 'the narrator of a removed speaker');
@@ -806,33 +809,33 @@ const CHECKS = {
       setSpokenContext({ files: null });
       const nar = old.tracks.find(t => t.type === 'voice');
       for (const lang of ['en', 'it']) {
-        const files = { [`say_${lang}`]: ['/samples/x/the_city.wav'], [`say_${lang}_reed`]: ['/samples/x/the_city.wav'] };
+        const files = { [`say_${lang}`]: ['/samples/x/the_city.wav'], [`say_${lang}_kathy`]: ['/samples/x/the_city.wav'] };
         const got = lineSample(nar, lang, files, 'the city');
         assert(got.bank === `say_${lang}` && got.n === 0, `${lang}: ${JSON.stringify(got)}`);
-        assert(voiceSamples(old, lang, files).every(x => x.s === `say_${lang}` || /^say_[a-z]{2}_(albert|fred|junior|kathy|siri4)$/.test(x.s)), `${lang}: a removed bank asked`);
+        assert(voiceSamples(old, lang, files).every(x => x.s === `say_${lang}` || /^say_[a-z]{2}_(fred|rocko|siri4)$/.test(x.s)), `${lang}: a removed bank asked`);
       }
       // an old frozen radio song with flo and grandpa: every bank of its lines is a default or listed one
       const frozen = { ...clone(EXAMPLE), tracks: clone(EXAMPLE).tracks.map(t => (t.type === 'voice' ? { ...t, settings: { ...t.settings, speaker: 'flo' } } : t.type === 'spoken' ? { ...t, settings: { ...t.settings, speaker: 'grandpa' } } : t)) };
       for (const lang of ['en', 'it']) for (const p of placeSpoken(frozen, lang)) assert(p.bank === `say_${lang}`, `frozen ${lang}: ${p.bank}`);
     } finally { Object.assign(spokenContext, keep); setSpokenContext(keep); }
-    // a user style with voice.speakers ["rocko", "kathy"]: valid with a warning, the director draws only "" or kathy
-    const base = recipes.find(r => r.id === 'berlin-techno'), R = { ...clone(base), voice: { ...clone(base.voice), speakers: ['rocko', 'kathy'] }, spoken: { weight: 1, ways: { refrain: 1 }, speakers: ['shelley', 'kathy'] } };
+    // a user style with voice.speakers ["kathy", "fred"]: valid with a warning, the director draws only "" or fred
+    const base = recipes.find(r => r.id === 'berlin-techno'), R = { ...clone(base), voice: { ...clone(base.voice), speakers: ['kathy', 'fred'] }, spoken: { weight: 1, ways: { refrain: 1 }, speakers: ['albert', 'fred'] } };
     const vr = validateRecipe(R);
     assert(!vr.errors.length && vr.warnings.some(w => /removed speaker/.test(w.msg)), `recipe: ${JSON.stringify(vr)}`);
     assert(validateRecipe({ ...R, voice: { ...R.voice, speakers: ['nobody'] } }).errors.length, 'an unknown speaker is still an error');
-    // (the style's list reads as ["", "kathy"]: every draw over 200 seeds is the one of that list; the director's
+    // (the style's list reads as ["", "fred"]: every draw over 200 seeds is the one of that list; the director's
     // "another speaker now and then" still draws from every listed speaker, never a removed one)
-    const S = { ...R, voice: { ...R.voice, speakers: ['', 'kathy'] }, spoken: { ...R.spoken, speakers: ['kathy'] } }, drawn = new Set(), inst = new Set();
+    const S = { ...R, voice: { ...R.voice, speakers: ['', 'fred'] }, spoken: { ...R.spoken, speakers: ['fred'] } }, drawn = new Set(), inst = new Set();
     for (let k = 0; k < 200; k++) {
       const a = voiceFor(R, { chaos: 0 }, stream(`rv-${k}`, 'voice')), b = voiceFor(S, { chaos: 0 }, stream(`rv-${k}`, 'voice'));
-      assert(JSON.stringify(a) === JSON.stringify(b), `seed rv-${k}: the voice differs from the style with ["", "kathy"]`);
+      assert(JSON.stringify(a) === JSON.stringify(b), `seed rv-${k}: the voice differs from the style with ["", "fred"]`);
       drawn.add(a.settings.speaker);
       const x = spokenFor(R, { complexity: 0.5 }, { settings: { speaker: '' } }, stream(`rv-${k}`, 'spoken')), y = spokenFor(S, { complexity: 0.5 }, { settings: { speaker: '' } }, stream(`rv-${k}`, 'spoken'));
       assert(JSON.stringify(x) === JSON.stringify(y), `seed rv-${k}: the voice instrument differs`);
       if (x) inst.add(x.track.settings.speaker);
     }
-    assert([...drawn].every(s => s === '' || SPEAKERS.includes(s)) && drawn.has('kathy') && drawn.has(''), `voice draws: ${[...drawn]}`);
-    assert(inst.size === 1 && inst.has('kathy'), `voice instrument draws: ${[...inst]}`);
+    assert([...drawn].every(s => s === '' || SPEAKERS.includes(s)) && drawn.has('fred') && drawn.has(''), `voice draws: ${[...drawn]}`);
+    assert(inst.size === 1 && inst.has('fred'), `voice instrument draws: ${[...inst]}`);
   },
   'next changes (after-tests-oct28 D1): every step of grown radio songs has a label naming its track, no "undefined", a section step has no row'() {
     const pat = { track: 'kick', level: 1 }, song0 = { tracks: [{ id: 'kick', name: 'kick' }] };
@@ -1403,19 +1406,22 @@ const CHECKS = {
     console.log(`      prova-voce-notte poetic: ${needs.length} lines to make with no samples`);
   },
   'voice combos (D3): over 300 songs a limited speaker never gets another character; an all-allowed file gives the same songs'() {
-    const T = { format: 1, en: { albert: ['clear', 'deep'] } };
+    const T = { format: 1, en: { fred: ['clear', 'deep'] } };
     const lim = withCombos(T, () => comboSongs()), free = withCombos({}, () => comboSongs());
-    const albert = lim.entries.filter(e => e.voice.speaker === 'albert');
-    assert(albert.length >= 10, `few albert narrators: ${albert.length}`);
-    assert(albert.every(e => e.voice.character === null || e.voice.character === 'deep'), `albert characters: ${[...new Set(albert.map(e => e.voice.character))]}`);
-    assert(free.entries.some(e => e.voice.speaker === 'albert' && e.voice.character && e.voice.character !== 'deep'), 'the free draw never gives albert another character (the test proves nothing)');
-    const narr = lim.songs.map(s => s.tracks.find(t => t.type === 'voice')).filter(t => t && t.settings.speaker === 'albert');
-    assert(narr.every(t => charsOf(t.settings).every(c => c === 'deep')), 'an albert narrator track sounds like another character');
-    // the shipped file (every style listed) draws the songs of no file, byte for byte; a narrowed file moves no music
-    assert(JSON.stringify(comboSongs().songs) === JSON.stringify(free.songs), 'the all-allowed file changes the songs');
+    const fred = lim.entries.filter(e => e.voice.speaker === 'fred');
+    assert(fred.length >= 10, `few fred narrators: ${fred.length}`);
+    assert(fred.every(e => e.voice.character === null || e.voice.character === 'deep'), `fred characters: ${[...new Set(fred.map(e => e.voice.character))]}`);
+    assert(free.entries.some(e => e.voice.speaker === 'fred' && e.voice.character && e.voice.character !== 'deep'), 'the free draw never gives fred another character (the test proves nothing)');
+    const narr = lim.songs.map(s => s.tracks.find(t => t.type === 'voice')).filter(t => t && t.settings.speaker === 'fred');
+    assert(narr.every(t => charsOf(t.settings).every(c => c === 'deep')), 'an fred narrator track sounds like another character');
+    // an all-allowed file draws the songs of no file, byte for byte (the shipped file is narrowed since voices-pick); a
+    // narrowed file moves no music
+    const full = { format: 1, en: Object.fromEntries(['default', ...SPEAKERS].map(s => [s, VOICE_STYLE_IDS])), it: Object.fromEntries(['default', 'rocko', 'siri4'].map(s => [s, VOICE_STYLE_IDS])) };
+    assert(JSON.stringify(withCombos(full, () => comboSongs()).songs) === JSON.stringify(free.songs), 'the all-allowed file changes the songs');
     const strip = s => JSON.stringify({ ...s, tracks: s.tracks.filter(t => t.type !== 'voice' && t.type !== 'spoken') });
     assert(lim.songs.length === free.songs.length && lim.songs.every((s, i) => strip(s) === strip(free.songs[i])), 'a narrowed file moved the music');
-    console.log(`      ${lim.songs.length} songs, ${albert.length} with albert narrating`);
+    assert(comboSongs().songs.every((s, i) => strip(s) === strip(free.songs[i])), 'the shipped file moved the music');
+    console.log(`      ${lim.songs.length} songs, ${fred.length} with fred narrating`);
   },
   'voice combos (D3 point 2): the voice instrument draws only allowed characters, on a chop and on the other ways; none allowed: the plain voice'() {
     const all = list => ({ format: 1, en: Object.fromEntries(['default', ...SPEAKERS].map(s => [s, list])), it: { default: list } });
@@ -1434,14 +1440,14 @@ const CHECKS = {
     assert(none.length && none.every(t => !charsOf(t.settings).length && t.settings.pitch === 1 && t.settings.drive === 0 && t.settings.delay === 0), 'a character with nothing allowed');
   },
   'voice combos (D5): a chosen narrator style redraws a speaker that does not allow it, only then; the style stays'() {
-    const only = { format: 1, en: { default: ['clear'], albert: ['clear'], fred: ['clear'], junior: ['clear'], kathy: ['clear', 'robot'] }, it: { default: ['clear', 'robot'] } };
+    const only = { format: 1, en: { default: ['clear'], fred: ['clear'], rocko: ['clear', 'robot'] }, it: { default: ['clear', 'robot'] } };
     const narrators = songs => songs.map(s => s.tracks.find(t => t.type === 'voice').settings);
     const opts = { styles: ['dark-cyberpunk'], seed: 'combos-n', minutes: 60, narratorSound: { style: 'robot' } };
     const free = narrators(generateSession(recipes, opts).songs), lim = narrators(withCombos(only, () => generateSession(recipes, opts).songs));
-    assert(lim.every(s => s.speaker === 'kathy' && hasChar(s, 'robot')), `speakers: ${[...new Set(lim.map(s => s.speaker))]}`);
-    assert(free.some(s => s.speaker !== 'kathy'), 'every drawn speaker was kathy (the test proves nothing)');
+    assert(lim.every(s => s.speaker === 'rocko' && hasChar(s, 'robot')), `speakers: ${[...new Set(lim.map(s => s.speaker))]}`);
+    assert(free.some(s => s.speaker !== 'rocko'), 'every drawn speaker was rocko (the test proves nothing)');
     // no speaker allows it: as drawn; a fixed speaker or "auto": as drawn; every pair allowed: as drawn
-    const nobody = narrators(withCombos({ format: 1, en: { default: ['clear'], albert: ['clear'], fred: ['clear'], junior: ['clear'], kathy: ['clear'] } }, () => generateSession(recipes, opts).songs));
+    const nobody = narrators(withCombos({ format: 1, en: { default: ['clear'], fred: ['clear'], rocko: ['clear'] } }, () => generateSession(recipes, opts).songs));
     assert(JSON.stringify(nobody) === JSON.stringify(free), 'no speaker allows the style: the speaker moved');
     const fixed = { ...opts, narratorSound: { style: 'robot', speaker: 'fred' } };
     assert(withCombos(only, () => generateSession(recipes, fixed).songs).every(s => s.tracks.find(t => t.type === 'voice').settings.speaker === 'fred'), 'a fixed speaker moved');
@@ -1506,7 +1512,7 @@ const CHECKS = {
     SPEAKER_KINDS.test = { code: 'X', rank: 5, icon: 'note', style: 'sung', colour: 'amber', mark: 'icon+style', exclusive: false, multiCaption: true };
     try {
       const base = [{ at: 4, voice: 'T', text: 'the towers', bank: 'say_en_fred' }, { at: 4, voice: 'N', text: 'more bass', bank: 'say_en' }];
-      const sch = [...base, { at: 4, voice: 'X', text: 'la la', bank: 'say_en_kathy' }];
+      const sch = [...base, { at: 4, voice: 'X', text: 'la la', bank: 'say_en_rocko' }];
       const cs = captionSchedule({ ...B, build: [] }, C, 'en', ANY, {}, { schedule: sch }), S = captionSettings({});
       const rows = captionFrame(cs, 4.1, S).rows;
       assert(cs.some(x => x.kind === 'test' && x.text === 'la la') && rows.map(r => r.kind).join() === 'test,voice,narrator', `fake kind, multiCaption: rows ${rows.map(r => r.kind)}`);

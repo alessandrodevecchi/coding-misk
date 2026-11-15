@@ -123,7 +123,6 @@
   "riser": {},
   "voice": {
     "speakers": [
-      "kathy",
       ""
     ],
     "gain": 0.3,
@@ -152,7 +151,7 @@
     "weight": 0.3,
     "ways": { "opening": 2, "chop": 1 },
     "vocab": "machine",
-    "speakers": ["junior", "fred"],
+    "speakers": ["rocko", "fred"],
     "lines": {
       "opening": [
         { "en": "system online, here we go", "it": "sistema attivo, si parte" }

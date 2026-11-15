@@ -59,7 +59,10 @@ export const SESSION_FORMAT = 'coding-misk/endless-session';
 // 19 (siri-it-voice, #82): the Italian speaker siri4 joins the speakers, so the drawn speakers move
 // 20 (kick-variety, #82): four-on-the-floor grooves draw one of five kick variants; eleven new grooves and longer
 // groove and preset lists in the styles, so the drawn drums and presets move; "+ kick" and "+ beat" compose first
-export const DIRECTOR_VERSION = 20;
+// 21 (voices-pick, #82): albert, junior and kathy leave the speakers and rocko joins them (English and Italian); the
+// styles' speaker lists name the kept voices and combos.json turns cathedral off for every voice but rocko and bright off
+// for fred, so the drawn speakers and narrator characters move; the music does not
+export const DIRECTOR_VERSION = 21;
 // material (material-generator): where parts come from, patterns, varied, composed or mix (each recipe decides)
 // (gestures, director-fold-ring D6: false turns the effect gestures off; the checks use it to compare with version 14)
 // profile (radio-profiles D3): as the artist and the style say ('artist'), or one profile for every generated song

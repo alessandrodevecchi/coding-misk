@@ -16,11 +16,13 @@ import { sampleUsage, deleteSamples, keepTemp, sweepTemp, readTemp } from './voi
 import { loadStyles } from './styles-dir.mjs';
 import { createSession } from '../src/endless/director.js';
 import { mineSnapshot, candidates, drawMine, narratorPick, vocabGroupOf } from '../src/voices/mine.js';
-import { setNarratorMine, spokenSchedule, buildSteps, sayText, deriveBuild, spokenNeeds, missingNeeds, saySlug, slugAt } from '../src/song/build.js';
+import { setNarratorMine, spokenSchedule, buildSteps, sayText, deriveBuild, spokenNeeds, missingNeeds, saySlug, slugAt, SPEAKERS, speaks } from '../src/song/build.js';
 import { speakerOf } from '../src/song/spoken.js';
 import { crescendoSong } from '../src/song/crescendo.js';
 import { resolveProfile, growthRules } from '../src/live/profiles.js';
 import { liveBuildOf, liveCode } from '../src/live/live-code.js';
+// the Italian banks: the default voice's and those of the speakers that speak Italian (voices-pick: rocko, siri4)
+const ITALIAN_BANKS = ['say_it', ...SPEAKERS.filter(s => speaks('it', s)).map(s => `say_it_${s}`)];
 
 const assert = (ok, msg) => { if (!ok) throw new Error(msg); };
 const seq = () => { let i = 0; return () => ((i++ * 0.137) % 1); };
@@ -317,7 +319,7 @@ const ANY_VOICE = {
     assert(swapped >= 5, `voice track lines: ${swapped}`);
   },
   'any voice: the files of a phrase said by two speakers, delete counts both banks (spec: samples)'() {
-    const usage = { say_en: [{ f: 'all_the_voices.wav', b: 10 }], say_en_fred: [{ f: 'all_the_voices.wav', b: 12 }], say_en_kathy: [{ f: 'other.wav', b: 5 }] };
+    const usage = { say_en: [{ f: 'all_the_voices.wav', b: 10 }], say_en_fred: [{ f: 'all_the_voices.wav', b: 12 }], say_en_rocko: [{ f: 'other.wav', b: 5 }] };
     const p = Q('a', 'all the voices', ['voice', 'explain', 'poetic'], null, { lang: 'en' });
     const f = phraseFiles(p, usage, { builtin: new Set(), mine: new Set(), songs: new Set() });
     assert(f.files.map(x => x.rel).sort().join() === 'say_en/all_the_voices.wav,say_en_fred/all_the_voices.wav', JSON.stringify(f));
@@ -349,10 +351,11 @@ const ANY_VOICE = {
     // the speaker's own sample made: nothing more to ask for the phrase
     const made = { ...files, [`say_en_${X}`]: [`/samples/say_en_${X}/${saySlug(p.text)}.wav`] };
     assert(!missingNeeds(spokenNeeds(song, {}, 'en', made), made, mineSlugs).some(x => x.text === p.text), 'asked again once made');
-    // in Italian no speaker bank is asked: a phrase of mine in Italian, the same speaker, every line from say_it
+    // in Italian only the banks of the speakers that speak it are asked (rocko and siri4 since voices-pick, #82): a phrase
+    // of mine in Italian, the same speaker, an English-only speaker's line from say_it
     const q = Q('ph_it', 'la notte ci guarda', ['voice', 'explain', 'poetic']), mi = mineSnapshot([q], 1, 'it'), si = radioSong('rps-1', mi).song;
     const needIt = spokenNeeds(si, {}, 'it', {}), askIt = missingNeeds(needIt, {}, new Set([saySlug(q.text)]));
-    assert(needIt.length && needIt.every(x => x.bank === 'say_it') && askIt.every(x => x.bank === 'say_it'), `an Italian speaker bank: ${[...new Set(needIt.map(x => x.bank))]}`);
+    assert(needIt.length && [...needIt, ...askIt].every(x => ITALIAN_BANKS.includes(x.bank)), `an Italian speaker bank: ${[...new Set(needIt.map(x => x.bank))]}`);
     console.log(`      speaker ${X}: ${got.length} lines asked, ${old.length} without my phrases`);
   },
   'radio: a built-in line of a speaker with no sample of its own is asked also when the default voice has it, narrator, voice track and vocabulary (radio-narrator-speakers D3)'() {
@@ -384,9 +387,9 @@ const ANY_VOICE = {
     // the speaker's sample made: not asked again
     const made = { ...files, [nar.bank]: [`/samples/${nar.bank}/${saySlug(nar.text)}.wav`] };
     assert(!missingNeeds(spokenNeeds(song, C, 'en', made), made, null, { speakers: true }).some(x => x.text === nar.text && x.bank === nar.bank), 'asked again once made');
-    // in Italian no speaker bank is asked
+    // in Italian only the banks of the speakers that speak it are asked (voices-pick)
     const it = spokenNeeds(song, C, 'it', {});
-    assert(missingNeeds(it, {}, null, { speakers: true }).every(x => x.bank === 'say_it'), 'an Italian speaker bank');
+    assert(missingNeeds(it, {}, null, { speakers: true }).every(x => ITALIAN_BANKS.includes(x.bank)), 'an Italian speaker bank');
     console.log(`      narrator ${nar.speaker}, voice track ${voc.speaker}: ${got.length} lines asked, ${old.length} before`);
   },
 };

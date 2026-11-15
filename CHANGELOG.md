@@ -7,6 +7,7 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 
 ### Added
 
+- Voices: Rocko, a speaker for English and Italian.
 - Code: Instrument name option (Random per song, `$:`, name at line start) and Names from option (instrument or track), in Compose's code options, the radio's Custom section and the Decode tab's Options.
 - `tools/check-light-start.cjs`: browser check of a light start (no Sounds photo at startup, layout shift under 0.1 at desktop and phone width).
 - Decode: in Full, a Lead track writes the top line as a loop per section, with mute and solo; a sung melody starts muted.
@@ -98,6 +99,9 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 
 ### Changed
 
+- Voices: the radio and Compose Voices group folds as a whole, with a summary of the narrator and the voice track when closed.
+- Voices: automatic draws give Cathedral only to Rocko, and never give Bright to Fred.
+- Styles and built-in songs name Fred, Rocko or the default voice instead of the removed speakers.
 - Startup: the photos of the Sounds tab load only when the tab opens, and only for the rows on screen.
 - Startup: the header, the stage and the work area keep their place after the first paint (no layout jump).
 - Guide: the Decode card describes the Lead track in Full, the tempo checked again after 8 bars with a kick in Live, Essentia.js for the top line and the video picture with the Video visual.
@@ -154,6 +158,8 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 
 ### Fixed
 
+- Voices: the Deep, Bright, Distant, Robot, Dirty, Slow and Cathedral styles play at the pitch they mean; Deep was higher than Clear.
+- Voci tab: the test bench plays a line with the same effects as the radio and Compose.
 - Radio: near the end of a growth the console's riser button stays enabled when the riser fits on the grown song, and a riser with no room within two phrases shows a notice instead of disappearing.
 - Radio: a track added with "+" on the half-phrase start just before a break or a charge plays its whole first phrase instead of leaving with the drums after 4 bars.
 
@@ -198,6 +204,7 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 
 ### Removed
 
+- Voices: the speakers Albert, Junior and Kathy; saved songs and sessions that name them speak with the default voice.
 - Decode: the `// vox: …` comment at the end of the decoded code.
 - The radio button Apply to the song on air (the console's Voice group replaces it).
 - The speakers Eddy, Flo, Grandma, Grandpa, Reed, Rocko, Sandy and Shelley.

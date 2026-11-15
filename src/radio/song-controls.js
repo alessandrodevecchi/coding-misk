@@ -133,7 +133,16 @@ export function customPanel({ state, t, esc, prefix }, { C = customControls(stat
 // growth keep the Custom-only rule (voice-placement); the knob, the switches and the Sound parts work with every profile.
 // talkKnob: the narrator knob (option talk), drawn by the view's knob so its die, lock and compilation mark stay the same
 // vfold(id): whether a folded part was left open; hint: the line under the group
-export function voicesGroup({ state, t, esc, prefix }, { talkKnob = '', vfold = () => false, hint = 'radioVoicesHint' } = {}) {
+// foldGroup (voices-pick, #82): the whole group in a fold of its own (open by default, the closed state remembered per view in
+// this browser, VOICES_FOLDED), its head saying whether each voice is on; false where the group already sits in a fold
+// (the New song panel's Voices section)
+export const VOICES_FOLDED = 'coding-misk-voices-folded';
+export const voicesFolded = id => { try { return !!(JSON.parse(localStorage.getItem(VOICES_FOLDED) || '{}') || {})[id]; } catch (e) { return false; } };
+// the closed head's summary: "Narrator on · Track off" (track null: the song has no voice track)
+export const voicesFoldSummary = (narrator, track, t) => `${t(narrator ? 'vfNarOn' : 'vfNarOff')} · ${t(track === null ? 'vfTrNone' : track ? 'vfTrOn' : 'vfTrOff')}`;
+// the fold around a Voices group's blocks: a <details> with the native marker, as the voices' Sound parts
+export const voicesFoldHtml = ({ id, labelId, t, esc, narrator, track, body, extra = '' }) => `<details class="voices-fold" data-vgroup="${esc(id)}"${voicesFolded(id) ? '' : ' open'}><summary title="${esc(t('vfTip'))}"><span class="lbl" id="${esc(labelId)}" title="${esc(t('voicesHint'))}">${esc(t('voicesLbl'))}</span> <span class="vf-sum">${esc(voicesFoldSummary(narrator, track, t))}</span></summary>${extra}<div class="vf-body">${body}</div></details>`;
+export function voicesGroup({ state, t, esc, prefix }, { talkKnob = '', vfold = () => false, hint = 'radioVoicesHint', foldGroup = false } = {}) {
   const opts = state, custom = opts.profile === 'custom', C = custom ? customControls(opts.custom) : RADIO_PROFILES.includes(opts.profile) ? customControls({ base: opts.profile, controls: {} }) : null;
   const vswitch = (k, on, label) => `<button class="vswitch" data-rvoice-switch="${k}" aria-pressed="${on}" title="${esc(t('voiceSwitchTip', { voice: t(label) }))}"><span class="vs-lamp" aria-hidden="true"></span>${POWER}<span class="vs-txt">${esc(t(on ? 'switchOn' : 'switchOff'))}</span></button>`;
   const narOn = opts.voices.narrator, trOn = opts.voices.track, grow = !!C && C.build === 'crescendo', lock = custom ? '' : t(opts.profile === 'artist' ? 'radioNarratorArtist' : 'radioNarratorCustomOnly');
@@ -146,8 +155,7 @@ export function voicesGroup({ state, t, esc, prefix }, { talkKnob = '', vfold = 
   const narSound = voiceSoundHtml({ voice: 'narrator', settings: soundShown(opts.narratorSound), t, esc, radio: opts.narratorSound, off: narOff, open: vfold(fold('narrator-sound')), fold: fold('narrator-sound'), tag });
   const v = opts.voice, trSound = voiceSoundHtml({ voice: 'spoken', settings: soundShown(v.sound), t, esc, radio: v.sound, off: trOff, open: vfold(fold('spoken-sound')), fold: fold('spoken-sound'), tag });
   const phrases = `<details class="voice-part" data-vfold="${fold('spoken-phrases')}"${vfold(fold('spoken-phrases')) ? ' open' : ''}><summary><span class="lbl">${esc(t('vinstPhrasesPart'))}</span> <span class="vs-sum">${esc([t(`vinstPhrases:${v.phrases}`), t(`vinstKind:${v.kind}`), ...v.where.map(w => t(`vinstWhere:${w}`))].join(' · '))}</span></summary>${voicePanel(v, { t, esc, mode: 'radio', only: 'options', off: trOff })}</details>`;
-  return `<div class="radio-voices" id="${idOf(prefix, 'voices')}" role="group" aria-labelledby="${idOf(prefix, 'voices-lbl')}"><span class="lbl" id="${idOf(prefix, 'voices-lbl')}" title="${esc(t('voicesHint'))}">${esc(t('voicesLbl'))}</span>
-      <div class="voice-block voices-nar${narOn ? '' : ' off'}" id="${idOf(prefix, 'narrator')}"><div class="vb-head"><span class="lbl voices-sub">${esc(t('narratorLbl'))}</span>${vswitch('narrator', narOn, 'narratorLbl')}</div>
+  const blocks = `<div class="voice-block voices-nar${narOn ? '' : ' off'}" id="${idOf(prefix, 'narrator')}"><div class="vb-head"><span class="lbl voices-sub">${esc(t('narratorLbl'))}</span>${vswitch('narrator', narOn, 'narratorLbl')}</div>
         ${narOn ? '' : `<p class="hint muted small">${esc(t('radioVoiceOffHint'))}</p>`}
         <div class="vb-main"><div class="ctrls voices-knob">${talkKnob}</div>${sty}<div class="chips">${ngr}</div></div>
         <div class="vb-parts" data-rsound="narrator">${narSound}</div></div>
@@ -155,7 +163,11 @@ export function voicesGroup({ state, t, esc, prefix }, { talkKnob = '', vfold = 
         ${trOn ? '' : `<p class="hint muted small">${esc(t('radioVoiceOffHint'))}</p>`}
         <div class="vb-main">${voicePanel(v, { t, esc, mode: 'radio', only: 'main', off: trOff })}</div>
         <div class="vb-parts">${phrases}<div data-rsound="spoken">${trSound}</div></div></div>
-      <p class="hint muted small" id="${idOf(prefix, 'voices-hint')}">${esc(t(hint))}</p></div>`;
+      <p class="hint muted small" id="${idOf(prefix, 'voices-hint')}">${esc(t(hint))}</p>`;
+  const open = `<div class="radio-voices${foldGroup ? ' voices-folding' : ''}" id="${idOf(prefix, 'voices')}" role="group" aria-labelledby="${idOf(prefix, 'voices-lbl')}">`;
+  if (foldGroup) return `${open}${voicesFoldHtml({ id: `${prefix}-voices`, labelId: idOf(prefix, 'voices-lbl'), t, esc, narrator: narOn, track: trOn, body: blocks })}</div>`;
+  return `${open}<span class="lbl" id="${idOf(prefix, 'voices-lbl')}" title="${esc(t('voicesHint'))}">${esc(t('voicesLbl'))}</span>
+      ${blocks}</div>`;
 }
 
 // The Durata chips (new-song-panel D5, D12; the radio's Durata since phase 8): As the style, Short, Medium, Long, Exact

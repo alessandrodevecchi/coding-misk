@@ -103,11 +103,13 @@ function voiceless(x, { narrator = false } = {}) {
 // (hashes of director version 19, siri-it-voice: the drawn speakers moved, nothing else)
 // (hashes of director version 20, kick-variety: the styles list more grooves and presets, so the drawn ones moved; with
 // the old style files the new director gives the same complexity 0 songs)
+// (hashes of director version 21, voices-pick: albert, junior and kathy removed, rocko added in both languages, the
+// styles' speaker lists and the allowed styles changed, so the drawn speakers and narrator characters moved, nothing else)
 const PLAIN_V2 = [
-  { seed: 'plain-a', styles: ['berlin-techno'], complexity: 0, songs: '24e1706e' },
-  { seed: 'plain-b', styles: ['synthwave', 'jazz', 'country'], chaos: 1, complexity: 0, songs: '1702acfd' },
-  { seed: 'plain-c', styles: ['trance', 'phonk', 'melodic-metal', 'drum-and-bass'], chaos: 0.6, complexity: 0, energy: 0.9, minutes: 20, songs: '3407e35b' },
-  { seed: 'plain-d', styles: ['ambient', 'lo-fi', 'industrial', 'classic-rock', 'acid', 'house'], chaos: 0.8, complexity: 0, energy: 0.3, minutes: 20, songs: 'e87b91f2' },
+  { seed: 'plain-a', styles: ['berlin-techno'], complexity: 0, songs: 'e561cb85' },
+  { seed: 'plain-b', styles: ['synthwave', 'jazz', 'country'], chaos: 1, complexity: 0, songs: '7ab374cb' },
+  { seed: 'plain-c', styles: ['trance', 'phonk', 'melodic-metal', 'drum-and-bass'], chaos: 0.6, complexity: 0, energy: 0.9, minutes: 20, songs: 'c9b0b131' },
+  { seed: 'plain-d', styles: ['ambient', 'lo-fi', 'industrial', 'classic-rock', 'acid', 'house'], chaos: 0.8, complexity: 0, energy: 0.3, minutes: 20, songs: 'bc0ddfd7' },
 ];
 // steered songs at complexity 0 and with the source "patterns" (radio-variation): Add and More complex keep today's presets.
 // Hashes recorded before radio-variation; talk 0 (a listener's Add used to fail when the voice commented it).
@@ -115,13 +117,14 @@ const PLAIN_V2 = [
 // (director version 18, varied-openings: more kits and sounds per style, and the longer KITS of the steering; recorded again)
 // (director version 19, siri-it-voice: the drawn speakers moved, nothing else; plain-steer-d recorded again)
 // (director version 20, kick-variety: longer groove and preset lists in the styles; a, b and d recorded again)
+// (director version 21, voices-pick: the drawn speakers and narrator characters moved, nothing else; all recorded again)
 const PLAIN_STEER = [
-  { seed: 'plain-steer-a', styles: ['berlin-techno'], complexity: 0, talk: 0, songs: 'a44f4b86' },
-  { seed: 'plain-steer-b', styles: ['ambient', 'jazz'], chaos: 1, complexity: 0, talk: 0, songs: '039a5110' },
+  { seed: 'plain-steer-a', styles: ['berlin-techno'], complexity: 0, talk: 0, songs: '8b7f6c7c' },
+  { seed: 'plain-steer-b', styles: ['ambient', 'jazz'], chaos: 1, complexity: 0, talk: 0, songs: '72be500e' },
   // (gestures off, director-fold-ring: these cases are about the presets of Add and More complex; the effect gestures of
   // version 15 would move their recorded hashes, and the gestures have checks of their own)
-  { seed: 'plain-steer-c', styles: ['synthwave', 'drum-and-bass'], chaos: 0.5, complexity: 0.8, material: 'patterns', talk: 0, gestures: false, songs: '7036a16b' },
-  { seed: 'plain-steer-d', styles: ['trance', 'lo-fi', 'phonk'], chaos: 0.8, complexity: 0.5, material: 'patterns', talk: 0, gestures: false, songs: 'e5180459' },
+  { seed: 'plain-steer-c', styles: ['synthwave', 'drum-and-bass'], chaos: 0.5, complexity: 0.8, material: 'patterns', talk: 0, gestures: false, songs: 'd85a67e9' },
+  { seed: 'plain-steer-d', styles: ['trance', 'lo-fi', 'phonk'], chaos: 0.8, complexity: 0.5, material: 'patterns', talk: 0, gestures: false, songs: '7ccf80cb' },
 ];
 // the steered songs of a PLAIN_STEER case: three songs, each with an Add of every type and a run of More complex
 function plainSteer({ seed, songs: _, ...o }) {
@@ -1199,7 +1202,8 @@ const CHECKS = {
     // (director version 18, varied-openings: more kits and sounds per style, the drawn ones moved: 37ce6a37 became 05f4158d)
     // (director version 19, siri-it-voice: the drawn speakers moved, nothing else: 05f4158d became 6df0af41)
     // (director version 20, kick-variety: longer groove and preset lists, four-floor kick variants: 6df0af41 became d2b12fe4)
-    assert(h === 'd2b12fe4', `old commands give other songs: ${h}`);
+    // (director version 21, voices-pick: the drawn speakers and narrator characters moved, nothing else: d2b12fe4 became 2f151c37)
+    assert(h === '2f151c37', `old commands give other songs: ${h}`);
   },
   'arrangement: + and − per instrument, several tracks of one instrument'() {
     let checked = 0;

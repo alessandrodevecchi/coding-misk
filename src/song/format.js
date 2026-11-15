@@ -67,6 +67,30 @@ export const VOICE_STYLES = {
   slow: { pitch: 0.85, tempo: 0.55, cutoff: 18000, hpf: 0, drive: 0, room: 0.6, delay: 0 },
 };
 export const VOICE_STYLE_IDS = Object.keys(VOICE_STYLES);
+// The effects of a voice's settings, as [control, value] pairs in the order the code writes them (voices-pick, #82): the
+// radio, Compose, the voice instrument and the Voci tab's test bench all play this one chain. speed changes length and
+// pitch together; the phase vocoder (stretch) then moves the pitch alone, to pitch / tempo. superdough 1.3.0 reads
+// stretch as an offset, not a factor: its PhaseVocoderProcessor (worklets.mjs) shifts by stretch + 1 at 0 and above and
+// by 1 + stretch / 4 below 0, so a shift f is written f - 1 (f >= 1) or 4 (f - 1) (f < 1). Before voices-pick the
+// shift itself was written, so every stretched style came out higher (deep: about 2.5 times the pitch it meant).
+const r3 = x => Math.round(x * 1000) / 1000;
+export const stretchOf = f => r3(f >= 1 ? f - 1 : 4 * (f - 1));
+export function voiceFxPairs(v) {
+  const shift = r3(v.pitch / v.tempo), out = [];
+  if (v.tempo !== 1) out.push(['speed', r3(v.tempo)]);
+  if (shift !== 1) out.push(['stretch', stretchOf(shift)]);
+  if (v.cutoff < 18000) out.push(['lpf', v.cutoff]);
+  if (v.hpf > 0) out.push(['hpf', v.hpf]);
+  if (v.drive > 0) out.push(['distort', v.drive]);
+  if (v.delay > 0) out.push(['delay', v.delay], ['delaysync', 0.1875], ['delayfeedback', 0.4]);
+  if (v.room > 0) out.push(['room', v.room]);
+  return out;
+}
+// the chain as code: .speed(0.75).stretch(-1.067)…
+export const voiceFxCode = v => voiceFxPairs(v).map(([k, x]) => `.${k}(${x})`).join('');
+// the chain as a superdough value (the Voci tab plays a line without a pattern): lpf and hpf under superdough's names
+const SUPERDOUGH_NAME = { lpf: 'cutoff', hpf: 'hcutoff' };
+export const voiceFxValue = v => Object.fromEntries(voiceFxPairs(v).map(([k, x]) => [SUPERDOUGH_NAME[k] || k, x]));
 // the style whose seven values match the settings (to 0.01; the filter to 1 Hz), else "custom"
 export function styleOf(settings) {
   const v = { ...VOICE_DEFAULT, ...(settings || {}) };
