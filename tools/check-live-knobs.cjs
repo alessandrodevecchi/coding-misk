@@ -66,11 +66,11 @@ const shot = async (page, name, el = null) => { if (!shots) return; if (el) awai
   check(pi >= 0, 'a Path on the pad');
   const pf = await page.$eval(`${card(pi)} .dev-args > .ctrl`, x => ({ knob: x.classList.contains('dev-knob'), mark: !!x.querySelector('.dev-mark svg'), id: (x.querySelector('input') || {}).dataset.devArg })).catch(() => null);
   check(pf && pf.knob && pf.mark && pf.id === `${pi}:amount`, 'the Path card: the Strength knob first, with the mark', JSON.stringify(pf));
-  const curve0 = await page.$eval(`${card(pi)} .dev-path-curve polyline`, x => x.getAttribute('points')).catch(() => '');
+  const curve0 = await page.$eval(`${card(pi)} [data-dev-graph] .dg-curve`, x => x.getAttribute("d")).catch(() => '');
   const code0 = (await ed()).code;
   await turn(`${card(pi)} .dev-knob input`, 0.5); await sleep(700);
   r = await rack();
-  const curve1 = await page.$eval(`${card(pi)} .dev-path-curve polyline`, x => x.getAttribute('points')).catch(() => '');
+  const curve1 = await page.$eval(`${card(pi)} [data-dev-graph] .dg-curve`, x => x.getAttribute("d")).catch(() => '');
   check(r[pi].amount === 0.5, 'the Strength knob writes amount 0.5', String(r[pi].amount));
   check(curve0 && curve1 && curve0 !== curve1, 'the Path curve is drawn again');
   e1 = await ed();

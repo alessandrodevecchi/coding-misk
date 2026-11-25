@@ -35,6 +35,7 @@ import { compilationOptions, segmentAt, PRESETS, SETUP_DEFAULT } from '../endles
 import { SENSIBLE } from '../endless/artist-maker.js';
 import { DICE, INVENT, GEAR, LOCK, LOCK_OPEN, LOCK_HALF, VARY, SWAP, CHEVRON, SLIDERS, ROWS, CARDS, LISTEN, STOP, POWER, COMPOSE, SAVE, REVERT, KNOB_LIVE } from '../icons.js';
 import { previewOf, savedFromGenerated } from '../library/patterns.js';
+import { setGraphArg } from '../widgets/device-graphs.js';
 import { rollCard, soundOf, cardSeed, cardGroups, CARD_TYPES, newHistory, addEntry, entryOf, nextNumber, undoTarget, newCardPattern, libraryFor, moveRowHtml, cardKnobs, knobText } from './track-card.js';
 import { PROGS } from '../music.js';
 import { paintPreview } from '../library/patterns-tab.js';
@@ -1614,7 +1615,7 @@ export function createRadio({ root, t, tx, esc, store, options, recipes, player,
       <p class="muted small tc-help">${esc(t('cardSoundHelp'))}</p></div>`;
     // the Movement row (sound-modulation D16): the knobs of the track's movement devices on the next bar
     const kt = knobTrack(item, id), kn = kt ? cardKnobs(kt) : [];
-    const moveRow = kn.length ? moveRowHtml(kt, { t, tx, esc, mark: KNOB_LIVE, why: paused ? 'paused' : whyOf({ kind: 'knob', track: id, dev: kn[0].dev, value: kn[0].value }) }) : '';
+    const moveRow = kn.length ? moveRowHtml(kt, { t, tx, esc, mark: KNOB_LIVE, graph: { offset: item.start || 0, bars: item.bars || null, bpm: ((item.song && item.song.sections && item.song.sections[0]) || {}).bpm || 120 }, why: paused ? 'paused' : whyOf({ kind: 'knob', track: id, dev: kn[0].dev, value: kn[0].value }) }) : '';
     if (x.type === 'texture') return `<div class="track-card" id="tc-${esc(id)}" data-card-track="${esc(id)}" role="region" aria-label="${esc(t('cardAria', { track: x.name || id }))}">${soundRow}</div>`;
     const cand = cardPat.get(k), pvOn = player.preview ? player.preview.on : null, lib = libraryFor(x, userPatterns(), item.plan, songNow);
     const useWhy = paused ? 'paused' : whyOf({ kind: 'pattern', mode: 'replace', target: id, item: cand ? cand.item : (lib[0] || { type: x.type, pattern: {}, context: {} }) });
@@ -2654,7 +2655,7 @@ export function createRadio({ root, t, tx, esc, store, options, recipes, player,
   }
   root.addEventListener('input', e => {
     // (a knob being turned: its value shown, the console not drawn again until it is let go)
-    if (e.target.dataset.cardKnob) { if (knobHeld !== Infinity) knobHeld = performance.now(); const o = e.target.parentElement.querySelector('.tc-knob-v'), [, target] = e.target.dataset.dev.split('|'), spec = MOVE_DEVICES[e.target.dataset.dev.split('|')[0]]; const v = knobText({ arg: spec ? spec.knob : '', value: +e.target.value }, target); if (o) o.textContent = v; e.target.setAttribute('aria-valuetext', v); clearTimeout(knobTimer); const el = e.target; knobTimer = setTimeout(() => knobSend(el), 400); return; }
+    if (e.target.dataset.cardKnob) { if (knobHeld !== Infinity) knobHeld = performance.now(); const o = e.target.closest('.tc-knob').querySelector('.tc-knob-v'), [, target] = e.target.dataset.dev.split('|'), spec = MOVE_DEVICES[e.target.dataset.dev.split('|')[0]]; const v = knobText({ arg: spec ? spec.knob : '', value: +e.target.value }, target); if (o) o.textContent = v; e.target.setAttribute('aria-valuetext', v); if (spec) setGraphArg(e.target.closest('.tc-knob').querySelector('.dgraph'), spec.knob, +e.target.value); clearTimeout(knobTimer); const el = e.target; knobTimer = setTimeout(() => knobSend(el), 400); return; }
     const k = e.target.dataset.opt;
     if (k || (e.target.type === 'range' && e.target.dataset.vsound)) songControlEvent(ctl, e.target, 'input');
     if (e.target.id === 'radio-seed') seedField = e.target.value.trim();

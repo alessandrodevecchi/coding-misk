@@ -3,7 +3,7 @@
 import { sceneLayers, sectionLane, uniqueNames, sectionInfo, songHeader, rle, ORBIT_OF, sectionTempo } from '../music.js';
 import { t, tx } from '../i18n.js';
 import { normalizeSong, clipState } from './format.js';
-import { rackCode } from './rack.js';
+import { rackCode, DEVICES, deviceArgs } from './rack.js';
 import { movesOf, moveFor, applyMove, duckCode, MOVE_TYPES, MOVE_DEVICES, pathBuses, pathLine, pathPoints } from './movement.js';
 import { meterSteps } from '../music.js';
 import { isSharedName } from './ideas.js';
@@ -25,6 +25,24 @@ export function stripFns(line, names) {
     }
   }
   return out;
+}
+
+// The Envelope device (rack-graphs D5) wins over the instrument's envelope: on each line that carries its code, the
+// earlier attack, decay, sustain and release calls of its layer are taken out (a line left empty goes), so the code
+// shows one envelope. envCode: the code of the last Envelope that plays on the track, or ''
+export const envCodeOf = rack => { const d = (Array.isArray(rack) ? rack : []).filter(x => x && x.device === 'adsr' && x.on !== false).pop(); return d ? DEVICES.adsr.code(deviceArgs(d)) : ''; };
+export function envelopeFirst(lines, envCode) {
+  if (!envCode) return lines;
+  const out = lines.slice(), drop = new Set();
+  for (let i = 0; i < out.length; i++) {
+    if (out[i].lastIndexOf(envCode) < 0) continue;
+    let s = i;
+    while (s > 0 && !/^[_S]?\$:/.test(out[s])) s--;
+    for (let k = s; k < i; k++) { const was = out[k]; out[k] = stripFns(was, HIDDEN_FNS.env); if (was.trim() && !out[k].trim()) drop.add(k); }
+    const pos = out[i].lastIndexOf(envCode);
+    out[i] = stripFns(out[i].slice(0, pos), HIDDEN_FNS.env) + out[i].slice(pos);
+  }
+  return out.filter((_, k) => !drop.has(k));
 }
 
 // the same, with the text of the functions taken out: { line, cut: ['.lpf(800)', …] }
@@ -98,7 +116,7 @@ export function compileSong(input) {
       if (tr.hush || tr.alone || tr.maskIdea) L.splice(first, L.length - first, ...lineMarks(L.slice(first), tr));
       return;
     }
-    const rack = rackCode(tr.rack, tr.type);
+    const rack = rackCode(tr.rack, tr.type), envCode = tr.type === 'code' ? '' : envCodeOf(tr.rack);
     // the track's path lines open its block, so a build that types its lines never plays the moved line before them
     const paths = {};
     for (const pb of buses.filter(x => x.track === ti)) {
@@ -135,14 +153,17 @@ export function compileSong(input) {
         if (tr.type === 'code') L.push(...applyMove(codeLayer(tr, clip, gate, orbit, opts.rack), mv, { code: true }));
         else {
           // the instrument comment ("// Bass · Rolling") is repeated per clip only when it changes
-          const lines = applyMove(sceneLayers(st, opts).filter(l => l !== ''), mv);
+          const lines = envelopeFirst(applyMove(sceneLayers(st, opts).filter(l => l !== ''), mv), envCode);
           const desc = lines[0] && lines[0].startsWith('//') ? lines.shift() : null;
           if (desc && desc !== described) { L.push(desc); described = desc; }
           // (a Path's base stays: its bmod reads it, sound-modulation D14)
+          // (and on a line with the Envelope device its calls: an explicit device always sounds, rack-graphs D5; the
+          // instrument's own envelope calls are already out of that line)
+          const own = (l, list) => (envCode && l.includes(envCode) ? list.filter(n => !HIDDEN_FNS.env.includes(n)) : list);
           const kept = (mv && mv.keep) || [], hide = (tr.hidden || []).flatMap(k => HIDDEN_FNS[k] || []).filter(n => !kept.includes(n)), off = (tr.commented || []).filter(k => !(tr.hidden || []).includes(k)).flatMap(k => HIDDEN_FNS[k] || []).filter(n => !kept.includes(n));
           // commented out (live-coder-growth): the functions leave the chain and stay at the end of their line as a comment
-          const out = off.length ? lines.map(l => { const r = cutFns(l, off); return r.cut.length ? `${r.line.trim() ? r.line.replace(/\s+$/, '') : r.line.replace(/\S.*$/, '')} // ${r.cut.join('')}` : l; }) : lines;
-          L.push(...(hide.length ? out.map(l => stripFns(l, hide)).filter(l => l.trim() !== '') : out));
+          const out = off.length ? lines.map(l => { const r = cutFns(l, own(l, off)); return r.cut.length ? `${r.line.trim() ? r.line.replace(/\s+$/, '') : r.line.replace(/\S.*$/, '')} // ${r.cut.join('')}` : l; }) : lines;
+          L.push(...(hide.length ? out.map(l => stripFns(l, own(l, hide))).filter(l => l.trim() !== '') : out));
         }
       });
     }

@@ -9,6 +9,7 @@ import { airIdea, airGroove } from '../endless/material.js';
 import { airInputs, instrumentOf, patternPart, fitsAir, SOUND_KEYS } from '../endless/steering.js';
 import { kindOfPattern, soundKey } from '../library/patterns.js';
 import { MOVE_DEVICES, MOVE_MAX, isMove, moveKey, knobOf } from '../song/movement.js';
+import { graphHtml } from '../widgets/device-graphs.js';
 
 const clone = o => JSON.parse(JSON.stringify(o));
 // the lock groups of the card for a track type: the Compose dice's, plus "move" for melodic tracks (D3, D4)
@@ -115,15 +116,17 @@ export function cardKnobs(track) {
 export const knobText = (k, target) => (k.arg === 'to' && (target === 'filter' || target === 'hpf') ? `${Math.round(k.value)} Hz` : `${Math.round(k.value * 100)}%`);
 // The row's HTML, or '' without a knob: one compact range per device, labelled by the device and its knob, the drawn
 // mark, its value; why: the reason the knobs are off (a paused radio, a track that does not play), or null.
-// o: { t, tx, esc, mark (the drawn icon), why }
-export function moveRowHtml(track, { t, tx, esc, mark = '', why = null }) {
+// o: { t, tx, esc, mark (the drawn icon), why, graph (the mini graphs' context, rack-graphs D3: { offset (the song's
+// first bar on air), bars, bpm }; a mini graph beside each knob, none without it) }
+export function moveRowHtml(track, { t, tx, esc, mark = '', why = null, graph = null }) {
   const knobs = cardKnobs(track);
   if (!knobs.length) return '';
   const target = dev => (dev.includes('|') ? dev.split('|')[1] : '');
+  const devOf = key => (track.rack || []).find(d => isMove(d) && d.on !== false && moveKey(d) === key) || { device: key.split('|')[0] };
   const off = why ? ` disabled data-why="${esc(why)}" title="${esc(t(`knobWhy:${why}`))}"` : '';
   const items = knobs.map(k => {
     const name = `${tx(MOVE_DEVICES[k.device].label)} · ${t(k.device === 'path' ? 'arg_pathAmount' : `arg_${k.arg}`)}`, id = `tck-${esc(track.id)}-${esc(k.dev.replace('|', '-'))}`;
-    return `<div class="tc-knob" data-knob-dev="${esc(k.dev)}"><label class="lbl" for="${id}"><span class="tc-mark" title="${esc(t('knobLiveTip'))}">${mark}</span>${esc(name)}</label><input type="range" class="tc-knob-in" id="${id}" data-card-knob="${esc(track.id)}" data-dev="${esc(k.dev)}" min="${k.min}" max="${k.max}" step="${k.step}" value="${k.value}" aria-valuetext="${esc(knobText(k, target(k.dev)))}"${off}><output class="tc-knob-v" for="${id}">${esc(knobText(k, target(k.dev)))}</output></div>`;
+    return `<div class="tc-knob" data-knob-dev="${esc(k.dev)}"><label class="lbl" for="${id}"><span class="tc-mark" title="${esc(t('knobLiveTip'))}">${mark}</span>${esc(name)}</label><output class="tc-knob-v" for="${id}">${esc(knobText(k, target(k.dev)))}</output>${graph ? '<div class="tc-slide">' : ''}<input type="range" class="tc-knob-in" id="${id}" data-card-knob="${esc(track.id)}" data-dev="${esc(k.dev)}" min="${k.min}" max="${k.max}" step="${k.step}" value="${k.value}" aria-valuetext="${esc(knobText(k, target(k.dev)))}"${off}>${graph ? `${graphHtml(devOf(k.dev), { ...graph, type: track.type, starts: (track.clips || []).map(c => c.start).filter(Number.isFinite) }, 'mini')}</div>` : ''}</div>`;
   }).join('');
   return `<div class="tc-row tc-move" role="group" aria-label="${esc(t('cardMovement'))}"><span class="lbl tc-lbl">${esc(t('cardMovement'))}</span>
       <div class="tc-acts tc-knobs">${items}</div>

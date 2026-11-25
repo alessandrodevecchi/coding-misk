@@ -98,6 +98,7 @@ Each track gets its own orbit (bus), so its delay and reverb are independent.
 | `vowel` | `vowel` a (`a e i o u`) | `.vowel()` |
 | `hpf`, `lpf` | `cutoff` (Hz), `reso` 0 | `.hpf().hpq()`, `.lpf().lpq()` |
 | `pan` | `position` 0.5, `motion` fixed (`fixed slow fast`) | `.pan()` |
+| `adsr` | `attack` 0.01 (0 to 2 s), `decay` 0.2 (0.01 to 2 s), `sustain` 0.6 (0 to 1), `release` 0.3 (0.01 to 4 s); bass, guitar, arp, hook, pad and code tracks only (an error elsewhere) | `.attack().decay().sustain().release()`: it wins over the instrument's own envelope, whose earlier `attack`, `decay`, `sustain` and `release` calls leave each line that carries it (a code track keeps its own text, the device's later calls win in Strudel); a growth that hides or comments the envelope (`hidden`/`commented` `env`) keeps the device's calls; two on a track warn (the later one is heard) |
 | `fm` | `index` 1 (0 to 4), `harmonicity` 1 (`0.5 1 1.01 2 2.01 3 3.5 4`), `wave` sine (`sine triangle square sawtooth pink brown`), `decay` 0.3, `sustain` 0.5, `index2` 0 (0 to 3, 0 is off), `harmonicity2` 1 (1 to 10): two operators at most | `.fm().fmh().fmwave().fmdecay().fmsustain()`, `.fm2().fmh2()` |
 
 Times are fractions of a bar: `0.0625` a 16th, `0.125` an 8th, `0.1875` a dotted 8th, `0.25` a quarter. Devices act after the instrument settings, so a rack `lpf` or `distort` replaces or adds to the track's own filter and drive.
