@@ -30,7 +30,7 @@ import { BASS_RULE } from '../src/decode/misk-analyzer.js';
 import { analyseFull, pickTempo, threeAgree, noSteadyBeat, noBassPart, PARTS_RULE, barChords, settleMode, steadyQualities, bassRange, quietMinors, snapToKey, takeChord, backbeatSnare, clapShift, thirdlessMode, drumless } from '../src/decode/full.js';
 import { writeFull, inKey, leadCode, balanceLevels, stepShare, cutUnderLead, bassDriveOf, POWER_RULE, soundsByFit, chordRhythm, CHORD_RULE, bassFilled, twinParts, QUIET_RULE, LINE_RULE, lineChord, kickClicks, offSnare, tailEnd, droneOf, lateChords, fullKick, fourOnFloor, gridRotation, rotateGrid, leadIns } from '../src/decode/writer.js';
 import { chordHits, kickShape } from '../src/decode/hit-measure.js';
-import { heldMove, fadeOf, HELD_MOVE } from '../src/decode/held-move.js';
+import { heldMove, fadeOf, heldMoveCode, HELD_MOVE } from '../src/decode/held-move.js';
 import { nearestKit, rankKits, shapeOf as hatShapeOf, bassDrive, hatTop } from '../src/decode/kit-measure.js';
 import { KIT_MEASURES } from '../src/decode/kits.js';
 import { composeConfig, decodeControls } from '../src/decode/tab.js';
@@ -258,7 +258,7 @@ const M = createAnalyzer(P124).model(P124.length / RATE);
   check(Object.values(runs['Essentia.js failing'].engines).every(x => x === 'misk-analyzer') && /did not load/.test((runs['Essentia.js failing'].notes || []).join()), 'Essentia.js failing: misk-analyzer computes the three measures, the model says why', (runs['Essentia.js failing'].notes || []).join());
   // the same model shape as level A for the same bars (analysis spec: One song model)
   const A = createAnalyzer(pcm).model(30), B = runs['Essentia.js'];
-  { const extra = ['lead', 'leadVoiced', 'third', 'sustain', 'chordHits', 'chordHeld', 'chordTonal', 'bassAttack', 'kickShape', 'chordEnv', 'chordBright', 'chordLv']; check(JSON.stringify(Object.keys(A.bars[0]).filter(k => !extra.includes(k)).sort()) === JSON.stringify(Object.keys(B.bars[0]).filter(k => !extra.includes(k)).sort()) && A.bars.length > 10, 'level A and level B fill the same bar fields (level B adds the top line, the chords\' sustain and, round 11, how the chords and the bass are played, round 13 the kick attack per step, the movement of held notes)'); }
+  { const extra = ['lead', 'leadVoiced', 'third', 'sustain', 'chordHits', 'chordHeld', 'chordTonal', 'bassAttack', 'kickShape', 'chordEnv', 'chordBright', 'chordLv', 'chordPitch']; check(JSON.stringify(Object.keys(A.bars[0]).filter(k => !extra.includes(k)).sort()) === JSON.stringify(Object.keys(B.bars[0]).filter(k => !extra.includes(k)).sort()) && A.bars.length > 10, 'level A and level B fill the same bar fields (level B adds the top line, the chords\' sustain and, round 11, how the chords and the bass are played, round 13 the kick attack per step, the movement of held notes)'); }
   // level A never calls Essentia.js: the worker loads it only for "analyse all"
   const wsrc = fs.readFileSync('src/decode/worker.js', 'utf8'), msrc = fs.readFileSync('src/decode/misk-analyzer.js', 'utf8');
   check(!/essentia/i.test(msrc.replace(/\/\/.*$/gm, '')) && /async function all[\s\S]*import\('\.\/engine-essentia\.js'\)/.test(wsrc) && !/^import .*(engine-essentia|full)/m.test(wsrc), 'level A uses misk-analyzer only: Essentia.js is imported only by level B, inside the worker');
@@ -653,6 +653,32 @@ if (process.argv.includes('--app')) {
     // the grid moved by a 16th moves the 32 points by two
     const gm = { ...Mk, sections: [{ start: 0, bars: 2, kind: 'verse' }], ending: 2, bars: [0, 1].map(i => ({ ...Mk.bars[0], chordEnv: Array.from({ length: 32 }, (_, k) => i * 100 + k) })) }, gr = rotateGrid(gm, 1);
     check(gr.bars[0].chordEnv[0] === 2 && gr.bars[0].chordEnv[31] === 101 && gr.bars[0].chordEnv[30] === 100, 'held notes: a grid moved by a 16th moves the chord envelope by two of its 32 points', JSON.stringify(gr.bars[0].chordEnv.slice(28)));
+    // (round 2, the owner's notes d16) the Pump's rise share, the Gate, the gate over two bars, the vibrato, the fade at a
+    // section's end
+    const shaped = (amp, n = 8, lv = 20) => Array.from({ length: n }, () => ({ ...pad(0), chordLv: lv, chordEnv: Array.from({ length: 32 }, (_, k) => Math.round(Math.max(0.03, amp(k) * 10 ** (rnd() / 40)) * 100) / 100) }));
+    const tri = (x, r) => (x < r ? x / r : (1 - x) / (1 - r));
+    const rise = heldMove(shaped(k => 1 - 0.6 * (1 - tri(frac((k + 0.5) / 8), 0.25))));
+    const gate = heldMove(shaped(k => (k >= 24 ? 0.35 : 1)), { ...HELD_MOVE, devices: [...HELD_MOVE.devices, 'gate'] });
+    check(rise && rise.device === 'pump' && rise.rise === 0.25 && rise.rate === 0.25 && gate && gate.device === 'gate' && gate.pattern === 'xxxxxxxxxxxx....' && Math.abs(gate.depth - 0.65) <= 0.15 &&
+      /sh: 'tri', sk: 0\.25/.test(heldMoveCode(rise, 0.5)) && /sh: 'square'/.test(heldMoveCode(gate, 0.5)),
+      'held notes, round 2: a dip that climbs back in a quarter of the beat and falls again writes a Pump with that rise share (a skewed triangle); with the Gate listed (off by default), a pad closed on the last quarter of each bar writes a Gate with that pattern', JSON.stringify([rise, gate]));
+    // a sound struck on even bars that falls 10 dB over the second half of the odd bar: a gate over two bars
+    const two = Array.from({ length: 8 }, (_, i) => ({ ...pad(0), chordLv: 20, chordEnv: Array.from({ length: 32 }, (_, k) => Math.round(Math.max(0.03, (i % 2 && k >= 16 ? 0.3 : 1) * 10 ** (rnd() / 40)) * 100) / 100) }));
+    const lg = heldMove(two, HELD_MOVE, { nums: two.map((_, i) => i) }), lgOff = heldMove(two, { ...HELD_MOVE, devices: HELD_MOVE.devices.filter(d => d !== 'long') }, { nums: two.map((_, i) => i) });
+    check(lg && lg.device === 'gate' && lg.bars === 2 && lg.pattern === 'xxxxxxxxxxxx....' && /s: 0\.5,/.test(heldMoveCode(lg, 0.5)) && (lgOff === null || lgOff.bars !== 2),
+      'held notes, round 2: a sound that falls in the second half of every odd bar writes a Gate over two bars (eighth-bar steps)', JSON.stringify([lg, lgOff]));
+    // the pitch: a held tone bending ±40 cents once a bar is measured as a sine of about 40 cents; written as a vibrato
+    const vsr = 22050, vbl = 2 * vsr, vx = new Float32Array(3 * vbl); let vph = 0;
+    for (let i = 0; i < vx.length; i++) { const c = 40 * Math.sin((2 * Math.PI * i) / vbl); vph += (2 * Math.PI * 440 * 2 ** (c / 1200)) / vsr; vx[i] = 0.3 * Math.sin(vph); }
+    const vp = chordHits(vx, vsr, vbl, vbl, [9]).pitch, vamp = (Math.max(...vp) - Math.min(...vp)) / 2;
+    const vib = heldMove(Array.from({ length: 8 }, () => ({ ...pad(0), chordPitch: vp })), { ...HELD_MOVE, devices: [...HELD_MOVE.devices, 'vib'] });
+    check(Math.abs(vamp - 40) <= 6 && vib && vib.device === 'lfo' && vib.target === 'pitch' && vib.rate === 1 && /\.vib\([\d.]+\)\.vibmod\([\d.]+\)/.test(heldMoveCode(vib, 0.5, 2000, 2)),
+      'held notes, round 2: a tone bending ±40 cents once a bar is measured as such (chordPitch) and, with the vibrato listed (off by default), written as a vibrato of one bar', JSON.stringify([vamp, vib]));
+    // a section whose level wobbles for thirteen bars and then falls 12 dB over its last three: no steady fade over the
+    // section, the end fade covers only the end
+    const tail = [...Array.from({ length: 13 }, (_, i) => (i % 2 ? 22 : 18)), 16, 12, 8].map(l => ({ ...pad(0), chordLv: l }));
+    const ft = fadeOf(tail, tail.map((_, i) => i), { ...HELD_MOVE, fade: { ...HELD_MOVE.fade, tail: 3 } }), ftOff = fadeOf(tail, tail.map((_, i) => i));
+    check(ft && ft.values.slice(0, 13).every(v => v === 1) && ft.values[15] < 0.6 && ftOff === null, 'held notes, round 2: with the end fade on (fade.tail, off by default), a section that wobbles and then falls 12 dB over its last three bars gets a Path over its end only; off, none', JSON.stringify(ft && ft.values));
   }
   // (round 13, decode-round13 D: chords entering inside a section)
   {

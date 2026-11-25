@@ -61,7 +61,7 @@ No song without drums gets drums (DRUMLESS): the pumped pad is a device on the c
 
 ## Round 2 (owner's notes d16)
 
-Same method: thresholds on the modulated songs (the only known movement), verdict on the 26 real tracks, now analysed with Beat This! as the owner's Full is (tag `heldbt`; before: develop's writer on the same models). Results below once measured.
+Same method: thresholds on the modulated songs (the only known movement), verdict on the 26 real tracks, now analysed with Beat This! as the owner's Full is (tag `heldbt`, `ANALYSIS_VERSION` 26; before: develop's writer on the same models, `--src <develop checkout> --models heldbt`).
 
 - **D6. Grid.** On real-14 the app's Full (Beat This!) puts the downbeat half a bar before the bench's. Both grids are measured against the track's own chord and loudness changes by beat of the bar.
 - **D7. Pump recovery.** The Pump's template gains a rise share r: the dip climbs back over r of the period and falls again over the rest (superdough's `tri` with `skew` r; r = 1 is the ramp of before).
@@ -69,3 +69,32 @@ Same method: thresholds on the modulated songs (the only known movement), verdic
 - **D9. Breathing and two bars.** A slow tremolo (16 or 32 points) is kept beside a written filter LFO when it fits too. Two-bar profiles of the absolute level (each bar's envelope placed at its `chordLv`) are fitted with a gate over two bars (eighth-bar steps).
 - **D10. Pitch.** `chordPitch`: per 32nd, the strongest chord-tone peak's deviation from the nearest semitone in cents (parabolic peak), relative to the bar's median; a sine fitted like the filter LFO's; written as `.vib().vibmod()` when it swings enough.
 - **D11. Fade at the end.** The last three or more bars of a section falling `fade.span` dB below the section's median, steadily, get the Path.
+
+### Results
+
+**D6, grid.** The bench with `--beat-this` gives the app's tempo and downbeat exactly (real-14: 0.2456 s in Node, 0.245 s in the app). On 20 of 26 real tracks Beat This! and the old grid agree; six move: real-14 and two others by two beats, real-17 by one beat, one by three beats, one by a fraction of a beat. Measured by chord change and loudness jumps per beat of the bar, Beat This! is right on four (chord changes and the biggest loudness jumps on its beat 1); real-17 is undecided; real-14 has jumps on both halves of the bar (sections at bars 48 and 72 on Beat This!'s bar lines, at 95.5 and 128.5 on the half bar), so the track's phrase moves by two beats somewhere between bars 72 and 93: no steady 4/4 grid fits all of it. Not fixed here (a grid that changes inside a track is out of scope).
+
+**D7-D11, ablations** on the real tracks (Beat This! models, means against develop's writer; each row removes one part from the full round 2):
+
+| Variant | Band dB | Envelope mean dB | Envelope mid dB | Held |
+| --- | --- | --- | --- | --- |
+| develop | 2.979 | 4.867 | 1.952 | 13.805 |
+| round 1 only | 2.977 | 4.852 | 1.923 | 13.721 |
+| full round 2 | 2.984 | 4.847 | 1.900 | 13.702 |
+| without the rise share | 2.982 | 4.851 | 1.916 | 13.703 |
+| without the Gate | 2.981 | 4.846 | 1.898 | 13.686 |
+| without the two-bar gate | 2.982 | 4.848 | 1.907 | 13.716 |
+| without the breathing swell | 2.984 | 4.845 | 1.894 | 13.695 |
+| without the end fade | 2.979 | 4.848 | 1.904 | 13.700 |
+
+The Gate and the breathing swell worsened every average: off. The end fade cost band for nothing clear: off. The vibrato never passed on a real track once the pitch keeps only frames near the bar's median note (with a pitch read modulo a semitone it fired on 48 sections: jumps between parts read as bends). The rise share and the gate over two bars stay. Shipped, after two guards found on the fresh set (the two-bar gate only where at least 20 % of its movement is not a one-bar repeat and it swings at most 12 dB; the rise share only reshapes a Pump the straight ramp already finds):
+
+| Set | Band dB | Envelope mean dB | Held |
+| --- | --- | --- | --- |
+| Real tracks (26) | 2.979 → 2.978 | 4.867 → 4.851 (mid 1.952 → 1.924) | 13.805 → 13.718 |
+| Tuning (14) | 2.007 → 2.000 | 4.711 → 4.665 | 9.263 → 9.189 |
+| Validation (24) | 3.656 → 3.636 | 3.745 → 3.752 | 10.751 → 10.497 |
+| Fresh (9) | 1.540 → 1.543 | 4.346 → 4.365 | 8.452 → 8.578 |
+| Hit songs (6) | unchanged | unchanged | unchanged |
+
+Against round 1 on the same models the shipped round 2 moves the real tracks' averages by 0.003 or less: its gains are local. real-17 (d16b): its held section (bars 11-22 on the new grid) gets a gate over two bars, 0.35 deep, closed from the last quarter of each odd bar to 3/8 into the next even bar; in the listening file the dips start at 10.4, 14.8, 19.2 and 23.6 s, where the owner heard the sound struck again (10.5, 14.5, 19, 23 s), and end about 1.4 s later. The measure reads the chord tones lower around each new strike; whether a dip there sounds right is for the owner's ear. Held 11.54 → 11.12, envelope 7.87 → 7.80. Its "siren" is not read as pitch: the strongest chord-tone peak there jumps between parts. The fade the owner heard from 23 s does not show in the chord tones' level (it stays within 1 dB to bar 21), so no end fade is written. mod-pump-bare (d16e): the straight ramp fits best of every rise share (the measured shape is the true one); the fuller, longer sound of the original is its sawtooth pad at 1800 Hz against the decoded triangle at 1000 Hz, a sound choice, not the movement. real-18's ending (d16c): the Gate and the breathing swell fit there but are off by the verdict; it keeps round 1's filter LFO and fade. Worse songs: fresh-lead-110 (a two-bar gate, held +1.13, envelope +0.17), radio-bench-c (held +0.25), the round 1 ones as before (mod-trem-bare, mod-pump-bare, genre-boombap-90).

@@ -13,12 +13,22 @@
 // band never dips, or a note under the kick, still attacks there.
 import { spectrum } from './kit-measure.js';
 
-export const CHORD_HITS = { size: 4096, window: 2048, lo: 300, hi: 2500, side: 6, frames: 4, rise: 0.35, dip: 0.6, ratio: 2, top: 6000 };
+export const CHORD_HITS = { size: 4096, window: 2048, lo: 300, hi: 2500, side: 6, frames: 4, rise: 0.35, dip: 0.6, ratio: 2, top: 6000, bend: 250 };
 const pcOf = f => ((Math.round(12 * Math.log2(f / 440) + 69) % 12) + 12) % 12;
 const hzOf = midi => 440 * 2 ** ((midi - 69) / 12);
 const r2 = x => Math.round(x * 100) / 100;
 
 // the peaky energy of the bins `use` (a boolean per bin from lo) of a spectrum, and the band's whole energy
+// (decode held notes round 2, d16b) the strongest peak from lo to hi: its pitch in cents (MIDI × 100, parabolic
+// interpolation of the log power), or null when the band is silent. A held note that bends (a siren, a vibrato) moves it
+function peakCents(p, lo, hi, hz) {
+  let k = -1, m = 0;
+  for (let i = Math.max(lo, 1); i < hi; i++) if (p[i] > m && p[i] >= p[i - 1] && p[i] >= p[i + 1]) { m = p[i]; k = i; }
+  if (k < 0 || !(m > 0)) return null;
+  const a = Math.log(p[k - 1] + 1e-30), b = Math.log(p[k] + 1e-30), c = Math.log(p[k + 1] + 1e-30), d = a - 2 * b + c;
+  const f = (k + (d < 0 ? (0.5 * (a - c)) / d : 0)) * hz;
+  return 100 * (69 + 12 * Math.log2(f / 440));
+}
 function peaky(p, lo, hi, use, side) {
   let e = 0, all = 0;
   for (let k = lo; k <= hi; k++) { all += p[k]; if (use[k - lo]) e += Math.max(0, p[k] - 2 * Math.max(p[k - side] || 0, p[k + side] || 0)); }
@@ -35,11 +45,12 @@ export function chordHits(pcm, sr, a, barLen, pcs, avoid = [], rule = CHORD_HITS
   // (decode held notes, #95: the same tones from `hi` to `top`, the upper partials a filter opens and closes)
   const hi2 = Math.floor(rule.top / hz), use2 = [];
   for (let k = hi + 1; k <= hi2; k++) use2.push(P.has(pcOf(k * hz)));
-  const hop = barLen / 16 / rule.frames, e = [], up = [];
+  const hop = barLen / 16 / rule.frames, e = [], up = [], cents = [];
   let te = 0, ta = 0;
   for (let f = -2; f < 16 * rule.frames; f++) {
     const p = spectrum(pcm, Math.round(a + f * hop) - rule.window / 2, rule.window, rule.size), [x, all] = peaky(p, lo, hi, use, rule.side);
     e.push(x); up.push(peaky(p, hi + 1, hi2, use2, rule.side)[0]);
+    cents.push(peakCents(p, lo, hi, hz));
     if (f >= 0) { te += x; ta += all; }
   }
   const top = Math.max(...e) || 1, at = f => e[f + 2] / top, hits = [];
@@ -50,14 +61,21 @@ export function chordHits(pcm, sr, a, barLen, pcs, avoid = [], rule = CHORD_HITS
   const held = e.slice(2).reduce((p, q) => p + q, 0) / (e.length - 2) / top;
   // (decode held notes, #95) how the tones move inside the bar: per 32nd of the bar (two frames), their amplitude over the
   // bar's top (`env`) and the upper partials' energy over the lower ones' in dB (`bright`); `lv`, the bar's mean energy in dB
-  const env = [], bright = [], f0 = 2;
+  const abs = cents.filter(v => v !== null).sort((x, y) => x - y), med = abs.length ? abs[Math.floor(abs.length / 2)] : 0;
+  const near = cents.map(v => (v !== null && Math.abs(v - med) <= rule.bend ? v : null)), env = [], bright = [], pitch = [], f0 = 2;
   for (let j = 0; j < 32; j++) {
     const k = f0 + (j * 16 * rule.frames) / 32, n = (16 * rule.frames) / 32, x = e.slice(k, k + n), u = up.slice(k, k + n);
     const ex = x.reduce((p, q) => p + q, 0) / n, eu = u.reduce((p, q) => p + q, 0) / n;
     env.push(r2(Math.sqrt(ex / top))); bright.push(Math.round(10 * Math.max(-40, Math.min(40, 10 * Math.log10((eu + 1e-12) / (ex + 1e-12))))) / 10);
+    const c = near.slice(k, k + n).filter(v => v !== null);
+    pitch.push(c.length ? c.reduce((p, q) => p + q, 0) / c.length : null);
   }
+  // (round 2, d16b) the pitch: each 32nd's deviation from the bar's mean, in cents, null where no peak or where the
+  // strongest peak is another note (more than `bend` cents from the bar's median: an arpeggio, a chord change)
+  const have = pitch.filter(v => v !== null), ref = have.length ? have.reduce((p, q) => p + q, 0) / have.length : 0;
+  const pitchRel = pitch.map(c => (c === null ? null : Math.round(c - ref)));
   const lv = Math.round(10 * Math.log10(Math.max(1e-12, e.slice(2).reduce((p, q) => p + q, 0) / (e.length - 2))) * 10) / 10;
-  return { hits: hits.join(''), n: hits.filter(x => x === 'x').length, held: r2(held), tonal: Math.round((ta ? te / ta : 0) * 1000) / 1000, env, bright, lv };
+  return { hits: hits.join(''), n: hits.filter(x => x === 'x').length, held: r2(held), tonal: Math.round((ta ? te / ta : 0) * 1000) / 1000, env, bright, lv, pitch: pitchRel };
 }
 
 export const BASS_HITS = { size: 2048, window: 1024, lo: 300, hi: 1500, frames: 4 };

@@ -888,7 +888,7 @@ export function fullKick(bars, idx, fours = [0, 1, 2, 3], rule = FULL_KICK) {
 // at the end of level B (the bars' own measures stay those of their bar: a 16th of a bar moves them little)
 export const GRID_ROTATE = { low: 6, margin: 3, min: 4, cover: 0.5, back: 0.5 };
 const STEP_FIELDS = ['bass', 'lead', 'bassHold', 'chordHits'], STEP_OBJECTS = ['drums', 'bassAttack', 'kickShape'];
-const HALF_FIELDS = ['chordEnv', 'chordBright'];
+const HALF_FIELDS = ['chordEnv', 'chordBright', 'chordPitch'];
 export function gridRotation(model, rule = GRID_ROTATE) {
   if (!(rule.low > 0) || !model || !model.bars || !model.barSeconds) return 0;
   const end = model.ending ?? model.bars.length, bars = model.bars;
@@ -1173,7 +1173,7 @@ export function writeFull(model, opts = {}) {
   // the fades go into one volume Path)
   const held = [], fades = [];
   const markHeld = (list, nums) => {
-    const mv = heldMove(list.map(i => bars[i]), HELD_MOVE, { kick: onKick(list.map(i => bars[i])) }), fd = fadeOf(nums.map(i => bars[i]), nums);
+    const mv = heldMove(list.map(i => bars[i]), HELD_MOVE, { kick: onKick(list.map(i => bars[i])), nums: list }), fd = fadeOf(nums.map(i => bars[i]), nums);
     if (!mv && !fd) return '';
     if (fd) fades.push(fd);
     held.push({ move: mv, k: Math.min(HELD_MOVE.fade.maxGain, 1 / Math.sqrt(moveLoss(mv) * (fd ? fd.loss : 1))) });
@@ -1315,7 +1315,7 @@ export function writeFull(model, opts = {}) {
       let code = p.code.replace(m[0], ''), g = 1;
       code = code.replace(/\.gain\(([\d.]+)\)(?!.*\.gain\()/, (_, x) => { g = Math.round(Math.min(SOUND_RULE.maxGain, +x * h.k) * 1000) / 1000; return `.gain(${g})`; });
       const cut = +((/\.lpf\(([\d.]+)\)/.exec(code) || [])[1] || 2000);
-      p.code = code + heldMoveCode(h.move, g, cut);
+      p.code = code + heldMoveCode(h.move, g, cut, model.barSeconds);
     }
     const path = fadePath(fades);
     if (path) ch.rack = [...(ch.rack || []), path];

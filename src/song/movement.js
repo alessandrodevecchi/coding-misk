@@ -195,7 +195,8 @@ export function gateRuns(pattern) {
 // tri_(1-k)(v - k) - 1, and depth × gain × k (1 - k) / r on both with the offsets below keeps the sum in [-depth × gain, 0]
 export function gateCode(a, gain) {
   const { period, runs } = gateRuns(a.pattern);
-  const dg = a.depth * gain, s = r3(16 / period), r = (Number(a.smooth) || 0) / period, ph = (Number(a.phase) || 0) / period;
+  // (a.bars: the pattern's 16 steps spread over that many bars; Decode's gate over two bars, held notes round 2)
+  const dg = a.depth * gain, s = r3(16 / period / (Number(a.bars) || 1)), r = (Number(a.smooth) || 0) / period, ph = (Number(a.phase) || 0) / period;
   const fr = x => ((x % 1) + 1) % 1;
   return runs.map(([start, len]) => {
     const C = len / period, k = 1 - C, u1 = start / period + C + ph;
