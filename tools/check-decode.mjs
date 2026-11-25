@@ -667,6 +667,10 @@ if (process.argv.includes('--app')) {
     const lg = heldMove(two, HELD_MOVE, { nums: two.map((_, i) => i) }), lgOff = heldMove(two, { ...HELD_MOVE, devices: HELD_MOVE.devices.filter(d => d !== 'long') }, { nums: two.map((_, i) => i) });
     check(lg && lg.device === 'gate' && lg.bars === 2 && lg.pattern === 'xxxxxxxxxxxx....' && /s: 0\.5,/.test(heldMoveCode(lg, 0.5)) && (lgOff === null || lgOff.bars !== 2),
       'held notes, round 2: a sound that falls in the second half of every odd bar writes a Gate over two bars (eighth-bar steps)', JSON.stringify([lg, lgOff]));
+    // (night of 26/11) the same two-bar shape over a kick on every beat, or with tones held little of the bar: no gate over two bars
+    const lgKick = heldMove(two, HELD_MOVE, { nums: two.map((_, i) => i), kick: true }), lgShort = heldMove(two.map(b => ({ ...b, chordHeld: 0.05 })), HELD_MOVE, { nums: two.map((_, i) => i) });
+    check(!(lgKick && lgKick.bars === 2) && !(lgShort && lgShort.bars === 2),
+      'held notes: no gate over two bars over a kick on every beat (the drums\' own two-bar pattern) or where the chord tones are held less than 0.12 of the bar (a lead\'s notes)', JSON.stringify([lgKick, lgShort]));
     // the pitch: a held tone bending ±40 cents once a bar is measured as a sine of about 40 cents; written as a vibrato
     const vsr = 22050, vbl = 2 * vsr, vx = new Float32Array(3 * vbl); let vph = 0;
     for (let i = 0; i < vx.length; i++) { const c = 40 * Math.sin((2 * Math.PI * i) / vbl); vph += (2 * Math.PI * 440 * 2 ** (c / 1200)) / vsr; vx[i] = 0.3 * Math.sin(vph); }

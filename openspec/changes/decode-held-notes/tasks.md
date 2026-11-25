@@ -31,6 +31,7 @@ Estimate: about 6-8 agent hours (measure 1, decision and writer 2, bench and abl
 - [x] 5.3 Gate: step patterns of 2, 4, 8 or 16 steps fitted on the 16-step profile, written with `gateCode`.
 - [x] 5.4 Breathing: a slow volume swell written with the filter LFO when both fit.
 - [x] 5.5 Two-bar movement: the two-bar absolute profile fitted with a gate over two bars (`gateCode` with `bars`).
+- [x] 5.5a Two-bar gate guards: not over a kick on every beat, chord tones held at least 0.12 of the bar (fresh-lead-110, radio-bench-c).
 - [x] 5.6 Pitch: `chordPitch` (cents per 32nd), `ANALYSIS_VERSION` 26, a vibrato when it fits.
 - [x] 5.7 Fade at a section's end.
 - [x] 5.8 Bench before (develop's writer) and after on the Beat This! models, ablations; keep what does not worsen the averages.

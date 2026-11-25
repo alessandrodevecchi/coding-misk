@@ -42,7 +42,7 @@ export const HELD_MOVE = {
   rise: [1, 0.75, 0.5, 0.25],
   gate: { on: true, margin: 0.1, swing: 3, diff: 2, near: 1.1 },
   breath: { on: true, explain: 0.3, agree: 0.5, swing: 2 },
-  long: { on: true, explain: 0.4, agree: 0.4, swing: 3, maxSwing: 12, own: 0.2, pairs: 3, share: 0.5 },
+  long: { on: true, explain: 0.4, agree: 0.4, swing: 3, maxSwing: 12, own: 0.2, pairs: 3, share: 0.5, held: 0.12, kick: false },
   vib: { on: true, explain: 0.5, agree: 0.5, cents: 15, maxDepth: 4 },
 };
 const r2 = x => Math.round(x * 100) / 100, r3 = x => Math.round(x * 1000) / 1000;
@@ -160,7 +160,7 @@ export function heldMove(bars, rule = HELD_MOVE, ctx = {}) {
     }
   }
   // (round 2) the gate over two bars wins when most of the two-bar profile's movement is not a one-bar repeat
-  const L = rule.long, lg = L && L.on && rule.devices.includes('long') && ctx.nums ? longGate(ms, bars, ctx.nums, rule) : null;
+  const L = rule.long, lg = L && L.on && rule.devices.includes('long') && ctx.nums ? longGate(ms, bars, ctx.nums, rule, ctx) : null;
   if (lg && lg.fit.own >= L.share) return lg;
   const passes = c => c.agree >= (c.kind === 'vib' ? V.agree : rule.agree) && c.explain >= (c.kind === 'vib' ? V.explain : rule.explain) &&
     c.swing >= (c.kind === 'lfo' ? rule.brightSwing : c.kind === 'vib' ? 2 * V.cents : c.kind === 'gate' ? rule.gate.swing : rule.swing);
@@ -237,8 +237,13 @@ function absDb(b, floor) {
   const e = b.chordEnv, p = mean(e.map(x => x * x));
   return e.map(x => 20 * Math.log10(Math.max(10 ** (floor / 20), x)) + b.chordLv - 10 * Math.log10(Math.max(1e-12, p)));
 }
-function longGate(ms, bars, nums, rule) {
+function longGate(ms, bars, nums, rule, ctx = {}) {
   const L = rule.long, at = new Map();
+  // (night of 26/11, the false gates of fresh-lead-110 and radio-bench-c) not over a kick on every beat (the drums' own
+  // two-bar pattern reads as a gate), and only where the chord tones are held `long.held` of the bar on average (a lead's
+  // or an arpeggio's notes read as steps)
+  if (L.kick === false && ctx.kick) return null;
+  if (Number.isFinite(L.held) && mean(ms.map(b => Number(b.chordHeld) || 0)) < L.held) return null;
   bars.forEach((b, i) => { if (ms.includes(b) && Number.isFinite(b.chordLv)) at.set(nums[i], b); });
   const pairs = [];
   // (only pairs that hold one chord: a progression's chords read at different levels, a step every bar that is no movement)

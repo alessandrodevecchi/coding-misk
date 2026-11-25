@@ -57,6 +57,11 @@ Besides the Pump and the filter LFO, the writer SHALL fit and write, under the s
 - **WHEN** a held sound is struck again every two bars and dies away between
 - **THEN** its chords are written with a gate over two bars, or stay still when the fit fails
 
+#### Scenario: No two-bar gate from drums or a lead
+
+- **WHEN** a held section plays over a kick on every beat, or its chord tones are held less than 0.12 of the bar on average
+- **THEN** no gate over two bars is written for it
+
 ### Requirement: A fading held section gets a volume Path
 
 When the level of a section's held chords moves at least `HELD_MOVE.fade.span` dB, steadily (its correlation with the bar index at least `HELD_MOVE.fade.trend`), the writer SHALL add a volume Path to the chords track over those bars, each bar's value its level over the section's loudest bar, and raise the section's gain by the path's mean loss.

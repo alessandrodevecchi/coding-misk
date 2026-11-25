@@ -3855,3 +3855,9 @@ Piano in `notes/decode-round15-piano-2026-11-24.md`, risultati in `notes/decode-
 - **mod-pump-bare (d16e):** la rampa dritta resta la migliore (la forma misurata è quella vera); il suono più pieno dell'originale è il suo pad a dente di sega a 1800 Hz contro il triangolo a 1000 Hz scritto da Decode: scelta del suono, non movimento.
 - **real-18 (d16c):** Gate e respiro trovano il finale ma sono spenti dal verdetto: resta l'Oscillazione del filtro con la dissolvenza del giro 1.
 - `check:decode`: casi nuovi per ripresa, Gate, gate su due battute, altezza e vibrato, dissolvenza a fine sezione (257 ok). File d'ascolto rifatti in `notes/decode-held-notes-ascolto/` sulla griglia Beat This!.
+
+## 2026-11-26 (notte): Decode, note tenute, niente gate su due battute da batteria o melodia (`#95` passo 4)
+
+- Il gate su due battute del giro 2 scattava falso su fresh-lead-110 (le note di una melodia, toni dell'accordo tenuti 0,11 della battuta) e su radio-bench-c (cassa su ogni battito: il disegno di due battute della batteria). Ora non si scrive sopra una cassa su ogni battito né dove i toni sono tenuti meno di 0,12 della battuta (`HELD_MOVE.long.kick`, `long.held`).
+- Stessi modelli Beat This!: fresh-lead-110 note tenute 16,22 → 15,09, radio-bench-c 13,73 → 13,47; real-17 tiene il suo gate; sui 26 reali note tenute -0,008 in media, banda invariata. Il gate tolto su real-18 (sezione dalla battuta 120, con cassa) cambia l'inizio del suo file d'ascolto, rifatto. `check:decode` 258.
+
