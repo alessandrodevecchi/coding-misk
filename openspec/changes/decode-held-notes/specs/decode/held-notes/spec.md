@@ -34,6 +34,29 @@ For each section of held chords (no rhythm written), the writer SHALL fit the de
 - **WHEN** a pumped pad with no drums is decoded
 - **THEN** the pump is a device on the chords and no drums track is written
 
+### Requirement: The analysis and the listening files use the app's grid
+
+The Decode bench SHALL be able to analyse with Beat This! as the app's Full does when it is on, and the held-notes verdict and listening files SHALL use that grid.
+
+#### Scenario: The owner's Full and the bench agree
+
+- **WHEN** a real track is analysed by the bench with Beat This! and by the app's Full with Beat This! on
+- **THEN** both give the same tempo and downbeat
+
+### Requirement: More shapes of held movement
+
+Besides the Pump and the filter LFO, the writer SHALL fit and write, under the same thresholds: the Pump's rise share (a dip that climbs back faster and falls again), a Gate of 2, 4, 8 or 16 steps, a slow volume swell beside a filter LFO, a gate over two bars from the bars' absolute levels, and a vibrato from the measured pitch deviation (`chordPitch`). Each is written only where its fit passes; a device whose averages worsen on the real tracks stays measured but off.
+
+#### Scenario: A pad that pulses on a step pattern
+
+- **WHEN** a held pad opens and closes on a repeating step pattern
+- **THEN** its chords are written with the Gate's code with the measured steps and depth
+
+#### Scenario: A sound relaunched every two bars
+
+- **WHEN** a held sound is struck again every two bars and dies away between
+- **THEN** its chords are written with a gate over two bars, or stay still when the fit fails
+
 ### Requirement: A fading held section gets a volume Path
 
 When the level of a section's held chords moves at least `HELD_MOVE.fade.span` dB, steadily (its correlation with the bar index at least `HELD_MOVE.fade.trend`), the writer SHALL add a volume Path to the chords track over those bars, each bar's value its level over the section's loudest bar, and raise the section's gain by the path's mean loss.
@@ -42,3 +65,8 @@ When the level of a section's held chords moves at least `HELD_MOVE.fade.span` d
 
 - **WHEN** a pad rises steadily over the first section's bars
 - **THEN** the chords track holds a volume Path that rises over those bars and stays at 1 elsewhere
+
+#### Scenario: A section that fades only at its end
+
+- **WHEN** the last bars of a held section fall steadily by `fade.span` dB or more while the bars before stay level
+- **THEN** the Path covers those last bars

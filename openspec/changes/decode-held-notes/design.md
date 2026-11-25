@@ -58,3 +58,14 @@ No song without drums gets drums (DRUMLESS): the pumped pad is a device on the c
 - **Sweeps and filter Paths over bars**: the in-bar measure does not see a filter that opens over 8 bars, and round 15 showed the per-bar brightness cannot tell a sweep from a brighter second half of a phrase. Not tried again.
 - **Gate patterns** other than the Pump's dip: no test song plays one; the 1/8 Pump covers the gate song.
 - **Pump as a duck on the decoded kick**: the kickless dip at the measured phase is written instead, so a section's choice stays per section (a rack device is per track).
+
+## Round 2 (owner's notes d16)
+
+Same method: thresholds on the modulated songs (the only known movement), verdict on the 26 real tracks, now analysed with Beat This! as the owner's Full is (tag `heldbt`; before: develop's writer on the same models). Results below once measured.
+
+- **D6. Grid.** On real-14 the app's Full (Beat This!) puts the downbeat half a bar before the bench's. Both grids are measured against the track's own chord and loudness changes by beat of the bar.
+- **D7. Pump recovery.** The Pump's template gains a rise share r: the dip climbs back over r of the period and falls again over the rest (superdough's `tri` with `skew` r; r = 1 is the ramp of before).
+- **D8. Gate.** On the 16-step profile (two points a step), per period of 2, 4, 8 or 16 steps: the steps below the midpoint of the period's lowest and highest closed, depth and smoothing (0 or 1 step) fitted in dB; written with `gateCode` when it beats the other candidates by the same thresholds.
+- **D9. Breathing and two bars.** A slow tremolo (16 or 32 points) is kept beside a written filter LFO when it fits too. Two-bar profiles of the absolute level (each bar's envelope placed at its `chordLv`) are fitted with a gate over two bars (eighth-bar steps).
+- **D10. Pitch.** `chordPitch`: per 32nd, the strongest chord-tone peak's deviation from the nearest semitone in cents (parabolic peak), relative to the bar's median; a sine fitted like the filter LFO's; written as `.vib().vibmod()` when it swings enough.
+- **D11. Fade at the end.** The last three or more bars of a section falling `fade.span` dB below the section's median, steadily, get the Path.

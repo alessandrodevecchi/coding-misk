@@ -23,3 +23,15 @@ Estimate: about 6-8 agent hours (measure 1, decision and writer 2, bench and abl
 
 - [x] 4.1 `check:decode` cases; knowledge, decisions, CHANGELOG, DEVLOG.
 - [x] 4.2 Listening files and the owner's checklist items (notes/, not committed).
+
+## 5. Round 2 (owner's notes d16)
+
+- [ ] 5.1 Bench models with Beat This! (tag `heldbt`); the half-bar downbeat question measured on the real tracks (chord and loudness changes by beat of the bar).
+- [ ] 5.2 Pump recovery: the rise share fitted (1, 0.75, 0.5, 0.25) and written as a skewed triangle.
+- [ ] 5.3 Gate: step patterns of 2, 4, 8 or 16 steps fitted on the 16-step profile, written with `gateCode`.
+- [ ] 5.4 Breathing: a slow volume swell written with the filter LFO when both fit.
+- [ ] 5.5 Two-bar movement: the two-bar absolute profile fitted with a gate over two bars (`gateCode` with `bars`).
+- [ ] 5.6 Pitch: `chordPitch` (cents per 32nd), `ANALYSIS_VERSION` 26, a vibrato when it fits.
+- [ ] 5.7 Fade at a section's end.
+- [ ] 5.8 Bench before (develop's writer) and after on the Beat This! models, ablations; keep what does not worsen the averages.
+- [ ] 5.9 `check:decode` cases, knowledge, CHANGELOG, DEVLOG; listening files again on the app's grid.
