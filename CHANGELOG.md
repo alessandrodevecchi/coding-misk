@@ -7,6 +7,11 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 
 ### Added
 
+- Compose: the main knob of every movement device (Sweep `to`, LFO, Pump and Rhythmic gate depth, Path strength) carries a drawn mark and changes the song while it plays, from the next note.
+- Songs: `amount` value of the `path` device (0 to 2, default 1) that scales the path around its centre.
+- Radio console: Movement row in the track card with one knob per movement device of the track, applied from the next bar.
+- Radio: `knob` steering command that sets a movement device's main value from the next bar.
+- `npm run check:live-knobs` and `tools/check-live-knobs.cjs`: the knobs in the song, the code, the radio command and the console.
 - Radio console: a track card that opens under a Mixer row from the track's name, with a new sound rolled by the sound dice in the song's style (movement devices too), the track's sounds as chips with Undo, a new pattern to listen to, use or save, and saved patterns of the same instrument from the library.
 - Radio: `sound` steering command for one track's whole sound from the next phrase.
 - `npm run check:track-card` and `tools/check-track-card.cjs`: the track card's roll, commands and console.

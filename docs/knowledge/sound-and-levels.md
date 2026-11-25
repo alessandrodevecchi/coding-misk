@@ -101,7 +101,7 @@ Measured with `tools/check-modulation.cjs` (fast export, 2026-11-24): filter LFO
 | `lfo` | LFO (it: Oscillazione) | move | target filter/pan/room/delay/volume/pitch (filter); rate 0.0625/0.125/0.25/0.5/1/2/4 (0.5); depth 0-1 (0.4); shape sine/tri/saw/ramp/square (sine); phase 0-0.95 (0) |
 | `pump` | Pump (it: Pompa) | move | depth 0-1 (0.6); recover 0.05-0.5 (0.15); rate 0.25/0.125/0.0625 (0.25); phase 0-0.95 (0) |
 | `gate` | Rhythmic gate (it: Gate ritmico) | move | pattern 16 steps x/. (x.x.x.x.x.x.x.x.; presets x.x.x.x.x.x.x.x., ..x...x...x...x., xx.xx.x.xx.xx.x., x.xx.xx.x.xx.xx., x..x..x..x..x.x.); depth 0-1 (0.8); smooth 0/0.1/0.25/0.5 (0.1); phase 0-0.95 (0) |
-| `path` | Path (it: Percorso) | move | target filter/hpf/volume/room/delay/pan (filter); points [bar, value] pairs (none); smooth linear/step (linear) |
+| `path` | Path (it: Percorso) | move | target filter/hpf/volume/room/delay/pan (filter); points [bar, value] pairs (none); smooth linear/step (linear); amount 0-2 (1) |
 <!-- /generated -->
 
 <!-- generated:levels -->

@@ -105,7 +105,7 @@ import { createLiveLink } from './live/link.js';
 import { tempoClock } from './render/tempo.js';
 import { createSoulScene } from './soul/scene.js';
 import { createSoulDisplay } from './soul/display.js';
-import { FOLLOW, LOCK, DICE, REVERT, BIN, COMPOSE, RHYTHM, NOTES, LISTEN, KEEP, RESET_CONFIG, GROWING, FLASK, STOP, POWER, PLUS, CHEVRON, EYE_CLOSED, EYE_HALF, EYE_OPEN } from './icons.js';
+import { FOLLOW, LOCK, DICE, REVERT, BIN, COMPOSE, RHYTHM, NOTES, LISTEN, KEEP, RESET_CONFIG, GROWING, FLASK, STOP, POWER, PLUS, CHEVRON, EYE_CLOSED, EYE_HALF, EYE_OPEN, KNOB_LIVE } from './icons.js';
 import { createPreview, previewOrbit } from './player/preview.js';
 import { createPatternsTab } from './library/patterns-tab.js';
 import { patternStore, savedFromTrack, fallbackStyles, addToSong as addPatternToSong, kindOfPreset, forRadio, soundKey, PATTERN_TYPES, KIND_DEFAULTS, KIND_TYPE, loopSong } from './library/patterns.js';
@@ -3971,24 +3971,27 @@ function deviceHtml(d, i, tr) {
       ? `<div class="ctrl dev-steps"><div class="row"><label class="lbl" for="dev-${i}-${name}">${esc(t('arg_' + name))}</label><select id="dev-${i}-${name}" data-dev-preset="${i}:${name}"><option value="">${esc(t('gatePreset'))}</option>${Object.entries(lo).map(([v, l]) => `<option value="${v}"${v === a[name] ? ' selected' : ''}>${esc(l[getLang()] || l.en)}</option>`).join('')}</select></div><div class="steps">${String(a[name]).split('').map((c, j) => `<button class="step" data-g="${Math.floor(j / 4)}" data-dev-step="${i}:${name}:${j}" aria-pressed="${c === 'x'}" aria-label="${esc(t('gateStep', { n: j + 1 }))}"></button>`).join('')}</div></div>`
       : kind === 'choice'
       ? `<div class="ctrl"><label class="lbl" for="dev-${i}-${name}">${esc(t('arg_' + name))}</label><select id="dev-${i}-${name}" data-dev-arg="${i}:${name}">${lo.map(v => `<option value="${v}"${v === a[name] ? ' selected' : ''}>${esc(args[k][4] ? choiceLabel(args[k], v, getLang()) : devValue(name, v))}</option>`).join('')}</select></div>`
-      : `<div class="ctrl${spec.knob === name ? ' dev-knob' : ''}"${spec.knob === name ? ` title="${esc(t('moveKnobTip'))}"` : name === 'phase' ? ` title="${esc(t(d.device === 'pump' ? 'phaseTipPump' : d.device === 'gate' ? 'phaseTipGate' : 'phaseTip'))}"` : ''}><div class="row"><label class="lbl" for="dev-${i}-${name}">${esc(t('arg_' + name))}</label><output data-dev-out="${i}:${name}"></output></div><input type="range" id="dev-${i}-${name}" data-dev-arg="${i}:${name}" min="${lo}" max="${hi}" step="${step}" value="${a[name]}"></div>`).join('')}</div>` : ''}
+      : `<div class="ctrl${spec.knob === name ? ' dev-knob' : ''}"${spec.knob === name ? ` title="${esc(t('moveKnobTip'))}"` : name === 'phase' ? ` title="${esc(t(d.device === 'pump' ? 'phaseTipPump' : d.device === 'gate' ? 'phaseTipGate' : 'phaseTip'))}"` : ''}><div class="row"><label class="lbl" for="dev-${i}-${name}">${spec.knob === name ? `<span class="dev-mark">${KNOB_LIVE}</span>` : ''}${esc(t('arg_' + name))}</label><output data-dev-out="${i}:${name}"></output></div><input type="range" id="dev-${i}-${name}" data-dev-arg="${i}:${name}" min="${lo}" max="${hi}" step="${step}" value="${a[name]}"></div>`).join('')}</div>` : ''}
   </div>`;
 }
 // a Path's card (sound-modulation D14): read-only, its target, points, bars and a small drawn curve, and presets that
 // replace it; editing the points by hand comes with the knobs
 const trackSpan = tr => { const sp = (tr.clips || []).map(c => spanOf(tr, c)); return sp.length ? [Math.min(...sp.map(x => x.s)), Math.max(...sp.map(x => x.e))] : [0, songBars()]; };
 function pathCardHtml(d, i, tr) {
-  const spec = DEVICES.path, a = deviceArgs(d), pts = pathPoints(a), [lo, hi] = pathSpan(pts), total = Math.max(songBars(), 1);
+  // (drawn on the scale of the points as written and as Strength makes them, so the knob shows on the curve)
+  const spec = DEVICES.path, a = deviceArgs(d), pts = pathPoints(a), raw = pathSpan(pathPoints({ ...a, amount: 1 })), got = pathSpan(pts), lo = Math.min(raw[0], got[0]), hi = Math.max(raw[1], got[1]), total = Math.max(songBars(), 1);
   const tgt = choiceLabel(spec.args[0], a.target, getLang()), smooth = choiceLabel(spec.args[2], a.smooth, getLang());
   const W = 240, H = 40, x = b => (b / total * W).toFixed(1), y = v => (H - 3 - (hi > lo ? (v - lo) / (hi - lo) : 0.5) * (H - 6)).toFixed(1);
   // the curve over the whole song: the first value before the first point, the last after the last, steps or lines
   const xs = [...new Set([0, ...pts.flatMap(p => (a.smooth === 'step' ? [p[0] - 1e-6, p[0]] : [p[0]])), total])].filter(b => b >= 0 && b <= total).sort((p, q) => p - q);
   const line = pts.length ? xs.map(b => `${x(b)},${y(pathAt(pts, b, a.smooth))}`).join(' ') : '';
   const fmt = v => (a.target === 'filter' || a.target === 'hpf' ? `${Math.round(v)} Hz` : String(Math.round(v * 100) / 100));
+  // the Strength knob (live knobs D16): how strongly the path moves, 1 as written
   return `<div class="dev-args dev-path">
+    <div class="ctrl dev-knob" title="${esc(t('moveKnobTip'))}"><div class="row"><label class="lbl" for="dev-${i}-amount"><span class="dev-mark">${KNOB_LIVE}</span>${esc(t('arg_pathAmount'))}</label><output data-dev-out="${i}:amount"></output></div><input type="range" id="dev-${i}-amount" data-dev-arg="${i}:amount" min="0" max="2" step="0.05" value="${a.amount}"></div>
     <div class="ctrl"><label class="lbl" for="dev-${i}-ppreset">${esc(t('pathPresetLbl'))}</label><select id="dev-${i}-ppreset" data-dev-ppreset="${i}"><option value="">${esc(t('gatePreset'))}</option>${Object.entries(PATH_PRESETS).map(([k, l]) => `<option value="${k}">${esc(tx(l))}</option>`).join('')}</select></div>
     <p class="dev-path-sum" title="${esc(t('pathReadOnly'))}">${esc(t('pathSummary', { target: tgt, n: pts.length, from: pts.length ? Math.floor(pts[0][0]) + 1 : 1, to: pts.length ? Math.ceil(pts[pts.length - 1][0]) : 1, smooth }))}</p>
-    <svg class="dev-path-curve" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${esc(t('pathCurve', { target: tgt, lo: fmt(lo), hi: fmt(hi) }))}"><rect x="0" y="0" width="${W}" height="${H}" rx="3"></rect>${line ? `<polyline points="${line}"></polyline>` : ''}</svg>
+    <svg class="dev-path-curve" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${esc(t('pathCurve', { target: tgt, lo: fmt(got[0]), hi: fmt(got[1]) }))}"><rect x="0" y="0" width="${W}" height="${H}" rx="3"></rect>${line ? `<polyline points="${line}"></polyline>` : ''}</svg>
   </div>`;
 }
 function syncRack(tr, host = document) {
@@ -3996,7 +3999,7 @@ function syncRack(tr, host = document) {
     const spec = DEVICES[d.device]; if (!spec) return;
     const a = deviceArgs(d), code = host.querySelector(`[data-dev-code="${i}"]`);
     if (code) code.textContent = spec.code(a, tr.type);
-    for (const [name] of spec.args) { const o = host.querySelector(`[data-dev-out="${i}:${name}"]`); if (o) o.textContent = devValue(name, a[name]); }
+    for (const [name] of spec.args) { const o = host.querySelector(`[data-dev-out="${i}:${name}"]`); if (o) o.textContent = d.device === 'path' && name === 'amount' ? `×${a[name]}` : devValue(name, a[name]); }
   });
 }
 // selezionando una traccia, il suo blocco nel codice viene evidenziato e portato in vista
@@ -4532,7 +4535,14 @@ function hostTrack(e) {
 $('#track-panel').addEventListener('input', e => {
   if (e.target.dataset.cset) { const [i, key] = e.target.dataset.cset.split(':'); const v = e.target.dataset.cut ? rangeToCut(+e.target.value) : +e.target.value; setSetting(key, v, T.tracks[+i]); changed(); syncSectionRack(); return; }
   if (!hostTrack(e)) return;
-  if (e.target.dataset.devArg && e.target.type === 'range') { const [i, name] = e.target.dataset.devArg.split(':'); curTrack().rack[+i][name] = +e.target.value; changed(); syncRack(curTrack(), e.target.closest('[data-ptrk]')); return; }
+  // a device's slider (a movement device's knob among them, sound-modulation D16): the value at once on the card, the
+  // song compiled again at most every 120 ms while the hand moves, evaluated 150 ms after the last change while playing
+  if (e.target.dataset.devArg && e.target.type === 'range') {
+    const [i, name] = e.target.dataset.devArg.split(':'), tr = curTrack(), d = tr.rack[+i], host = e.target.closest('[data-ptrk]');
+    d[name] = +e.target.value; syncRack(tr, host);
+    if (d.device === 'path' && host) { const box = document.createElement('div'); box.innerHTML = pathCardHtml(d, +i, tr); for (const sel of ['.dev-path-sum', '.dev-path-curve']) { const old = host.querySelector(`[data-dev="${i}"] ${sel}`), nw = box.querySelector(sel); if (old && nw) old.replaceWith(nw); } }
+    devArgSoon(); return;
+  }
   const k = e.target.dataset.set;
   if (k) { let v = e.target.value; if (e.target.type === 'range') v = e.target.dataset.cut ? rangeToCut(+v) : +v; setSetting(k, v); changed(); syncTrackPanel(); return; }
   if (role(e.target) === 'tk-name') { curTrack().name = e.target.value; changed(); return; }
@@ -4544,6 +4554,14 @@ $('#track-panel').addEventListener('input', e => {
   if (role(e.target) === 'pt-notes') { const v = e.target.value.trim(); if (!v || /^[-\d~\s[\]<>]+$/.test(v)) editPattern(p => { if (v) p.notes = v; else delete p.notes; }); }
 });
 let codeTimer = 0;
+// changed() for a device's slider: at once, then at most every 120 ms while it moves, and once after the last move
+let devArgAt = 0, devArgTimer = 0;
+function devArgSoon() {
+  clearTimeout(devArgTimer);
+  const wait = 120 - (performance.now() - devArgAt);
+  if (wait <= 0) { devArgAt = performance.now(); changed(); return; }
+  devArgTimer = setTimeout(() => { devArgAt = performance.now(); changed(); }, wait);
+}
 $('#track-panel').addEventListener('change', e => {
   if (!hostTrack(e)) return;
   const tr = curTrack(), r = role(e.target);
