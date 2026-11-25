@@ -13,7 +13,9 @@
 // (23, decode round 14: level B moves the grid onto the kick when it sits a 16th off, writer.js gridRotation; raised once
 // with the round)
 // (24, decode round 15: a song without drums writes none, full.js drumless)
-export const ANALYSIS_VERSION = 24;
+// (25, decode held notes, #95: level B measures how the chord tones move inside each bar, hit-measure.js chordHits env and
+// bright; raised once with the change)
+export const ANALYSIS_VERSION = 25;
 
 export const STEPS = 16;
 export const DRUM_ROWS = ['bd', 'cp', 'hh', 'oh'];

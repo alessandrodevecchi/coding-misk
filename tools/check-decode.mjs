@@ -30,6 +30,7 @@ import { BASS_RULE } from '../src/decode/misk-analyzer.js';
 import { analyseFull, pickTempo, threeAgree, noSteadyBeat, noBassPart, PARTS_RULE, barChords, settleMode, steadyQualities, bassRange, quietMinors, snapToKey, takeChord, backbeatSnare, clapShift, thirdlessMode, drumless } from '../src/decode/full.js';
 import { writeFull, inKey, leadCode, balanceLevels, stepShare, cutUnderLead, bassDriveOf, POWER_RULE, soundsByFit, chordRhythm, CHORD_RULE, bassFilled, twinParts, QUIET_RULE, LINE_RULE, lineChord, kickClicks, offSnare, tailEnd, droneOf, lateChords, fullKick, fourOnFloor, gridRotation, rotateGrid, leadIns } from '../src/decode/writer.js';
 import { chordHits, kickShape } from '../src/decode/hit-measure.js';
+import { heldMove, fadeOf, HELD_MOVE } from '../src/decode/held-move.js';
 import { nearestKit, rankKits, shapeOf as hatShapeOf, bassDrive, hatTop } from '../src/decode/kit-measure.js';
 import { KIT_MEASURES } from '../src/decode/kits.js';
 import { composeConfig, decodeControls } from '../src/decode/tab.js';
@@ -257,7 +258,7 @@ const M = createAnalyzer(P124).model(P124.length / RATE);
   check(Object.values(runs['Essentia.js failing'].engines).every(x => x === 'misk-analyzer') && /did not load/.test((runs['Essentia.js failing'].notes || []).join()), 'Essentia.js failing: misk-analyzer computes the three measures, the model says why', (runs['Essentia.js failing'].notes || []).join());
   // the same model shape as level A for the same bars (analysis spec: One song model)
   const A = createAnalyzer(pcm).model(30), B = runs['Essentia.js'];
-  { const extra = ['lead', 'leadVoiced', 'third', 'sustain', 'chordHits', 'chordHeld', 'chordTonal', 'bassAttack', 'kickShape']; check(JSON.stringify(Object.keys(A.bars[0]).filter(k => !extra.includes(k)).sort()) === JSON.stringify(Object.keys(B.bars[0]).filter(k => !extra.includes(k)).sort()) && A.bars.length > 10, 'level A and level B fill the same bar fields (level B adds the top line, the chords\' sustain and, round 11, how the chords and the bass are played, round 13 the kick attack per step)'); }
+  { const extra = ['lead', 'leadVoiced', 'third', 'sustain', 'chordHits', 'chordHeld', 'chordTonal', 'bassAttack', 'kickShape', 'chordEnv', 'chordBright', 'chordLv']; check(JSON.stringify(Object.keys(A.bars[0]).filter(k => !extra.includes(k)).sort()) === JSON.stringify(Object.keys(B.bars[0]).filter(k => !extra.includes(k)).sort()) && A.bars.length > 10, 'level A and level B fill the same bar fields (level B adds the top line, the chords\' sustain and, round 11, how the chords and the bass are played, round 13 the kick attack per step, the movement of held notes)'); }
   // level A never calls Essentia.js: the worker loads it only for "analyse all"
   const wsrc = fs.readFileSync('src/decode/worker.js', 'utf8'), msrc = fs.readFileSync('src/decode/misk-analyzer.js', 'utf8');
   check(!/essentia/i.test(msrc.replace(/\/\/.*$/gm, '')) && /async function all[\s\S]*import\('\.\/engine-essentia\.js'\)/.test(wsrc) && !/^import .*(engine-essentia|full)/m.test(wsrc), 'level A uses misk-analyzer only: Essentia.js is imported only by level B, inside the worker');
@@ -623,6 +624,35 @@ if (process.argv.includes('--app')) {
     const bar = (hh, click) => ({ ...Mk.bars[0], drums: { bd: 'x...x...x...x...', cp: E, hh, oh: E }, kickShape: shape(click) });
     const list = (hh, click, n = 16) => Array.from({ length: n }, () => bar(hh, click));
     check(drumless(list(E, 2)) && !drumless(list('..x...x...x...x.', 2)) && !drumless(list(E, 20)) && !drumless([...list(E, 2, 8), ...Array.from({ length: 8 }, () => ({ ...Mk.bars[0], drums: { bd: E, cp: E, hh: E, oh: E } }))]), 'round 15: kicks on every bar with no click and no other drum row are no drums; hats, a click or kicks on half the bars keep them', '');
+  }
+  // (decode held notes, #95: a held pad's movement measured, a device or a fade written, a still pad left still)
+  {
+    let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647 - 0.5; };
+    const frac = x => ((x % 1) + 1) % 1;
+    // a pad that dips at every beat (a Pump of depth 0.5 starting `ph` of a beat late), with 1 dB of noise
+    const env = (d, P, ph) => Array.from({ length: 32 }, (_, k) => Math.round(Math.max(0.03, (1 - d * (1 - frac((k + 0.5) / P - ph))) * 10 ** (rnd() / 20)) * 100) / 100);
+    const pad = (d, P = 8, ph = 0, bd = E) => ({ ...Mk.bars[0], drums: { bd, cp: E, hh: E, oh: E }, chordEnv: env(d, P, ph), chordBright: Array.from({ length: 32 }, () => Math.round(rnd() * 5) / 10), chordLv: 20, chordHeld: 0.7, chordTonal: 0.4, chordHits: E });
+    const bars = (d, P, ph, n = 8, bd) => Array.from({ length: n }, () => pad(d, P, ph, bd));
+    const pump = heldMove(bars(0.5, 8, 0.25)), eighth = heldMove(bars(0.6, 4, 0)), still = heldMove(bars(0, 8, 0));
+    const noisy = heldMove(Array.from({ length: 8 }, (_, i) => pad(0.5, 8, (i * 3) % 8 / 8)));
+    check(pump && pump.device === 'pump' && pump.rate === 0.25 && Math.abs(pump.phase - 0.25) <= 0.07 && Math.abs(pump.depth - 0.5) <= 0.15 && eighth && eighth.device === 'pump' && eighth.rate === 0.125 && still === null && noisy === null,
+      'held notes: a pad dipping on every beat a quarter beat late writes a Pump at 1/4 bar with its phase and depth, one dipping every eighth a Pump at 1/8; a still pad and dips that move from bar to bar stay still', JSON.stringify([pump, eighth && eighth.rate, still, noisy]));
+    // the writer: the device on the held section's chords, after the gains; the still song unchanged
+    const song = list => ({ ...Mk, sections: [{ start: 0, bars: list.length, kind: 'verse' }], ending: list.length, bars: list });
+    const chordsOf = m => writeFull(m).tracks.find(t => t.id === 'chords') || { patterns: {} };
+    const moved = Object.values(chordsOf(song(bars(0.5, 8, 0.25))).patterns).map(p => p.code).join('\n'), flat = Object.values(chordsOf(song(bars(0, 8, 0))).patterns).map(p => p.code).join('\n');
+    const off = (() => { HELD_MOVE.on = false; try { return Object.values(chordsOf(song(bars(0.5, 8, 0.25))).patterns).map(p => p.code).join('\n'); } finally { HELD_MOVE.on = true; } })();
+    check(/\.lfo\(\{ c: 'gain', s: 4, da: [\d.]+, dc: -1, sh: 'ramp', phaseoffset: 0\.75 \}\)$/.test(moved) && !/lfo|HM/.test(flat) && !/lfo|HM/.test(off) && flat === off,
+      'held notes: the written chords carry the measured Pump at its phase; a still pad and the rule switched off write the chords as before', JSON.stringify([moved, flat]));
+    // a fade: a pad rising 12 dB over 8 bars gets a volume Path from about 0.3 (three bars smoothed) to 1 there; a level that wobbles does not
+    const fade = Array.from({ length: 8 }, (_, i) => ({ ...pad(0), chordLv: 8 + (12 * i) / 7 })), wob = Array.from({ length: 8 }, (_, i) => ({ ...pad(0), chordLv: i % 2 ? 20 : 12 }));
+    const fd = fadeOf(fade, fade.map((_, i) => i)), fw = fadeOf(wob, wob.map((_, i) => i)), fr = chordsOf(song(fade)).rack || [];
+    const path = fr.find(d => d.device === 'path');
+    check(fd && fd.values[0] < 0.35 && fd.values[7] === 1 && fw === null && path && path.target === 'volume' && path.points[0][1] < 0.35 && path.points[path.points.length - 1][1] === 1,
+      'held notes: a pad rising 12 dB over its section gets a volume Path over those bars; a level that wobbles gets none', JSON.stringify([fd && fd.values, fw, path]));
+    // the grid moved by a 16th moves the 32 points by two
+    const gm = { ...Mk, sections: [{ start: 0, bars: 2, kind: 'verse' }], ending: 2, bars: [0, 1].map(i => ({ ...Mk.bars[0], chordEnv: Array.from({ length: 32 }, (_, k) => i * 100 + k) })) }, gr = rotateGrid(gm, 1);
+    check(gr.bars[0].chordEnv[0] === 2 && gr.bars[0].chordEnv[31] === 101 && gr.bars[0].chordEnv[30] === 100, 'held notes: a grid moved by a 16th moves the chord envelope by two of its 32 points', JSON.stringify(gr.bars[0].chordEnv.slice(28)));
   }
   // (round 13, decode-round13 D: chords entering inside a section)
   {

@@ -468,6 +468,8 @@ export async function analyseFull(pcm, { sr = ANALYSIS_RATE, engine = null, temp
     if (!c) return;
     const r = chordHits(pcm, sr, Math.round((m.downbeat + i * m.barSeconds) * sr), m.barSeconds * sr, [c.root, (c.root + (c.quality === 'min' ? 3 : 4)) % 12, (c.root + 7) % 12], bassPcs(b.bass || []));
     b.chordHits = r.hits; b.chordHeld = r.held; b.chordTonal = r.tonal;
+    // (decode held notes, #95: the tones' movement inside the bar, read by the writer's heldMove and fadePath)
+    b.chordEnv = r.env; b.chordBright = r.bright; b.chordLv = r.lv;
   });
   // (and per bar with bass notes, the bass's attacks in the 300-1500 Hz band: hit-measure.js bassAttack, read by the
   // writer's bassFilled)
