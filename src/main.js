@@ -3939,7 +3939,8 @@ function settingHtml([type, key, label, o]) {
   if (type === 'select') return `<div class="ctrl" data-ctl="${key}"><label class="lbl" for="${id}">${t(label)}</label><select id="${id}" data-set="${key}"></select></div>`;
   const opt = typeof o === 'object' ? o : {};
   const attrs = type === 'cutoff' ? 'data-cut="1" min="0" max="100" step="1"' : `min="${opt.min || 0}" max="${opt.max || 1}" step="${opt.step || .01}"${opt.fmt ? ` data-fmt="${opt.fmt}"` : ''}`;
-  const slider = (sid, k) => `<input type="range" id="${sid}" data-set="${k}" ${attrs}>`;
+  // the Volume is a fader in the hardware theme (hardware-compact D6): a level read at a glance
+  const slider = (sid, k) => `<input type="range" id="${sid}" data-set="${k}" ${attrs}${key === 'gain' ? ' data-fader="h"' : ''}>`;
   const pin = `<button type="button" class="pin" data-pin="${key}" hidden>📌</button>`;
   const ramp = opt.ramp ? `<button type="button" class="ramp" data-set-ramp="${key}" aria-label="${esc(t('rampToggle'))}" title="${esc(t('rampToggle'))}">↗</button>` : '';
   const end = opt.ramp ? `<div class="end" data-end-for="${key}" hidden><div class="row"><label class="lbl" for="${id}End">${esc(t('endOf', { name: t(label) }))}</label><output id="${id}End-o"></output></div>${slider(id + 'End', key + 'End')}</div>` : '';

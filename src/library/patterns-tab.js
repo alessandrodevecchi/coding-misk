@@ -130,7 +130,7 @@ export function createPatternsTab({ root, t, tx, esc, store, recipes, loop, code
         ${it.type === 'drums' ? '' : `<div class="ctrl"><label class="lbl" for="pn-key">${esc(t('key'))}</label><select id="pn-key" data-pn-cfg="key">${opt(KEYS.map(k => [k[0], tx(k[2])]), c.key)}</select></div>
         <div class="ctrl"><label class="lbl" for="pn-chords">${esc(t('plChords'))}</label><select id="pn-chords" data-pn-cfg="chords">${opt(Object.entries(PROGS).map(([k, v]) => [k, tx(v[0])]), c.chords)}</select></div>`}
         ${it.type === 'hook' ? `<div class="ctrl"><label class="lbl" for="pn-mode">${esc(t('plMode'))}</label><select id="pn-mode" data-pn-cfg="mode">${opt(MODES.map(([k, v]) => [k, tx(v)]), c.mode)}</select></div>` : ''}
-        <div class="ctrl"><div class="row"><label class="lbl" for="pn-bpm">${esc(t('plTempo'))}</label><output>${c.bpm} BPM</output></div><input type="range" id="pn-bpm" data-pn-cfg="bpm" min="60" max="200" step="1" value="${c.bpm}"></div>
+        <div class="ctrl"><div class="row"><label class="lbl" for="pn-bpm">${esc(t('plTempo'))}</label><output>${c.bpm} BPM</output></div><input type="range" id="pn-bpm" data-pn-cfg="bpm" min="60" max="200" step="1" value="${c.bpm}" data-fader="h"></div>
         <label class="pn-beat"><input type="checkbox" data-pn-cfg="beat"${c.beat ? ' checked' : ''}> ${esc(t('plBeat'))}</label>
       </div>
       ${it.why && it.why.length ? `<p class="note pn-why">${esc(t('plWhy', { seed: it.seed || '', why: it.why.join(' · ') }))}</p>` : ''}
