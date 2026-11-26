@@ -123,6 +123,10 @@ async function seed(page) {
   // export, then import in a fresh browser
   await page.click('[data-mode="ascolta"]'); await page.click('[data-tab="playlist"]'); await sleep(300);
   await page.click(`[data-pl-open="${corsa.id}"]`); await sleep(200);
+  // New, Import and Export together in the Playlist group, short labels (export-gear-playlist D2)
+  const tools = await page.evaluate(() => [...document.querySelectorAll('.pl-tools button')].map(b => `${b.id}:${b.textContent.trim()}`));
+  check(JSON.stringify(tools) === JSON.stringify(['pl-new:Nuova', 'pl-import:Importa', 'pl-export:Esporta']) || JSON.stringify(tools) === JSON.stringify(['pl-new:New', 'pl-import:Import', 'pl-export:Export']), 'New, Import, Export in the Playlist group', tools.join(' '));
+  check(!(await page.$('.pl-head #pl-export')), 'no Export left in the open playlist\'s header');
   const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#pl-export')]);
   const file = path.join(os.tmpdir(), `coding-misk-playlist-${Date.now()}.json`);
   await dl.saveAs(file);

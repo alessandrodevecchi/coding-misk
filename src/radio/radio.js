@@ -2366,7 +2366,7 @@ export function createRadio({ liveBus = null, root, t, tx, esc, store, options, 
           <span class="radio-vol" ${tip('volumeAll')}><button class="btn icon" id="radio-mute" aria-label="${esc(t('mute'))}"></button><input type="range" id="radio-volume" min="0" max="100" step="1" value="${player.volume().volume}" aria-label="${esc(t('volumeAll'))}"><output id="radio-volume-out"></output></span>
         </div>
         <div class="radio-out">
-          <span class="out-combo"><button class="btn" id="radio-export" data-export="radio" aria-expanded="false" ${tip('tipRadioExport')}>${iconLabel(EXPORT, t('exportWav'))}</button><button class="btn rec-btn" id="radio-rec" aria-pressed="${!!recS}" ${tip(recS ? 'tipRecStop' : 'tipRec')}>${recS ? `${STOP}<span class="ico-l">${esc(t('recStop'))}</span> <span class="rec-time" id="radio-rec-time">${clockOf(recElapsed())}</span>` : iconLabel(RECORD, t('recStart'))}</button>${player.outKindButton()}<button class="combo-gear" id="radio-video-set" aria-label="${esc(t('tipVideoSettings'))}" ${tip('tipVideoSettings')}>${GEAR}</button></span>
+          <span class="out-combo"><button class="btn" id="radio-export" data-export="radio" aria-expanded="false" ${tip('tipRadioExport')}>${iconLabel(EXPORT, t('exportWav'))}</button><button class="btn rec-btn" id="radio-rec" aria-pressed="${!!recS}" ${tip(recS ? 'tipRecStop' : 'tipRec')}>${recS ? `${STOP}<span class="ico-l">${esc(t('recStop'))}</span> <span class="rec-time" id="radio-rec-time">${clockOf(recElapsed())}</span>` : iconLabel(RECORD, t('recStart'))}</button>${player.outKindButton()}<button class="combo-gear" id="radio-video-set" data-export-gear aria-label="${esc(t('tipVideoSettings'))}" ${tip('tipVideoSettings')}>${GEAR}</button></span>
 
         </div>
         <div class="comp-row"><span class="out-combo"><button class="btn comp-btn" id="radio-comp" aria-pressed="${opts.compilation !== 'off'}" title="${esc(t('compTip'))} · ${esc(opts.compilation === 'song' ? t('compEverySong') : opts.compilation === 'some' ? t('compEverySome') : t('compOff'))}">${esc(t('compBtn'))}<span class="comp-lamps" aria-hidden="true"><i class="${opts.compilation === 'song' ? 'on' : ''}"></i><b>1</b><i class="${opts.compilation === 'some' ? 'on' : ''}"></i><b>2–4</b></span></button>
@@ -2426,7 +2426,8 @@ export function createRadio({ liveBus = null, root, t, tx, esc, store, options, 
   root.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.id === 'radio-rec') return recS ? stopRec() : startRec(player.outKind() === 'video');
-    if (b.id === 'radio-video-set') return player.openVideoSettings();
+    // (#radio-video-set: the app's export gear opens Settings, export-gear-playlist D1)
+    if (b.id === 'radio-video-set') return;
     if (b.id === 'radio-export') {
       // a second tap cancels an export running; otherwise the range panel opens and closes
       if (player.exporting()) return player.exportRadio(null);

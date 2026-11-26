@@ -5,7 +5,7 @@
 // file stays below full scale (level-headroom): the render's float peak and the WAV's samples, with the time of the first
 // clipped sample.
 // Needs ffmpeg and ffprobe. Real time exports take as long as the songs.
-// Usage: PLAYWRIGHT_CORE=... [PORT=5173] node tools/check-export.cjs [song-id,song-id…] [--quick]   (dev server on PORT, default 5173)
+// Usage: PLAYWRIGHT_CORE=... [PORT=5173] node tools/check-export.cjs [song-id,song-id…] [--quick] [--gear]   (--gear: only the export gear on each row)   (dev server on PORT, default 5173)
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
 const { CLIP, tapRender, renderPeak, filePeak } = require('./output-peak.cjs');
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os'), { execFileSync } = require('node:child_process');
@@ -44,6 +44,28 @@ const align = (F, R) => { const ef = env(F, 480), er = env(R, 480); let best = 0
   await settings({ 'coding-misk-export-format': 'wav', 'coding-misk-export-speed': 'fast' });
   await page.reload(); await sleep(3500);
   await tapRender(page);
+  // the export gear (export-gear-playlist D1): after the display on every export row, it opens Settings → Video and
+  // export at the card the display names (Audio for AUDIO, Video for VIDEO)
+  {
+    const shown = sel => page.evaluate(sel => { const el = document.querySelector(sel); return !!el && !el.closest('[hidden]') && el.getBoundingClientRect().height > 0; }, sel);
+    const gearAt = async (name, open, gear, card) => {
+      await open(); await page.click(gear); await sleep(900);
+      check(await shown(card), `the export gear of ${name} opens ${card}`);
+      check(await page.evaluate(g => { const b = document.querySelector(g); return !!b && !!b.closest('.out-combo') && !!b.querySelector('svg'); }, gear), `${name}: the gear sits in the export row, with the drawn icon`);
+    };
+    const compose = async () => { await page.click('[data-mode="lab"]'); await page.click('[data-tab="componi"]:visible'); await sleep(400); };
+    const songs = async () => { await page.click('[data-mode="ascolta"]'); await page.click('[data-tab="brani"]'); await sleep(500); };
+    const radio = async () => { await page.click('[data-mode="ascolta"]'); await page.click('[data-tab="radio"]'); await sleep(400); };
+    await gearAt('Compose', compose, '#tr-out-wrap [data-export-gear]', '#set-audio');
+    await gearAt('a Songs card', songs, `#songs [data-song-id="${SONGS[0]}"] [data-export-gear]`, '#set-audio');
+    await gearAt('the Radio', radio, '#radio-video-set', '#set-audio');
+    await compose(); await page.click('#tr-out [data-out-kind]'); await sleep(200);
+    await gearAt('Compose with VIDEO', async () => {}, '#tr-out-wrap [data-export-gear]', '#set-video');
+    await compose(); await page.click('#tr-out [data-out-kind]'); await sleep(200);
+    check(/AUDIO/.test(await page.textContent('#tr-out [data-out-lcd]')), 'the display back to AUDIO');
+    // (Decode's row comes from the same outCombo as the Songs cards, once a file is loaded)
+    if (process.argv.includes('--gear')) { check(!errors.length, 'no page errors', errors.slice(0, 3).join(' | ')); await browser.close(); console.log(failed ? `${failed} check(s) failed` : 'all passed'); process.exit(failed ? 1 : 0); }
+  }
   await page.click('[data-mode="ascolta"]'); await page.click('[data-tab="brani"]'); await sleep(500);
   const save = async (d, name) => { const f = path.join(TMP, name || d.suggestedFilename()); await d.saveAs(f); return f; };
   const job = () => page.evaluate(() => globalThis.codingMiskExport.job);

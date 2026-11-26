@@ -112,7 +112,7 @@ import { createSoulScene } from './soul/scene.js';
 import { createSoulDisplay } from './soul/display.js';
 import { FOLLOW, LOCK, DICE, REVERT, BIN, COMPOSE, RHYTHM, NOTES, LISTEN, KEEP, RESET_CONFIG, GROWING, FLASK, STOP, POWER, PLUS, CHEVRON, EYE_CLOSED, EYE_HALF, EYE_OPEN, KNOB_LIVE } from './icons.js';
 import { playHere } from './player/play-here.js';
-import { ICON_BY_NAME, iconLabel, PLAY, PAUSE, EXPORT, SCISSORS, RADIO, ARROW_UP, ARROW_DOWN, TARGET, RAMP } from './icons.js'; // controls-polish (P1)
+import { ICON_BY_NAME, iconLabel, PLAY, PAUSE, EXPORT, SCISSORS, RADIO, ARROW_UP, ARROW_DOWN, TARGET, RAMP, GEAR } from './icons.js'; // controls-polish (P1)
 import { createPreview, previewOrbit } from './player/preview.js';
 import { createPatternsTab } from './library/patterns-tab.js';
 import { patternStore, savedFromTrack, fallbackStyles, addToSong as addPatternToSong, kindOfPreset, forRadio, soundKey, PATTERN_TYPES, KIND_DEFAULTS, KIND_TYPE, loopSong } from './library/patterns.js';
@@ -1879,7 +1879,15 @@ globalThis.codingMiskExport = { encode, get looks() { return [...exportLooks]; }
 const outKind = () => outKindOf(store.get(OUT_KEY, 'audio'));
 const outLabel = () => outText(outKind(), exportFormat(), (store.get('coding-misk-video', {}) || {}).quality || VIDEO_DEFAULTS.quality, mp3Rate());
 const outKindButton = () => `<button class="out-kind" data-out-kind title="${esc(t('outKindTip'))}" aria-label="${esc(t('outKindTip'))}"><span class="comp-lcd" data-out-lcd>${esc(outLabel())}</span></button>`;
-const outCombo = btn => `<span class="out-combo">${btn}${outKindButton()}</span>`;
+// the gear after the display, on every export row (export-gear-playlist D1): Settings → Video and export, at the card
+// the display names
+const exportGear = () => `<button class="combo-gear" data-export-gear aria-label="${esc(t('tipVideoSettings'))}" title="${esc(t('tipVideoSettings'))}">${GEAR}</button>`;
+function openExportSettings() {
+  const sel = outKind() === 'video' ? '#set-video' : '#set-audio';
+  showTab('impostazioni'); afterSettings(() => { const c = settingsCard(sel); if (c) { c.scrollIntoView({ block: 'start', behavior: 'smooth' }); c.classList.add('flash'); setTimeout(() => c.classList.remove('flash'), 1200); } });
+}
+const outCombo = btn => `<span class="out-combo">${btn}${outKindButton()}${exportGear()}</span>`;
+document.addEventListener('click', e => { const b = e.target.closest('[data-export-gear]'); if (!b || b.disabled) return; openExportSettings(); });
 document.addEventListener('click', e => { const b = e.target.closest('[data-out-kind]'); if (!b || b.disabled) return; store.set(OUT_KEY, outKind() === 'video' ? 'audio' : 'video'); });
 function saveBlob(name, blob) {
   const url = URL.createObjectURL(blob), a = document.createElement('a');
@@ -2487,7 +2495,7 @@ async function exportSession(id) {
   return recordSession(id, asVideo);
 }
 $('#tr-export').addEventListener('click', () => exportTrack(compiled, 'track', outKind() === 'video'));
-$('#tr-out').innerHTML = outKindButton();
+$('#tr-out').innerHTML = outKindButton() + exportGear();
 // Continue in radio (#29): the song in Compose is song 0 of a new radio session, from the bar it is at
 const continuable = sg => (sg.tracks || []).some(x => x.type !== 'code' && x.type !== 'voice');
 function continueInRadio(sg, from = 0) {
@@ -6521,8 +6529,8 @@ radio = createRadio({
     outKind: () => outKind(), outKindButton: () => outKindButton(),
     // the radio's fast export (#8): a range of songs or minutes; null cancels the export running
     exporting: () => !!fastJob, exportRadio: range => exportRadio(range),
-    // the gear beside the radio's Export: Settings → Video (#53), the one place of the video settings
-    openVideoSettings: () => { showTab('impostazioni'); afterSettings(() => { const c = settingsCard('#set-video'); if (c) { c.scrollIntoView({ block: 'start', behavior: 'smooth' }); c.classList.add('flash'); setTimeout(() => c.classList.remove('flash'), 1200); } }); },
+    // the gear beside the radio's Export: Settings → Video and export (#53, export-gear-playlist D1), as every export row
+    openVideoSettings: () => openExportSettings(),
     now: () => (sched() ? sched().now() : 0),
     saveSong: sg => { user.tracks.push({ ...clone(sg), id: 'u-' + Date.now() }); saveLibrary(); renderSongs(); toast(t('trackSaved')); },
     // sessions into playlists (#38): the lists to pick from, and adding (null: a new playlist)

@@ -37,7 +37,7 @@ export function createPlaylistsTab({ root, t, esc, clock, playlists, songs, play
     }).join('');
     root.innerHTML = `
       <p class="intro">${esc(t('plIntro'))}</p>
-      <div class="pl-tools"><button class="btn" id="pl-new">${esc(t('plNew'))}</button><button class="btn" id="pl-import">${esc(t('plImport'))}</button></div>
+      <div class="pl-tools" role="group" aria-label="${esc(t('plTools'))}"><button class="btn" id="pl-new" title="${esc(t('plNewTip2'))}">${esc(t('plNew'))}</button><button class="btn" id="pl-import" title="${esc(t('plImportTip'))}">${esc(t('plImport'))}</button><button class="btn" id="pl-export" title="${esc(t('plExportListTip'))}">${esc(t('plExport'))}</button></div>
       <div class="pl-layout">
         <div class="pl-lists">${lists.map(l => `<button class="card pl-card" data-pl-open="${esc(l.id)}" aria-pressed="${l.id === open}">
           <strong>${l.id === FAV_ID ? STAR : ''}${esc(name(l))}</strong><span class="muted">${esc(t('plSongs', { n: l.songs.length, time: clock(length(l, map)) }))}</span></button>`).join('')}</div>
@@ -47,7 +47,6 @@ export function createPlaylistsTab({ root, t, esc, clock, playlists, songs, play
             <span class="muted">${esc(t('plSongs', { n: cur.songs.length, time: clock(length(cur, map)) }))}</span>
             <span class="pl-head-acts">
               ${phSlot('playlist')}
-              <button class="btn" id="pl-export">${esc(t('plExport'))}</button>
               ${cur.id === FAV_ID ? '' : `<button class="btn danger" id="pl-delete">${esc(t('plDelete'))}</button>`}
             </span>
           </div>
