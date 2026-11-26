@@ -7,6 +7,9 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 
 ### Added
 
+- Decode: level B writes a held chord section with a Pump or a filter LFO whose rate, phase and depth are measured from the file, when the original's chords move that way.
+- Decode: level B writes a volume Path on the chords where a held pad fades in or out.
+- Decode: level B writes a gate over two bars on held chords that dip every two bars, and a Pump that climbs back faster when the original's dip does.
 - Radio console: a track card that opens under a Mixer row from the track's name, with a new sound rolled by the sound dice in the song's style (movement devices too), the track's sounds as chips with Undo, a new pattern to listen to, use or save, and saved patterns of the same instrument from the library.
 - Radio: `sound` steering command for one track's whole sound from the next phrase.
 - `npm run check:track-card` and `tools/check-track-card.cjs`: the track card's roll, commands and console.

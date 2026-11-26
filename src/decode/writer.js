@@ -9,6 +9,7 @@
 // The edit rule of both levels (decode-refine D7): a line changes when its part enters or stops, at a section change,
 // or when its new pattern differs enough and has waited; numbers in EDIT_RULE. The top line's group (D6): `vox(…)` or
 // `melody(…)` lines that evaluate to silence, `$:` where the model hears a top line.
+import { heldMove, onKick, fadeOf, fadePath, moveLoss, heldMoveCode, HELD_MOVE } from './held-move.js';
 import { STEPS, DRUM_ROWS, noteName, NOTE_NAMES, parseChord } from './model.js';
 import { KITS } from '../music.js';
 import { PART_LEVELS } from './part-levels.js';
@@ -887,6 +888,7 @@ export function fullKick(bars, idx, fours = [0, 1, 2, 3], rule = FULL_KICK) {
 // at the end of level B (the bars' own measures stay those of their bar: a 16th of a bar moves them little)
 export const GRID_ROTATE = { low: 6, margin: 3, min: 4, cover: 0.5, back: 0.5 };
 const STEP_FIELDS = ['bass', 'lead', 'bassHold', 'chordHits'], STEP_OBJECTS = ['drums', 'bassAttack', 'kickShape'];
+const HALF_FIELDS = ['chordEnv', 'chordBright', 'chordPitch'];
 export function gridRotation(model, rule = GRID_ROTATE) {
   if (!(rule.low > 0) || !model || !model.bars || !model.barSeconds) return 0;
   const end = model.ending ?? model.bars.length, bars = model.bars;
@@ -928,6 +930,8 @@ export function rotateGrid(model, s) {
     if (typeof b.start === 'number') x.start = Math.round((b.start + s * step) * 1000) / 1000;
     for (const f of STEP_FIELDS) if (Array.isArray(b[f]) || typeof b[f] === 'string') x[f] = rot(b[f], nb && nb[f], typeof b[f] === 'string' ? '.' : f === 'bassHold' ? 0 : null);
     for (const f of STEP_OBJECTS) if (b[f] && typeof b[f] === 'object') x[f] = Object.fromEntries(Object.entries(b[f]).map(([k, v]) => [k, rot(v, nb && nb[f] && nb[f][k], typeof v === 'string' ? '.' : f === 'drums' ? null : 0)]));
+    // (decode held notes, #95: the chord tones' movement, two values a 16th)
+    for (const f of HALF_FIELDS) if (Array.isArray(b[f])) x[f] = rot(rot(b[f], nb && nb[f], b[f][b[f].length - 1]), nb && nb[f] && rot(nb[f], B[i + 2 * s] && B[i + 2 * s][f], nb[f][nb[f].length - 1]), b[f][b[f].length - 1]);
     return x;
   });
   return { ...model, bars, downbeat: Math.round((model.downbeat + s * step) * 1000) / 1000, gridRotated: s };
@@ -1122,6 +1126,7 @@ export function twinParts(tracks, secs, bars, rule = TWIN_RULE) {
 // main grid and its variants as clips, bass and chords code tracks with one loop per section; a part plays where it is
 // heard (runs shorter than EDIT_RULE.runBars merged, decode-refine D7); sounds by measure per section (D10); the song ends at the
 // model's ending
+export { HELD_MOVE };
 export function writeFull(model, opts = {}) {
   // (round 13, TAIL_RULE: the song goes on over a quiet pad that fades out past the model's ending; the last section grows)
   const bars = model.bars, end = Math.max(1, Math.min(Math.max(model.ending ?? bars.length, tailEnd(model)), bars.length));
@@ -1164,6 +1169,16 @@ export function writeFull(model, opts = {}) {
   // keep(values): whether a section's values are a part at all (chords: most of them in the song's key)
   // (round 14, LEAD_IN: the bars where a pad fades in; a section heard only on them is a section with no chord heard)
   const lead = leadIns(bars, end);
+  // (decode held notes, #95: a section of held chords that moves gets a marker, resolved once the gains are final;
+  // the fades go into one volume Path)
+  const held = [], fades = [];
+  const markHeld = (list, nums) => {
+    const mv = heldMove(list.map(i => bars[i]), HELD_MOVE, { kick: onKick(list.map(i => bars[i])), nums: list }), fd = fadeOf(nums.map(i => bars[i]), nums);
+    if (!mv && !fd) return '';
+    if (fd) fades.push(fd);
+    held.push({ move: mv, k: Math.min(HELD_MOVE.fade.maxGain, 1 / Math.sqrt(moveLoss(mv) * (fd ? fd.loss : 1))) });
+    return `/*HM${held.length - 1}*/`;
+  };
   const part = (id, name, visual, heardOf, valueOf, code, same, keep = () => true) => {
     const patterns = {}, ids = new Map(), clips = [];
     secs.forEach(sec => {
@@ -1180,7 +1195,8 @@ export function writeFull(model, opts = {}) {
         const bp = bassDriveOf(model.bassDrive) || { drive: 0, wave: null }, snd = soundsOf(idx.map(i => bars[i]), opts.sounds, bars.slice(0, end), bp.drive, bp.wave);
         const lv = list => list.reduce((a, i) => a + ((bars[i].level && bars[i].level.chords) || 0), 0) / Math.max(1, list.length);
         const loud = range(0, end).filter(i => chordsHeard(bars[i])), k = Math.max(QUIET_RULE.floor, Math.min(1, Math.sqrt(lv(idx.filter((i, j) => run[j])) / Math.max(1e-6, loud.length ? lv(loud) : 0.15))));
-        const c = code([`${NOTE_NAMES[d.root]}5`], snd.chords).replace('.voicing()', `.mode("above").anchor("${POWER_RULE.anchor}").voicing()`).replace(/\.gain\(([\d.]+)\)(?!.*\.gain\()/, (_, x) => `.gain(${Math.round(+x * k * 1000) / 1000})`);
+        const runIdx = idx.filter((_, j) => run[j]);
+        const c = code([`${NOTE_NAMES[d.root]}5`], snd.chords).replace('.voicing()', `.mode("above").anchor("${POWER_RULE.anchor}").voicing()`).replace(/\.gain\(([\d.]+)\)(?!.*\.gain\()/, (_, x) => `.gain(${Math.round(+x * k * 1000) / 1000})`) + markHeld(runIdx, runIdx);
         if (!ids.has(c)) { const p = pid(ids.size); ids.set(c, p); patterns[p] = { code: c }; }
         clips.push(...runs(run.map(x => (x ? ids.get(c) : null)), sec.start));
         return;
@@ -1249,7 +1265,9 @@ export function writeFull(model, opts = {}) {
         const rs = new Map([...per].map(([k, list]) => { const r = whole && list.length >= 2 ? rhythmOf(list) : undefined; return [k, r === undefined ? whole : r]; }));
         codeOf = j => withR(rs.get(blockOf(j)) ?? null);
       }
-      const codes = idx.map((_, j) => codeOf(j));
+      let codes = idx.map((_, j) => codeOf(j));
+      // (decode held notes: held chords, no rhythm written in the section)
+      if (id === 'chords' && !codes.some(x => /\.struct\(/.test(x))) { const m = markHeld(heard, idx.filter((_, j) => on[j])); if (m) codes = codes.map(x => x + m); }
       for (const x of codes) if (!ids.has(x)) { const p = pid(ids.size); ids.set(x, p); patterns[p] = { code: x }; }
       clips.push(...runs(on.map((x, j) => (x ? ids.get(codes[j]) : null)), sec.start));
     });
@@ -1285,6 +1303,22 @@ export function writeFull(model, opts = {}) {
     const bal = balanceLevels(tracks, model.shares, end, bo);
     const gains = bal && bal.gains;
     cutUnderLead(tracks, gains);
+  }
+  // (decode held notes: the markers resolved on the final gains: the section's gain raised by what its movement and its
+  // fade take away, then the device's code; the fades as one volume Path on the chords track)
+  const ch = tracks.find(t => t.id === 'chords');
+  if (ch && held.length) {
+    for (const p of Object.values(ch.patterns)) {
+      const m = /\/\*HM(\d+)\*\//.exec(p.code || '');
+      if (!m) continue;
+      const h = held[+m[1]];
+      let code = p.code.replace(m[0], ''), g = 1;
+      code = code.replace(/\.gain\(([\d.]+)\)(?!.*\.gain\()/, (_, x) => { g = Math.round(Math.min(SOUND_RULE.maxGain, +x * h.k) * 1000) / 1000; return `.gain(${g})`; });
+      const cut = +((/\.lpf\(([\d.]+)\)/.exec(code) || [])[1] || 2000);
+      p.code = code + heldMoveCode(h.move, g, cut, model.barSeconds);
+    }
+    const path = fadePath(fades);
+    if (path) ch.rack = [...(ch.rack || []), path];
   }
   const song = songShell(model, opts, end, tracks);
   const key = formatKey(model.key), bpm = song.sections[0].bpm;
