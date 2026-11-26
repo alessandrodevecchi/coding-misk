@@ -383,16 +383,16 @@ const play = async page => { if (!(await page.evaluate(() => document.querySelec
     const heapRun = async l => {
       await pickLook(page, l); await page.click('#stop').catch(() => {});
       await page.evaluate(() => { document.querySelector('[data-tab="radio"]').click(); }); await sleep(800);
-      await page.click('#radio-start'); await sleep(6000);
+      await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(6000);
       const heaps = [];
       for (let i = 0; i < 20; i++) {
-        await page.click('#radio-skip'); await sleep(2500);
+        await page.click('#pb-next'); await sleep(2500);
         await cdp.send('HeapProfiler.collectGarbage');
         const m = await cdp.send('Performance.getMetrics').catch(() => null);
         heaps.push(m ? Math.round(m.metrics.find(x => x.name === 'JSHeapUsedSize').value / 1048576) : 0);
       }
       const st = await S(page);
-      await page.click('#radio-start').catch(() => {}); await sleep(800);
+      await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))).catch(() => {}); await sleep(800);
       return { heaps, st };
     };
     await cdp.send('Performance.enable');
@@ -469,8 +469,8 @@ const play = async page => { if (!(await page.evaluate(() => document.querySelec
       await page.evaluate(() => globalThis.codingMiskStageVideo.layer.setGraces({}));
       await page.click('#play'); await sleep(500);
       await page.evaluate(() => { document.querySelector('[data-tab="radio"]').click(); }); await sleep(600);
-      await act('radio'); await page.click('#radio-start'); await sleep(7000);
-      for (let i = 0; i < 20; i++) { await act('radio'); await page.click('#radio-skip'); await sleep(4000); }
+      await act('radio'); await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(7000);
+      for (let i = 0; i < 20; i++) { await act('radio'); await page.click('#pb-next'); await sleep(4000); }
       phase('end');
       const lt = (await page.evaluate(() => window.__lt)).filter(x => x.s >= acts[0].at && x.d > 50);
       const ev = video ? (await S(page)).stats.events.filter(e => ['open', 'ready', 'seek', 'release'].includes(e.what)).map(e => e.at) : [];

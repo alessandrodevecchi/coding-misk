@@ -2478,3 +2478,60 @@ main#main:focus { outline: none; }
 }
 /* an icon before a heading or a name in a row (the Favourites star) */
 strong > .ico:first-child, h3 > .ico:first-child { margin-right: .35em; }
+
+/* ---- play-source (P4 b): the bar says where what sounds comes from; one «Suona questo» per tab ---- */
+/* the source link after the title: back to the tab it came from */
+.pb-src { display: inline-flex; align-items: center; gap: 3px; flex: none; height: 24px; padding: 0 6px 0 8px; border-radius: var(--r-pill); border: 1px solid color-mix(in srgb, var(--info) 55%, transparent); background: transparent; color: var(--info); font: 600 12px var(--ui); white-space: nowrap; cursor: pointer; }
+.pb-src:hover { border-color: var(--info); background: color-mix(in srgb, var(--info) 12%, transparent); }
+.pb-src .ico { width: 12px; height: 12px; }
+.pb-src-t { white-space: nowrap; }
+.pb-src-w { font-weight: 400; color: color-mix(in srgb, var(--info) 75%, var(--ink)); }
+/* the quick button: the tab in view has an object that is not the bar's source */
+.pb-here { display: inline-flex; align-items: center; gap: 5px; flex: none; height: 28px; padding: 0 10px; border-radius: var(--r-pill); border: 1px solid var(--a1); background: color-mix(in srgb, var(--a1) 12%, transparent); color: var(--ink); font: 600 12px var(--ui); white-space: nowrap; cursor: pointer; }
+.pb-here:hover { background: color-mix(in srgb, var(--a1) 24%, transparent); box-shadow: 0 0 10px color-mix(in srgb, var(--a1) 40%, transparent); }
+.pb-here .ico { width: var(--ico-s); height: var(--ico-s); color: var(--a1); }
+.pb-bar + .pb-here { margin-left: 4px; }
+.pb-bar:empty + .pb-here { margin-left: auto; }
+/* the block in the tab: the 44 px button with its hint, or the object's name and state in the bar */
+.play-here { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; min-width: 0; }
+.play-here:empty { display: none; }
+.ph-play { min-height: var(--ctl-l); padding: 0 18px; font-size: 14px; }
+.ph-play > .ico { width: var(--ico-l); height: var(--ico-l); }
+.ph-hint { font-size: 12px; color: var(--muted); }
+.ph-on { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-height: var(--ctl-l); padding: 4px 12px; border: 1px solid var(--line); border-radius: var(--r-row); background: color-mix(in srgb, var(--panel2) 70%, transparent); }
+.ph-on .lbl { margin: 0; }
+.ph-name { font-weight: 600; overflow-wrap: anywhere; }
+.ph-state { display: inline-flex; align-items: center; gap: 6px; font: 12px var(--mono); color: var(--muted); }
+.ph-state.on { color: var(--a1); }
+.ph-eq { display: inline-flex; align-items: flex-end; gap: 2px; height: 12px; }
+.ph-eq i { width: 3px; height: 100%; background: currentColor; border-radius: 1px; animation: ph-eq .9s ease-in-out infinite; }
+.ph-eq i:nth-child(2) { animation-delay: -.3s; } .ph-eq i:nth-child(3) { animation-delay: -.6s; }
+@keyframes ph-eq { 0%, 100% { transform: scaleY(.35); } 50% { transform: scaleY(1); } }
+@media (prefers-reduced-motion: reduce) { .ph-eq i { animation: none; } }
+.ph-eq i { transform-origin: bottom; }
+/* where the tabs put it: Compose under its top row, Decode and Playlists in their action rows */
+#sc-here { margin: 4px 0 10px; }
+.pl-head-acts .play-here { gap: 4px 10px; }
+.pn-dhead .play-here { justify-content: flex-end; }
+.radio-onair .play-here { flex: 0 1 auto; }
+/* hardware: the source link and the state read in the display's amber */
+:root[data-ui="hw"] .pb-src { color: #ffb347; border-color: rgba(255,179,71,.5); font-family: var(--mono); text-shadow: 0 0 6px rgba(255,154,31,.45); }
+:root[data-ui="hw"] .pb-src-w { color: #e0a050; }
+:root[data-ui="hw"] .pb-here { border-radius: var(--r-ctl); border: 1px solid #0d0d10; background: linear-gradient(#4a4a52, #2c2c32); box-shadow: inset 0 1px 0 rgba(255,255,255,.18), 0 2px 0 #0d0d10; color: #e8e2d4; }
+:root[data-ui="hw"] .pb-here .ico { color: #ffb347; }
+:root[data-ui="hw"] .ph-on { background: #120b04; border-color: #000; box-shadow: inset 0 1px 4px rgba(0,0,0,.8); }
+:root[data-ui="hw"] .ph-on .ph-name, :root[data-ui="hw"] .ph-state.on { color: #ffb347; font-family: var(--mono); text-shadow: 0 0 6px rgba(255,154,31,.55); }
+/* phones: the bar has no room left (title hidden, the hardware display about 45 px wide), so the source link and the
+   quick button float just above the bar, the link at its left end and the button at its right; the page keeps that
+   much more room at its bottom */
+@media (max-width: 480px) {
+  .pb-src, .pb-here { position: absolute; bottom: calc(100% + 8px); height: 32px; background: var(--panel); box-shadow: 0 4px 14px rgba(0,0,0,.45); }
+  .pb-src { left: 10px; max-width: calc(50% - 16px); padding: 0 8px 0 10px; font-size: 12px; }
+  .pb-src-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .pb-here { right: 10px; padding: 0 12px; }
+  .pb-bar + .pb-here, .pb-bar:empty + .pb-here { margin-left: 0; }
+  :root[data-ui="hw"] .pb-src { background: #120b04; border-color: #000; box-shadow: 0 4px 14px rgba(0,0,0,.6); }
+  :root[data-ui="hw"] .pb-here { box-shadow: 0 4px 14px rgba(0,0,0,.6); }
+  body { padding-bottom: calc(116px + env(safe-area-inset-bottom, 0px)); }
+  html { scroll-padding-bottom: calc(116px + env(safe-area-inset-bottom, 0px)); }
+}

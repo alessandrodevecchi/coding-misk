@@ -49,7 +49,7 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
   if (shots) await page.screenshot({ path: path.join(shots, 'setup.png') });
 
   await page.click('#radio-comp'); await sleep(100); await page.click('#radio-comp'); await sleep(100); // off, then every song
-  await page.click('#radio-start'); await sleep(2500);
+  await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(2500);
   const genreOf = await page.evaluate(() => Object.fromEntries((globalThis.codingMiskRadio.options, [])));
   const songs = [];
   for (let i = 0; i < 4; i++) {
@@ -80,7 +80,7 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
   await page.click('#radio-replay'); await sleep(2500);
   const first = await page.evaluate(() => globalThis.codingMiskRadio.state.stream[0].title);
   check(first === songs[0], 'Replay plays the same compilation', `${first} / ${songs[0]}`);
-  await page.click('#radio-start'); await sleep(400);
+  await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(400);
 
   check(!errors.length, 'no page errors', errors.slice(0, 3).join(' | '));
   await browser.close();

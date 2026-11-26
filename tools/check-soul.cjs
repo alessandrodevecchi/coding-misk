@@ -26,7 +26,7 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
   const S = () => page.evaluate(() => { const s = globalThis.codingMiskSoul; return { view: s.view, locked: s.locked, overlay: s.overlay, title: s.data && s.data.title, seed: s.data && s.data.seed }; });
 
   check(await page.locator('select#looks option[value="soul"][disabled]').count() === 1 && await page.isVisible('#fs'), 'the visual picker is a dropdown with Soul locked, next to full screen');
-  await page.click('[data-tab="radio"]'); await sleep(300); await page.click('#radio-start'); await sleep(1500);
+  await page.click('[data-tab="radio"]'); await sleep(300); await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(1500);
   // the soul reaches the stage through the Soul display: reveal, open, yes, override (the cable plugs in)
   await page.keyboard.type('soul'); await sleep(1400); await page.click('.soul-tab .st-open'); await sleep(3600);
   await page.evaluate(() => globalThis.codingMiskSoulDisplay.answer(true)); await sleep(1800);

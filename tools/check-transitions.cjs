@@ -36,7 +36,7 @@ const RUNS = [...(argv.includes('--coder') ? [] : [{ profile: 'artist', kinds: K
     const kind = k, label = `${run.name}${k}`;
     await page.selectOption('#radio-profile', run.profile); await sleep(100);
     await page.selectOption('#radio-transition', kind); await sleep(100);
-    await page.click('#radio-start'); await sleep(2500);
+    await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(2500);
     let st = await R();
     // past 40 % of the first song the next one is generated, with the transition planned
     await page.evaluate(b => globalThis.codingMiskRadio.seek(b), Math.floor(st.stream[0].bars * 0.45)); await sleep(500);
@@ -45,7 +45,7 @@ const RUNS = [...(argv.includes('--coder') ? [] : [{ profile: 'artist', kinds: K
     const plan = await page.evaluate(() => { const s = globalThis.codingMiskRadio.state; return s && s.transition; });
     const s0 = st.stream[0], s1 = st.stream[1];
     check(ready && s1, `${label}: next song prepared`);
-    if (!s1) { await page.click('#radio-start'); continue; }
+    if (!s1) { await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); continue; }
     check(plan && plan.kind === kind, `${label}: planned`, JSON.stringify(plan));
     if (run.profile === 'switch') check(s0.grown && s1.grown && s1.show === 'hidden', `${label}: both songs grown, the incoming one hidden`, JSON.stringify([s0.profile, s0.grown, s1.profile, s1.grown, s1.show]));
     // a vary on the first song (radio-variation 3.3): the varied part plays into the transition (Classic songs: a grown
@@ -68,7 +68,7 @@ const RUNS = [...(argv.includes('--coder') ? [] : [{ profile: 'artist', kinds: K
     check(out > 0.02 && out <= CLIP, `${label}: output below clipping during the transition`, `output ${out.toFixed(2)}, loudest line ${p.toFixed(2)}`);
     if (p > room) console.log(`warn  ${label}: a track line above the headroom ${room} (${p.toFixed(2)}), output ${out.toFixed(2)}`);
     console.log(`      ${label}: orbits in use in the window ${orbits.length} (${orbits.join(',')})`);
-    await page.click('#radio-start'); await sleep(500);
+    await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(500);
   }
   check(!errors.length, 'no page errors', errors.slice(0, 3).join(' | '));
   await browser.close();

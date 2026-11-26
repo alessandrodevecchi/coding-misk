@@ -57,7 +57,7 @@ const FAKE = () => {
   await page.reload(); await sleep(3500);
   await page.click('[data-mode="ascolta"]'); await page.click('[data-tab="radio"]'); await sleep(300);
   await page.fill('#radio-seed', 'ai-check');
-  await page.click('#radio-start');
+  await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start')));
   await until(() => page.$('#radio-steer .ask-input'), 15000);
   // the song after the lead-in (song 0 is not steered when it comes from Compose; the radio's own first song is)
   const row = await page.$('#radio-steer .ask-row');
@@ -169,7 +169,7 @@ const FAKE = () => {
   await page.evaluate(() => localStorage.setItem('coding-misk-lang', 'it'));
   await page.reload(); await sleep(3000);
   await page.click('[data-mode="ascolta"]'); await page.click('[data-tab="radio"]'); await sleep(200);
-  await page.click('#radio-start');
+  await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start')));
   await until(() => page.$('#radio-steer .ask-input'), 15000);
   const phIt = await page.getAttribute('#radio-steer .ask-input', 'placeholder');
   check(/in inglese/.test(phIt || ''), 'in Italian the field says English only', phIt);

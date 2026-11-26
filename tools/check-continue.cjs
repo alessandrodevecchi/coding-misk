@@ -38,7 +38,7 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
   await page.click('#radio-replay'); await sleep(1500);
   r = await R();
   check(r && r.lead && r.onAir === 0 && r.steering.lead, 'Replay plays song 0 again');
-  await page.click('#radio-start'); await sleep(400);
+  await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(400);
 
   // from a song card
   // a known song found by its title, as tools/check-export.cjs does: the first card in the page may be on another page of
@@ -54,7 +54,7 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
     await card.click(); await sleep(1500);
     r = await R();
     check(r && r.lead && r.first && r.onAir === 0 && await page.isVisible('#tab-radio'), 'a song card starts the radio with it as song 0', id);
-    await page.click('#radio-start'); await sleep(300);
+    await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(300);
   }
   check(!errors.length, 'no page errors', errors.slice(0, 3).join(' | '));
   await browser.close();

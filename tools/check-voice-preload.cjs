@@ -56,7 +56,7 @@ async function narratorStep(ctx) {
   const until = async (f, ms) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await f()) return true; await sleep(250); } return false; };
   const startToNext = async () => {
     await page.click('[data-mode="ascolta"]'); await page.click('[data-tab="radio"]'); await sleep(300);
-    await page.fill('#radio-seed', SEED); await page.click('#radio-start');
+    await page.fill('#radio-seed', SEED); await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start')));
     await until(async () => { const x = await st(); return x && x.bar >= 2; }, 60000);
     const x = await st(), at = Math.ceil(x.stream[0].bars * 0.4) + 1;
     await page.evaluate(b => globalThis.codingMiskRadio.seek(b), at);
@@ -69,7 +69,7 @@ async function narratorStep(ctx) {
   await page.route('**/voice/say', r => r.fulfill({ status: 503, contentType: 'application/json', body: '{"error":"first pass"}' }));
   await startToNext();
   const NAR = await page.evaluate(() => globalThis.codingMiskRadio.needs({ every: true }).filter(x => x.next && x.voice === 'N' && x.speaker && x.at < 40).sort((a, b) => a.at - b.at)[0]);
-  await page.click('#radio-start').catch(() => {});
+  await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))).catch(() => {});
   await page.unroute('**/voice/say');
   if (!NAR) { console.log('skip  narrator step: the next song has no narrator line of a speaker in its first 40 bars (try another --seed)'); await page.close(); return; }
   const rel = `${NAR.bank}/${slugOf(NAR.text)}.wav`, file = path.join(__dirname, '..', 'public', 'samples', rel);
@@ -94,7 +94,7 @@ async function narratorStep(ctx) {
   const plays = r.ev.filter(e => e.k === 'play' && e.bar >= s1.start), mine = plays.filter(e => e.f === rel), def = plays.filter(e => e.f === `say_en/${slugOf(NAR.text)}.wav`);
   check(mine.length > 0, `narrator step: the line plays from ${NAR.bank} in the next song`, `${mine.length} times${def.length ? `, ${def.length} from say_en` : ''}`);
   check(!errors.length, 'narrator step: no page errors', errors.slice(0, 2).join(' | '));
-  await page.click('#radio-start').catch(() => {});
+  await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))).catch(() => {});
   await page.close();
 }
 
@@ -162,7 +162,7 @@ async function narratorStep(ctx) {
   const parts = [];
   // the session's start: its first 6 bars
   await page.evaluate(() => window.__watch(0));
-  await page.fill('#radio-seed', SEED); await page.click('#radio-start');
+  await page.fill('#radio-seed', SEED); await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start')));
   parts.push({ name: 'start', B: 0 });
   await until(async () => (await state()).bar >= 6, 120000);
   // past 40 % of the first song: the next one is made and its samples load
@@ -187,7 +187,7 @@ async function narratorStep(ctx) {
   await until(async () => (await state()).bar >= s1.start + 10, 420000);
   // skip to the song after: its first bars wait for their samples, the rest load one at a time
   const tSkip = await page.evaluate(() => performance.now());
-  await page.click('#radio-skip');
+  await page.click('#pb-next');
   await until(async () => (await state()).onAir === 2, 30000);
   s = await state();
   const s2 = s.stream[2];
@@ -242,7 +242,7 @@ async function narratorStep(ctx) {
   }
   console.log(`      scheduler: ${logs.long} "took too long", ${logs.late} "skip query: too late" (CPU slowed ${RATE}x)`);
   check(!errors.length, 'no page errors', errors.slice(0, 2).join(' | '));
-  await page.click('#radio-start').catch(() => {});
+  await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))).catch(() => {});
   if (SPEAKER) await narratorStep(ctx);
   await browser.close();
   putBack();

@@ -37,7 +37,7 @@ const shot = async (page, name) => { if (shots) await page.screenshot({ path: pa
   await page.reload(); await sleep(3500);
   await page.click('[data-mode="ascolta"]'); await page.click('[data-tab="radio"]'); await sleep(300);
   await page.fill('#radio-seed', 'card-check');
-  await page.click('#radio-start');
+  await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start')));
   const up = await until(() => page.evaluate(() => { const s = globalThis.codingMiskRadio.steering; return !!(s && s.plan && document.querySelector('#radio-steer .steer-mixer')); }), 30000);
   check(up, 'the radio is on air with its console', errors.slice(0, 2).join(' | '));
   await sleep(1500);

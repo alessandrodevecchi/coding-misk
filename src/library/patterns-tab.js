@@ -10,6 +10,7 @@ import { builtinPatterns, stylesUsing, patternStore, loopSong, previewOf, KINDS,
 import { draftStore, DRAFT_CAP } from './pattern-drafts.js';
 import { confirmInline } from './songs-view.js';
 import { PLAY, STOP, COMPOSE, KEEP, PENCIL, ADD_TO, BIN, CROSS } from '../icons.js';
+import { phSlot } from '../player/play-here.js';
 
 const PAGE = 20, GROUP = 4;
 // loop: { play(song, uid, title), stop(), state() → { uid, cycle } | null }; codeOf(song) → the loop's code as the app
@@ -123,7 +124,7 @@ export function createPatternsTab({ root, t, tx, esc, store, recipes, loop, code
     const del = st.armed && st.armed.uid === it.uid && Date.now() - st.armed.at < 4000;
     return `<div class="card pn-detail">
       <div class="pn-dhead"><div><h3>${esc(it.name)}</h3><span class="lbl">${kindLine(it)}${it.src !== 'builtin' && it.created ? ` · ${esc(it.created)}` : ''}</span></div>
-        <button class="btn primary pn-play" data-pn-toggle aria-pressed="${on}">${on ? STOP : PLAY}<span>${esc(t(on ? 'plStop' : 'plPlay'))}</span></button></div>
+        ${phSlot('pattern')}</div>
       <canvas class="pn-pv big" data-pv="${esc(it.uid)}" data-big="1" width="480" height="110" aria-label="${esc(t('plPreviewAria'))}"></canvas>
       <div class="pn-ctrls">
         <div class="ctrl"><label class="lbl" for="pn-sound">${esc(t('plSound'))}</label><select id="pn-sound" data-pn-cfg="sound">${soundOptions(it.type, c.sound)}</select></div>
@@ -171,7 +172,6 @@ export function createPatternsTab({ root, t, tx, esc, store, recipes, loop, code
     const s = loop.state();
     refreshCards();
     const tg = root.querySelector('[data-pn-toggle]'), cur = find(st.sel);
-    if (tg && cur) { const on = !!s && s.uid === cur.uid; if (tg.getAttribute('aria-pressed') !== String(on)) { tg.setAttribute('aria-pressed', on); tg.innerHTML = `${on ? STOP : PLAY}<span>${esc(t(on ? 'plStop' : 'plPlay'))}</span>`; } }
     root.querySelectorAll('canvas[data-pv]').forEach(cv => {
       const it = find(cv.dataset.pv); if (!it) return;
       const cfg = st.sel === it.uid && st.cfg ? st.cfg : cfgOf(it), pv = pvOf(it, cfg);
@@ -265,7 +265,6 @@ export function createPatternsTab({ root, t, tx, esc, store, recipes, loop, code
     }
     if (d.pnOpenStyle) return onStyle(d.pnOpenStyle);
     const it = find(st.sel); if (!it) return;
-    if (d.pnToggle !== undefined) return playing() === it.uid ? loop.stop() : play(it);
     if (d.pnAdd !== undefined) return toast(addToSong(it, st.cfg));
     if (d.pnSave !== undefined && it.src === 'new') return saveFresh(it);
     if (d.pnDiscard !== undefined && it.src === 'new') {
@@ -287,6 +286,9 @@ export function createPatternsTab({ root, t, tx, esc, store, recipes, loop, code
   });
 
   return {
+    // the selected pattern, the Patterns tab's object, and its «Suona questo» (play-source D3)
+    get selected() { return find(st.sel) || null; },
+    playSelected() { const it = find(st.sel); if (it) play(it); },
     render() { using = null; render(); },
     // opens a pattern with the loop values of a link (Compose, Sounds, Styles): { kind, id } of a built-in pattern, saved
     // (the id of a saved one), or item (a pattern of a song not saved yet, shown in the "new" strip); over: { sound, key, chords, mode, bpm, meter, settings }

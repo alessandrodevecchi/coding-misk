@@ -107,6 +107,7 @@ import { tempoClock } from './render/tempo.js';
 import { createSoulScene } from './soul/scene.js';
 import { createSoulDisplay } from './soul/display.js';
 import { FOLLOW, LOCK, DICE, REVERT, BIN, COMPOSE, RHYTHM, NOTES, LISTEN, KEEP, RESET_CONFIG, GROWING, FLASK, STOP, POWER, PLUS, CHEVRON, EYE_CLOSED, EYE_HALF, EYE_OPEN, KNOB_LIVE } from './icons.js';
+import { playHere } from './player/play-here.js';
 import { ICON_BY_NAME, iconLabel, PLAY, PAUSE, EXPORT, SCISSORS, RADIO, ARROW_UP, ARROW_DOWN, TARGET, RAMP } from './icons.js'; // controls-polish (P1)
 import { createPreview, previewOrbit } from './player/preview.js';
 import { createPatternsTab } from './library/patterns-tab.js';
@@ -1415,9 +1416,83 @@ function resume() {
   paused = null;
   return play();
 }
-const decodeHere = () => !!(decodeTab && decodeTab.open && (decodeTab.playing || mode === 'decode' || (curTab === 'decode' && !isPlaying() && !paused && !(radio && radio.paused))));
-const togglePlay = () => decodeHere() ? decodeTab.toggle() : isPlaying() ? pause() : radio && radio.paused ? radio.resume() : paused ? resume() : play();
+// ---------- the bar's source (play-source) ----------
+// the bar controls what it last started, whatever tab is open (D1): the Decode file is in the bar when it plays or was
+// the last thing started; the stage still shows a file open in the tab while nothing plays (decodeShown)
+const decodeInBar = () => !!(decodeTab && decodeTab.open && (decodeTab.playing || mode === 'decode'));
+const decodeShown = () => !!(decodeTab && decodeTab.open && (decodeTab.playing || mode === 'decode' || (curTab === 'decode' && !isPlaying() && !paused && !(radio && radio.paused))));
+// nothing plays and nothing is paused (the radio's and the Decode file's pause included)
+const allStill = () => !isPlaying() && !paused && !(radio && radio.paused) && !(decodeTab && (decodeTab.playing || decodeTab.paused));
+// with the radio stopped and still the source, Play starts a new session (D1)
+const togglePlay = () => decodeInBar() ? decodeTab.toggle() : isPlaying() ? pause() : radio && radio.paused ? radio.resume() : paused ? resume() : mode === 'radio' && radio && !radio.on ? radio.begin() : play();
 async function stop() { if (decodeTab && (decodeTab.playing || mode === 'decode')) decodeTab.stop(); await ready; paused = null; ed.stop(); setHand(false); resumeTo = null; if (radio && radio.on) radio.stopped(); }
+// the bar's Stop: the radio's own stop (the session ends, a recording stops), the Decode file back to its start, as the
+// tabs' Stop did (D1)
+function barStop() {
+  if (mode === 'radio' && radio && radio.on) return radio.end();
+  if (decodeInBar()) decodeTab.stopToStart();
+  return stop();
+}
+// the tab the bar's source comes from (D1)
+function sourceTab() {
+  if (decodeInBar() || mode === 'decode') return 'decode';
+  if (mode === 'radio') return 'radio';
+  if (mode === 'track') return 'componi';
+  if (mixActive() || (queue && queue.current !== null && queue.current === currentSongId())) return 'playlist';
+  return { song: 'brani', pattern: 'pattern', lesson: 'lezioni', sound: 'suoni' }[source.kind] || null;
+}
+// a Decode file that sounds stops before another object takes the bar (D3)
+const leaveDecode = () => { if (decodeTab && (decodeTab.playing || mode === 'decode')) decodeTab.stopToStart(); };
+// the object of a tab (D3): its name, whether it is the bar's source, and what «Suona questo» does; null for tabs
+// without one (lists with their own keys, previews, settings)
+function tabObject(tab = curTab) {
+  if (tab === 'componi') return { tab, id: 'sc-here-play', name: T.title, isSource: () => mode === 'track', play: () => { leaveDecode(); ended = null; return playSong(compiled, 0, 'track'); } };
+  if (tab === 'decode') return decodeTab && decodeTab.open ? { tab, id: 'dc-play', name: decodeTab.title, isSource: decodeInBar, play: () => decodeTab.play() } : null;
+  if (tab === 'playlist') {
+    const l = playlistsTab && playlistsTab.current;
+    if (!l || !l.songs.some(id => (isSession(id) ? !!playlists.session(id) : cardIndex(id) >= 0))) return null;
+    return { tab, id: 'pl-play', name: l.name, isSource: () => !!(queue && queue.listId === l.id && sourceTab() === 'playlist'), play: () => { leaveDecode(); playQueue(l.id, l.songs.slice()); } };
+  }
+  if (tab === 'radio') return radio ? { tab, id: 'radio-start', name: t('tabRadio'), isSource: () => mode === 'radio' && !decodeInBar() && radio.on, play: () => { leaveDecode(); radio.begin(); } } : null;
+  if (tab === 'pattern') {
+    const it = patternsTab && patternsTab.selected;
+    if (!it) return null;
+    const uid = () => (song && song.loop ? (loopNext ? loopNext.p.uid : song.uid) : null);
+    return { tab, attr: 'data-pn-toggle', name: it.name, isSource: () => mode === 'free' && source.kind === 'pattern' && uid() === it.uid, play: () => { leaveDecode(); patternsTab.playSelected(); } };
+  }
+  return null;
+}
+const tabName = tab => { const b = $(`.tab[data-tab="${tab}"]`); return b ? b.textContent.trim() : tab; };
+// «Suona questo» (and the bar's «Suona da qui», and Space with nothing playing): the tab's object takes the bar
+function playFrom(tab) {
+  const o = tabObject(tab);
+  if (!o || (o.isSource() && !allStill())) return;
+  initAudioOnce();
+  return o.play();
+}
+// the block in the tab (D3): the button while the object does not sound from the bar, else its name and state there
+const EQ = '<span class="ph-eq" aria-hidden="true"><i></i><i></i><i></i></span>';
+function playHereHtml(tab) {
+  const o = tabObject(tab);
+  if (!o) return '';
+  if (o.isSource() && !allStill()) {
+    const on = isPlaying() || !!(decodeTab && decodeTab.playing && o.tab === 'decode');
+    return `<div class="ph-on" role="status"><span class="lbl">${esc(t('phInBar'))}</span><b class="ph-name">${esc(o.name)}</b><span class="ph-state${on ? ' on' : ''}">${on ? EQ : ''}${esc(t(on ? 'phPlaying' : 'phPaused'))}</span></div>`;
+  }
+  const now = !allStill() && !o.isSource() ? pbTitle : '';
+  return `<button class="btn primary ph-play" ${o.attr || `id="${o.id}"`} data-ph-play="${tab}" title="${esc(t('phPlayTip', { name: o.name }))}">${iconLabel(PLAY, t('phPlay'))}</button>${now ? `<span class="hint ph-hint">${esc(t('phReplaces', { name: now }))}</span>` : ''}`;
+}
+playHere.html = playHereHtml;
+// on each frame: the visible blocks whose state changed
+function refreshPlayHere() {
+  for (const el of document.querySelectorAll('.play-here[data-ph]')) {
+    // (an empty slot has no box: skip only a slot inside a hidden tab)
+    if (el.closest('[hidden]')) continue;
+    const h = playHereHtml(el.dataset.ph);
+    if (el.dataset.h !== h) { const f = document.activeElement && el.contains(document.activeElement); el.innerHTML = h; el.dataset.h = h; if (f) { const b = el.querySelector('button'); if (b) b.focus(); } }
+  }
+}
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-ph-play]'); if (b) playFrom(b.dataset.phPlay); });
 
 // ogni modifica alla composizione: brano non salvato, codice ricompilato, rivalutato se sta suonando
 function changed() {
@@ -1559,16 +1634,17 @@ $('#save-code').addEventListener('click', () => {
 });
 
 $('#play').addEventListener('click', togglePlay);
-$('#stop').addEventListener('click', stop);
+$('#stop').addEventListener('click', barStop);
 document.addEventListener('keydown', e => {
   const inEditor = e.target.closest && e.target.closest('strudel-editor');
   // barra spaziatrice: play/pausa, tranne mentre si scrive o su un pulsante
-  if (e.code === 'Space' && !e.ctrlKey && !e.metaKey && !inEditor && !e.target.closest('input, select, textarea, button, [contenteditable]')) { e.preventDefault(); togglePlay(); return; }
+  // (play-source D5: with nothing playing or paused, in a tab whose object is not in the bar, Space is «Suona questo»)
+  if (e.code === 'Space' && !e.ctrlKey && !e.metaKey && !inEditor && !e.target.closest('input, select, textarea, button, [contenteditable]')) { e.preventDefault(); const o = tabObject(curTab); if (o && allStill() && !o.isSource()) playFrom(curTab); else togglePlay(); return; }
   // Decode (decode-refine D8): T taps the tempo while the track plays, also with a button focused (a T never presses it)
   if (e.code === 'KeyT' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && !inEditor && !e.target.closest('input, select, textarea, [contenteditable]') && curTab === 'decode' && decodeTab && decodeTab.playing) { e.preventDefault(); if (!e.repeat) decodeTab.tap(); return; }
   if (!(e.ctrlKey || e.metaKey)) return;
   if (e.key === 'Enter' && !inEditor) { e.preventDefault(); play(); }
-  if (e.key === '.' && !inEditor) { e.preventDefault(); stop(); }
+  if (e.key === '.' && !inEditor) { e.preventDefault(); barStop(); }
 });
 
 // ---------- esportazione audio ----------
@@ -3195,8 +3271,6 @@ const moveScene = d => {
 $('#sc-left').addEventListener('click', () => moveScene(-1));
 $('#sc-right').addEventListener('click', () => moveScene(1));
 $('#sc-play').addEventListener('click', () => playSong(compiled, sceneStart(sel), 'track'));
-$('#sc-pause').addEventListener('click', togglePlay);
-$('#sc-stop').addEventListener('click', stop);
 $('#sc-loop').addEventListener('change', e => {
   loopIdx = e.target.checked ? sel : -1;
   $$('[data-loop]').forEach(x => x.checked = false);
@@ -5601,7 +5675,7 @@ const songsTab = $('#tab-brani');
   // a real time export of a decoded track stops when the track is stopped before its end (nothing is saved)
   if (decodeRec && decodeRec.cap && !decodeRec.ending && !decodeTab.playing && performance.now() - decodeRec.t0 > 4000) decodeRec.finish(true);
   if (decodeTab && curTab === 'decode') decodeTab.exportLabel();
-  if (radio) renderPlayerBar();
+  if (radio) { renderPlayerBar(); refreshPlayHere(); }
   const s = sched();
   const playing = isPlaying();
   if (song && s && playing && !seeking) {
@@ -5638,8 +5712,6 @@ const songsTab = $('#tab-brani');
     playBtn.dataset.state = state;
     playBtn.setAttribute('aria-pressed', state === 'playing');
     playBtn.innerHTML = state === 'playing' ? iconLabel(PAUSE, t('pause')) : iconLabel(PLAY, paused ? t('resume') : 'Play');
-    $('#sc-pause').innerHTML = iconLabel(isPlaying() || !paused ? PAUSE : PLAY, pauseLabel());
-    $('#sc-pause').disabled = state === 'stopped';
   }
   // the captions of what is heard over the stage (spoken-text-on-stage D3): the lane, hidden on the "Claude" look that
   // draws its own replies (D4); while the user types by hand only the voice track shows (tp7)
@@ -5767,7 +5839,7 @@ function neighbour(dir) {
 }
 function goNeighbour(dir) {
   // Decode (decode-library D15): the track before or after in the list or mixtape the open track came from
-  if (decodeHere()) { if (decodeTab.canStep(dir)) decodeTab.step(dir); return; }
+  if (decodeInBar()) { if (decodeTab.canStep(dir)) decodeTab.step(dir); return; }
   const j = neighbour(dir);
   if (typeof j !== 'number' || j < 0) return;
   const wasPlaying = isPlaying(), { tr, p } = cards[j];
@@ -5794,9 +5866,11 @@ $('#pb-seek').addEventListener('change', e => {
   const at = r.from + bar;
   if (song) { if (isPlaying()) playSong(song, at, mode); else paused = { id: song.id, cyc: at }; }
 });
+$('#pb-src').addEventListener('click', e => { const tab = e.currentTarget.dataset.tab; if (tab) showTab(tab); });
+$('#pb-here').addEventListener('click', e => { const tab = e.currentTarget.dataset.tab; if (tab) playFrom(tab); });
 $('#pb-prev').addEventListener('click', () => goNeighbour(-1));
 $('#pb-next').addEventListener('click', () => goNeighbour(1));
-var pbLast = '';
+var pbLast = '', pbTitle = '';
 function renderPlayerBar() {
   const s = sched(), playing = isPlaying(), onRadio = mode === 'radio' && radio && radio.on, rs = onRadio ? radio.state : null;
   let title = T.title, pos = '', bars = null;
@@ -5815,6 +5889,8 @@ function renderPlayerBar() {
     bars = song.loop ? { n: ((Math.floor(cyc) % m.bars) + m.bars) % m.bars + 1, total: m.bars } : count(cyc, 0, m.bars);
     if (mixActive()) { const it = mixS.items[0], t0 = m.secondsAt(it.start); title = it.song.title; pos = `${clock(Math.max(0, m.secondsAt(Math.min(cyc, m.bars)) - t0))} / ${clock(m.secondsAt(Math.min(m.bars, it.start + it.bars)) - t0)}`; bars = count(cyc, it.start, it.bars); }
   } else if (mode === 'free' && source && source.name) title = source.name;
+  // the radio stopped and still the source: Play starts a new session (play-source D1)
+  else if (mode === 'radio' && !onRadio) title = t('tabRadio');
   // stopped in Compose: the bar Play starts from, of the song in Compose (the written one while it still grows)
   else if (mode === 'track' && compiled && compiled.meta) bars = count(cueBar(), 0, compiled.meta.bars);
   // the decoded track (track-to-code, playback spec: The player bar): file time, the code's bar counter
@@ -5839,12 +5915,17 @@ function renderPlayerBar() {
   const onair = onRadio && !radio.paused;
   const canNav = !dec && (onRadio || (currentSongId() !== null && (mode === 'track' || (source && source.kind === 'song'))));
   // Decode: Previous and Next only with a list or mixtape context, each disabled at its end (decode-library D15)
-  const decTab = dec || (decodeHere() ? decodeTab : null);
+  const decTab = dec;
   const canPrev = decTab ? decTab.canStep(-1) : canNav, canNext = decTab ? decTab.canStep(1) : canNav;
   const barTxt = bars ? t('pbBar', bars) : '';
-  const key = [title, pos, barTxt, onair, canPrev, canNext, shuffleOn, repeatMode, !!dec].join('|');
+  // the source and its tab (play-source D2), the quick button for the tab in view when its object is not the source (D4)
+  const from = sourceTab(), here = curTab ? tabObject(curTab) : null, showHere = !!(here && !here.isSource());
+  pbTitle = title || '';
+  const key = [title, pos, barTxt, onair, canPrev, canNext, shuffleOn, repeatMode, !!dec, from, showHere && here.name, curTab, getLang()].join('|');
   if (key === pbLast) return;
   pbLast = key;
+  { const b = $('#pb-src'); b.hidden = !from; if (from) { const n = tabName(from); b.dataset.tab = from; b.innerHTML = `<span class="pb-src-t"><span class="pb-src-w">${esc(t('pbFromWord'))} </span>${esc(n)}</span>${CHEVRON}`; b.title = t('pbFromTip', { tab: n }); b.setAttribute('aria-label', t('pbFromTip', { tab: n })); } }
+  { const b = $('#pb-here'); b.hidden = !showHere; if (showHere) { const tip = t('pbHereTip', { name: here.name, tab: tabName(curTab), now: title || '' }); b.dataset.tab = curTab; b.innerHTML = iconLabel(PLAY, t('pbHere')); b.title = tip; b.setAttribute('aria-label', tip); } }
   $('#pb-title').textContent = title || ''; $('#pb-pos').textContent = pos; { const k = barTxt.indexOf(' '); $('#pb-bar').innerHTML = k > 0 ? `<span class="pb-bar-w">${esc(barTxt.slice(0, k + 1))}</span>${esc(barTxt.slice(k + 1))}` : esc(barTxt); }
   $('#pb-onair').classList.toggle('on', onair);
   $('#pbar').classList.toggle('radio', onRadio);
@@ -6467,13 +6548,13 @@ let svTestFiles = null;
 const svFiles = () => svTestFiles || (svFolders ? svFolders.playable() : []);
 // the Decode track with a video track, while the Decode track counts as the player: open in Decode, or playing (D3)
 const svTrack = () => {
-  if (!decodeHere()) return null;
+  if (!decodeShown()) return null;
   const f = decodeTab.videoFile;
   return f ? { key: `${f.name}|${f.size}|${f.lastModified}`, file: f, time: () => decodeTab.fileNow(), playing: decodeTab.playing } : null;
 };
 // the song on the stage, for one stage video per song (D5): the Decode track, the radio's song on air, the song in Compose
 const svSong = () => {
-  if (decodeHere()) { const f = decodeTab.file; return f ? `decode:${f.name}|${f.size}` : 'decode'; }
+  if (decodeShown()) { const f = decodeTab.file; return f ? `decode:${f.name}|${f.size}` : 'decode'; }
   if (mode === 'radio' && radio && radio.on) { const rs = radio.state, it = rs && rs.stream[rs.onAir]; return it ? `radio:${it.id}` : 'radio'; }
   // Compose: the song playing, else the song open
   const sg = isPlaying() ? song : null;
@@ -6486,7 +6567,7 @@ const svNext = () => {
 };
 // the open song's own look (D2): in the radio the song on air, in Decode none
 const ownLook = () => {
-  if (decodeHere()) return null;
+  if (decodeShown()) return null;
   if (mode === 'radio' && radio && radio.on) { const rs = radio.state, it = rs && rs.stream[rs.onAir]; return it && it.song ? it.song.look : null; }
   return T.look;
 };

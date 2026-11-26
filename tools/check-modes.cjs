@@ -77,7 +77,7 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
   let r = null;
   for (let i = 0; i < 60; i++) { await sleep(250); r = await page.evaluate(() => ({ on: globalThis.codingMiskRadio.on, styles: globalThis.codingMiskRadio.options.styles })); if (i >= 9 && r.on) break; }
   check(await page.isVisible('#tab-radio') && r.on && r.styles.length && r.styles.every(id => /trance/.test(id)), 'listen to a genre in the radio', JSON.stringify(r));
-  await page.click('#radio-start'); await sleep(300);
+  await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(300);
 
   // the Guide (#48): its own tab next to the Strudel lessons; chips scroll; "Show me" opens the feature; "?" from a tab
   await page.click('[data-mode="lab"]'); await page.click('[data-tab="guida"]'); await sleep(400);
@@ -94,7 +94,7 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
   check(top >= -2 && top < 200, 'a chip scrolls to its card', `${Math.round(top)}`);
   if (shots) await page.screenshot({ path: path.join(shots, 'guide.png') });
   await page.click('#g-radio [data-g-show]'); await sleep(500);
-  check((await pressed()) === 'ascolta' && await page.isVisible('#tab-radio') && await page.$eval('#radio-start', el => el.classList.contains('g-flash')), '"Show me" opens the Radio and flashes On air');
+  check((await pressed()) === 'ascolta' && await page.isVisible('#tab-radio') && await page.$eval('#tab-radio .radio-onair', el => el.classList.contains('g-flash')), '"Show me" opens the Radio and flashes its Play this');
   await sleep(2200);
   const help = await page.$('#tab-radio .g-help');
   check(!!help, 'the Radio tab has a "?"');

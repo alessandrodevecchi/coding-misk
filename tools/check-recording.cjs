@@ -18,18 +18,18 @@ const check = (ok, name, extra = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'}  
   await page.evaluate(() => { localStorage.clear(); localStorage.setItem('coding-misk-export-format', JSON.stringify('opus')); localStorage.setItem('coding-misk-radio', JSON.stringify({ styles: ['synthwave'], chaos: 0.3, energy: 0.6, complexity: 0.5, talk: 0.5, artist: null, transition: 'cut', harmony: 'compatible', scope: 'song' })); });
   await page.reload(); await sleep(3500);
   await page.click('[data-mode="ascolta"]'); await page.click('[data-tab="radio"]'); await sleep(300);
-  await page.click('#radio-start'); await sleep(2000);
+  await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(2000);
   const rec = () => page.evaluate(() => globalThis.codingMiskRadio.recording);
 
   await page.click('#radio-rec'); await sleep(200);
   check((await page.getAttribute('#radio-rec', 'aria-pressed')) === 'true' && !!(await rec()), 'record starts');
   await sleep(2500);
-  await page.click('#radio-pause'); await sleep(1500);
+  await page.click('#play'); await sleep(1500);
   const r1 = await rec();
-  await page.click('#radio-pause'); await sleep(1500);
+  await page.click('#play'); await sleep(1500);
   const r2 = await rec();
   check(r2.seconds - r1.seconds < 1.8 && r1.seconds > 2 && r1.seconds < 3.4, 'pauses leave no gap in the recording', `${r1.seconds.toFixed(1)} s, then ${r2.seconds.toFixed(1)} s`);
-  await page.click('#radio-skip'); await sleep(1500);
+  await page.click('#pb-next'); await sleep(1500);
   const r3 = await rec();
   check(r3.list.length === 2 && r3.list[1].t > 3, 'a new song goes into the track list', JSON.stringify(r3.list));
 
@@ -47,7 +47,7 @@ const check = (ok, name, extra = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'}  
   const st = await page.evaluate(() => { const s = globalThis.codingMiskRadio.state; return { onAir: s.onAir, title: s.stream[0].title }; });
   check(st.onAir === 0 && st.title === first && !!(await rec()), 'record from the start replays song 1 and records', `${st.title} / ${first}`);
   downloads.length = 0;
-  await page.click('#radio-start'); await sleep(3500);
+  await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(3500);
   check(!(await rec()) && downloads.length >= 2, 'stopping the radio ends the recording and saves it', downloads.map(d => d.suggestedFilename()).join(', '));
 
   check(!errors.length, 'no page errors', errors.slice(0, 3).join(' | '));

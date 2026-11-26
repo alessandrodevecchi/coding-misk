@@ -66,7 +66,7 @@ const probe = f => { try { return JSON.parse(execFileSync('ffprobe', ['-v', 'err
   // 3. the radio: a video with its track list and recipe
   await setVideo({ layout: 'visual', quality: '720p30', card: 'always', soulPanel: true });
   await page.click('[data-tab="radio"]'); await sleep(300);
-  await page.click('#radio-start'); await sleep(2500);
+  await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(2500);
   await page.click('#radio-rec'); await sleep(3500);
   check((await V()).on && !!(await page.evaluate(() => globalThis.codingMiskRadio.recording)), 'radio video records');
   if (SHOTS) { const png = await page.evaluate(() => globalThis.codingMiskVideo.canvas.toDataURL('image/png')); fs.writeFileSync(path.join(SHOTS, 'video-radio.png'), Buffer.from(png.split(',')[1], 'base64')); }
@@ -80,7 +80,7 @@ const probe = f => { try { return JSON.parse(execFileSync('ffprobe', ['-v', 'err
 
   // 4. the soul panel: Visual + code with the Soul display on; it folds and opens from the bar
   await setVideo({ layout: 'code', quality: '720p30', card: 'always', soulPanel: true });
-  await page.click('#radio-start').catch(() => {}); await sleep(2000);
+  await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))).catch(() => {}); await sleep(2000);
   for (let i = 0; i < 3; i++) { await page.click('.soul-screw'); await sleep(i < 2 ? 350 : 1500); }
   await page.click('.soul-tab .st-open'); await sleep(8500);
   await page.keyboard.press('Enter'); await sleep(500);

@@ -108,6 +108,7 @@
             <span class="badge cfg-changed" id="cfg-changed" hidden data-i18n="configChanged"></span>
           </div>
         </div>
+        <div class="play-here" data-ph="componi" id="sc-here"></div>
         <div class="new-song" id="new-song" role="region" data-i18n-aria="newTrack" hidden></div>
         <div class="arr-mode"><div class="chips" role="group" data-i18n-aria="arrView"><button class="chip" data-arr-mode="timeline" data-i18n="viewTimeline"></button><button class="chip" data-arr-mode="sections" data-i18n="viewSections"></button></div><button class="chip live-chip" id="live-toggle" aria-pressed="false" data-i18n="liveBuild"></button><span class="hint" id="arr-mode-hint"></span></div>
         <fieldset class="live-panel" id="live-style-wrap"><legend id="live-legend"></legend>
@@ -164,8 +165,6 @@
         </div>
         <div class="songbar">
           <button class="btn primary" id="sc-play" data-i18n="playFromScene" data-ico="play"></button>
-          <button class="btn" id="sc-pause" data-tp="pause"></button>
-          <button class="btn" id="sc-stop" data-i18n="stop" data-ico="stop"></button>
           <label class="loop"><input type="checkbox" id="sc-loop"> <span data-i18n="loopScene"></span></label>
           <label class="loop"><input type="checkbox" id="sc-follow" checked> <span data-i18n="follow"></span></label>
         </div>
@@ -269,7 +268,7 @@
     <button class="pb-btn pb-mode" id="pb-mix" aria-pressed="false" data-i18n-aria="mixTip" data-i18n-title="mixTip"></button>
   </div>
   <div class="pb-mid">
-    <div class="pb-now"><span class="pb-onair" id="pb-onair" data-i18n="radioOnAir"></span><span class="pb-title" id="pb-title"></span><span class="pb-pos" id="pb-pos"></span><span class="pb-bar" id="pb-bar"></span></div>
+    <div class="pb-now"><span class="pb-onair" id="pb-onair" data-i18n="radioOnAir"></span><span class="pb-title" id="pb-title"></span><button class="pb-src" id="pb-src" hidden></button><span class="pb-pos" id="pb-pos"></span><span class="pb-bar" id="pb-bar"></span><button class="pb-here" id="pb-here" hidden></button></div>
     <input type="range" id="pb-seek" class="pb-seek" min="0" max="1000" step="1" value="0" data-no-knob data-i18n-aria="seek" data-i18n-title="seek">
   </div>
   <div class="pb-vol">

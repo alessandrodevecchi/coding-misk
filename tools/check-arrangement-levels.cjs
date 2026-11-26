@@ -25,7 +25,7 @@ async function runScenario(page, style) {
   await page.reload(); await sleep(3500);
   await tapOutput(page);
   await page.click('[data-mode="ascolta"]'); await page.click('[data-tab="radio"]'); await sleep(300);
-  await page.fill('#radio-seed', `${seed}-scenario`); await page.click('#radio-start'); await sleep(2500);
+  await page.fill('#radio-seed', `${seed}-scenario`); await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(2500);
   const cmds = [['more', 'arp'], ['more', 'arp'], ['more', 'pad'], ['more', 'pad'], ['more', 'pad'], ['more', 'kick'], ['more', 'kick'], ['lock-part', 'bass']].map(([kind, part]) => ({ kind, part }));
   for (const c of cmds) { await page.evaluate(c => globalThis.codingMiskRadio.command(c), c); await sleep(150); }
   await page.evaluate(() => globalThis.codingMiskRadio.command({ kind: 'riser', bars: 'auto', dir: 'up', sound: 'noise' })); await sleep(150);
@@ -74,7 +74,7 @@ async function runScenario(page, style) {
     await tapOutput(page);
     await page.click('[data-mode="ascolta"]'); await page.click('[data-tab="radio"]'); await sleep(300);
     await page.fill('#radio-seed', `${seed}-${style}`);
-    await page.click('#radio-start'); await sleep(2500);
+    await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(2500);
     // "+" on every instrument the style has, in turn, until 12 tracks play on the bar the commands apply
     const stack = await page.evaluate(async PLAIN => {
       const R = globalThis.codingMiskRadio, { stateAt } = await import('/src/song/build.js'), S = await import('/src/endless/steering.js');

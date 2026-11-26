@@ -58,30 +58,30 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
     for (let k = 0; k < 3; k++) {
       await page.click(die); await sleep(300);
       const r = (await opts()).tempStyle;
-      await page.click('#radio-start'); await sleep(2500); await tapOutput(page); await outputPeak(page);
+      await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(2500); await tapOutput(page); await outputPeak(page);
       let st = await radioState(), peak = 0, err = '';
       check(st && st.recipe.extraStyles && st.recipe.extraStyles[0].id === r.id, `style ${k + 1}: the session embeds the trial style`, r.id);
       for (let song = 0; song < 2; song++) {
         await sleep(6000); peak = Math.max(peak, await outputPeak(page)); err = err || await ed();
         if (song === 0) {
           check(await page.isVisible('#tab-radio .trial-tag'), `style ${k + 1}: the song on air is marked "stile in prova"`);
-          await page.click('#radio-skip'); await sleep(2500);
+          await page.click('#pb-next'); await sleep(2500);
         }
       }
       st = await radioState();
       check(!err && peak > 0.01 && peak < CLIP, `style ${k + 1} (${r.name.it}, ${r.genre}): two songs, no evalError, below clipping`, `peak ${peak.toFixed(3)}${err ? `, ${err}` : ''}`);
       if (k === 0) await shot('radio-trial-playing.png');
-      if (k < 2) { await page.click('#radio-start'); await sleep(500); await page.click('#tab-radio [data-trial-drop]'); await sleep(200); }
+      if (k < 2) { await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(500); await page.click('#tab-radio [data-trial-drop]'); await sleep(200); }
     }
     // a session saved during the trial replays the same songs after the discard
     const item = await page.evaluate(() => globalThis.codingMiskRadio.sessionNow);
     const titles = (await radioState()).stream.slice(0, item.count).map(x => x.title);
-    await page.click('#radio-start'); await sleep(500);
+    await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(500);
     await page.click('#tab-radio [data-trial-drop]'); await sleep(300);
     await page.evaluate(it => globalThis.codingMiskRadio.playSession(it), item); await sleep(2500);
     const again = (await radioState()).stream.map(x => x.title);
     check(item.recipe.extraStyles && again[0] === titles[0], 'a session saved during a trial replays after the discard', `${titles[0]} / ${again[0]}`);
-    await page.click('#radio-start'); await sleep(500);
+    await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(500);
   }
 
   // ---------- reload during a trial, then Tieni ----------
@@ -118,7 +118,7 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
   await page.click('#st-trial-radio'); await sleep(2500);
   o = await opts();
   check(o.tempStyle && await page.evaluate(() => globalThis.codingMiskRadio.on), 'Ascolta in radio: the radio plays the trial', o.tempStyle && o.tempStyle.id);
-  await page.click('#radio-start'); await sleep(500);
+  await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(500);
   await page.click('#tab-radio [data-trial-drop]'); await sleep(200);
 
   // ---------- backup ----------
@@ -132,7 +132,7 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
   await page.click('#tab-generi [data-genre-invent="jazz"]'); await sleep(2500);
   o = await opts();
   check(o.tempStyle && o.tempStyle.genre === 'jazz' && o.styles[0] === o.tempStyle.id, 'Inventa uno stile di questo genere: a jazz style on trial in the radio', o.tempStyle && o.tempStyle.name.it);
-  await page.click('#radio-start'); await sleep(500);
+  await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(500);
   await page.click('#tab-radio [data-trial-drop]'); await sleep(200);
 
   // ---------- the New song panel ----------
@@ -159,9 +159,9 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
   await page.click('#radio-comp-setup'); await sleep(200);
   while ((await opts()).compilation !== 'song') { await page.click('#radio-comp'); await sleep(150); }
   await page.fill('#radio-seed', 'inv').catch(() => {});
-  await page.click('#radio-start'); await sleep(2500);
+  await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(2500);
   let found = false;
-  for (let i = 0; i < 10 && !found; i++) { found = await page.isVisible('[data-comp-keep-style]'); if (!found) { await page.click('#radio-skip'); await sleep(2000); } }
+  for (let i = 0; i < 10 && !found; i++) { found = await page.isVisible('[data-comp-keep-style]'); if (!found) { await page.click('#pb-next'); await sleep(2000); } }
   check(found, 'a compilation segment plays an invented style, with Tieni on the tag');
   if (found) {
     const err = await ed();
@@ -170,7 +170,7 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
     await page.click('[data-comp-keep-style]'); await sleep(300);
     check((await mine()).length === n0 + 1 && (await mine()).slice(-1)[0].invented && !err, 'Tieni on the tag keeps the invented style', err);
   }
-  await page.click('#radio-start'); await sleep(500);
+  await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(500);
 
   // ---------- English, phone width ----------
   await page.evaluate(() => localStorage.setItem('coding-misk-lang', 'en')); await page.reload(); await sleep(3500);

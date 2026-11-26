@@ -23,7 +23,7 @@ const idsOf = t => (t.type === 'drums' ? [...new Set(Object.entries((t.patterns.
 
 // the radio's start button stops it while it plays (the seed field is read-only meanwhile)
 async function stopRadio(page) {
-  if ((await page.getAttribute('#radio-start', 'aria-pressed')) === 'true') await page.click('#radio-start');
+  if ((await page.getAttribute('#radio-start', 'aria-pressed')) === 'true') await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start')));
   await sleep(400);
 }
 // play code from a bar for ms in real time: the output peak, the peak of some analysers, underruns, long tasks, notes
@@ -65,7 +65,7 @@ async function play(page, code, at, ms, ids) {
     await page.click('[data-mode="ascolta"]'); await page.click('[data-tab="radio"]'); await sleep(300);
     let found = 0, costDone = !COST.includes(style);
     for (let i = 0; i < 60 && found < SONGS; i++) {
-      await page.fill('#radio-seed', `gest-${style}-${i}`); await page.click('#radio-start'); await sleep(1800);
+      await page.fill('#radio-seed', `gest-${style}-${i}`); await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(1800);
       const s = await page.evaluate(() => { const st = globalThis.codingMiskRadio.steering; return st && { gestures: st.plan.gestures || [], song: st.song, phrase: st.plan.phrase }; });
       if (!s || !s.gestures.length) { await stopRadio(page); continue; }
       found++; songs++;

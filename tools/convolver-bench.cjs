@@ -16,7 +16,7 @@ const TRIALS = +(process.argv[2] || 10), RATE = +(process.argv[3] || 1), SECS = 
   await R(() => { localStorage.clear(); localStorage.setItem('coding-misk-lang', 'en'); localStorage.setItem('coding-misk-radio', JSON.stringify({ styles: ['berlin-techno'], chaos: 0.3, energy: 0.6, complexity: 0.5, talk: 0, artist: null, transition: 'cut', harmony: 'compatible', scope: 'song', profile: 'classic', compilation: 'off' })); });
   await page.reload(); await sleep(3500);
   await page.click('[data-mode="ascolta"]'); await page.click('[data-tab="radio"]'); await sleep(300);
-  await page.fill('#radio-seed', 'conv-bench'); await page.click('#radio-start'); await sleep(8000);
+  await page.fill('#radio-seed', 'conv-bench'); await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(8000);
   // a noise source through a convolver into a quiet gain, as an orbit's reverb is fed by its notes
   await R(([secs, many]) => {
     const ac = globalThis.getAudioContext(), sr = ac.sampleRate;

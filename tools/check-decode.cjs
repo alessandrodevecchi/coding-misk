@@ -13,7 +13,7 @@
 // blocked (misk-analyzer alone); reopen in Full; Open in Compose (the same code at every step, "Follow the song",
 // validate, Classic and Crescendo); a built-in song with "Follow the song"; pictures fase2-*. --full runs only these.
 // decode-refine part 1 and 7.4 (--refine runs only these): level A's relock on luci-rosse as it plays, the Full proposal after 8 bars, T with a mute button focused, the
-// Tap button's count and tooltip, Auto, Space only plays and pauses, Full before Play, the melody lines muted outside a
+// Tap button's count and tooltip, Auto, Space plays and pauses the file in the bar and is Play this with nothing playing, Full before Play, the melody lines muted outside a
 // generated hook and playing in it, never evaluated, kept by Copy with their helpers.
 // decode-library (--library runs only these, also at the end of a whole run): tools/check-decode-library.cjs, the panel,
 // folders, the list, marks, Autoplay and the hand-over, Previous and Next, mixtapes, the backup's analyses, the cap and the
@@ -71,12 +71,12 @@ const ff = args => execFileSync('ffmpeg', ['-v', 'error', '-y', ...args]);
     const file = wavs['luci-rosse'];
     if (!file || !fs.existsSync(file)) { console.log('note  relock: no luci-rosse.wav (tools/decode-export.cjs)'); return; }
     await open(file);
-    await page.click('#dc-play');
+    await page.click(await page.evaluate(() => (document.querySelector('#dc-play') ? '#dc-play' : '#play')));
     let s = null;
     for (let i = 0; i < 160; i++) { await sleep(250); s = await stNow(); if (s.bar !== null && s.bar >= 12.5) break; }
     const bar = 240 / 124, off = Math.round(Math.min(((s.downbeat % bar) + bar) % bar, bar - (((s.downbeat % bar) + bar) % bar)) * 1000);
     check(s.playing && s.playLevel === 'A' && s.bpm === 124 && off <= 30 && s.trail.some(x => x.kind === 'relock'), 'level A relocks luci-rosse as it plays: 124 BPM, the downbeat within 30 ms by bar 12, the code restarted, still playing', `bar ${s.bar && s.bar.toFixed(1)}, ${s.bpm} BPM, downbeat ${s.downbeat} (${off} ms off), relock ${s.trail.some(x => x.kind === 'relock')}`);
-    await page.click('#dc-play'); await sleep(300);
+    await page.click(await page.evaluate(() => (document.querySelector('#dc-play') ? '#dc-play' : '#play'))); await sleep(300);
   }
   async function refine() {
     await page.click('[data-tab="decode"]'); await sleep(300);
@@ -88,7 +88,7 @@ const ff = args => execFileSync('ffmpeg', ['-v', 'error', '-y', ...args]);
     // Live: the tab proposes Full after 8 bars, once
     let s = await open(F('refine.wav'));
     check(s.level === 'A', 'a new track opens in Live', s.level);
-    await page.click('#dc-play');
+    await page.click(await page.evaluate(() => (document.querySelector('#dc-play') ? '#dc-play' : '#play')));
     for (let i = 0; i < 100 && !((await bars()) >= 9); i++) await sleep(250);
     await sleep(600);
     const note = await page.innerText('#tab-decode .dc-status').catch(() => '');
@@ -116,20 +116,49 @@ const ff = args => execFileSync('ffmpeg', ['-v', 'error', '-y', ...args]);
     await page.click('#dc-auto'); await sleep(3000);
     s = await stNow();
     check(!s.tempo && Math.abs(s.bpm - 124) < 0.5 && !(await page.$('#dc-auto')) && s.playing, 'Auto: the analysed tempo again, no stored tempo, Auto gone, still playing', `${s.bpm} BPM · ${JSON.stringify(s.tempo)}`);
-    // Space plays and pauses only
+    // Space plays and pauses only (the file in the bar)
     await page.click('#tab-decode .dc-h');
     await page.keyboard.press('Space'); await sleep(800);
     const paused = !(await stNow()).playing;
     await page.keyboard.press('Space'); await sleep(1500);
     s = await stNow();
     check(paused && s.playing && !s.tempo, 'Space pauses and plays again, and taps nothing', `paused ${paused} · playing ${s.playing}`);
-    await page.click('#dc-stop'); await sleep(400);
+    await page.click('#stop'); await sleep(400);
+    // the bar controls what it last started (play-source D5): with the Compose song stopped in the bar, Space in Decode is
+    // «Suona questo» (the file plays), then it plays and pauses the file; with the Compose song playing, Space pauses the song
+    {
+      const bar = () => page.evaluate(() => ({ title: document.getElementById('pb-title').textContent, src: document.getElementById('pb-src').dataset.tab, here: !document.getElementById('pb-here').hidden, started: document.querySelector('strudel-editor').editor.repl.scheduler.started }));
+      await page.click('[data-tab="componi"]'); await sleep(300);
+      await page.click('#sc-here-play'); await sleep(2500);
+      await page.click('#stop'); await sleep(500);
+      await page.click('[data-tab="decode"]'); await sleep(500);
+      let b = await bar();
+      check(b.src === 'componi' && b.here && !(await stNow()).playing, 'Decode with the Compose song stopped: the bar keeps the song «from Compose» and offers Play from this tab', JSON.stringify(b));
+      await page.click('#tab-decode .dc-h');
+      await page.keyboard.press('Space'); await sleep(2500);
+      s = await stNow(); b = await bar();
+      const first = s.playing && b.src === 'decode';
+      await page.keyboard.press('Space'); await sleep(800);
+      const p2 = !(await stNow()).playing;
+      await page.keyboard.press('Space'); await sleep(1500);
+      s = await stNow();
+      check(first && p2 && s.playing, 'Space with nothing playing plays the file (Play this), then pauses it and plays it again', `first ${first} · paused ${p2} · playing ${s.playing}`);
+      await page.click('#stop'); await sleep(400);
+      await page.click('[data-tab="componi"]'); await sleep(300);
+      await page.click('#sc-here-play'); await sleep(2500);
+      await page.click('[data-tab="decode"]'); await sleep(400);
+      await page.click('#tab-decode .dc-h');
+      await page.keyboard.press('Space'); await sleep(800);
+      s = await stNow(); b = await bar();
+      check(!s.playing && !b.started && b.src === 'componi', 'Space with the Compose song playing pauses the song, not the file', JSON.stringify(b));
+      await page.click('#stop'); await sleep(400);
+    }
     // Full before Play, then the top line group in the hook
     s = await open(F('hook.wav'));
     await page.click('[data-dc-level="B"]');
     for (let i = 0; i < 300; i++) { await sleep(100); s = await stNow(); if (s.modelB && !s.full) break; }
     check(s.modelB && s.level === 'B' && !s.playing, 'Full picked before Play: the analysis runs with the track stopped and the switch is on Full', `${s.level} · playing ${s.playing}`);
-    await page.click('#dc-play'); await sleep(2500);
+    await page.click(await page.evaluate(() => (document.querySelector('#dc-play') ? '#dc-play' : '#play'))); await sleep(2500);
     s = await stNow();
     check(s.playing && s.playLevel === 'B' && /Full/.test(await page.innerText('#src')), 'Play after Full: the track plays in Full from the start', `${s.playLevel} · bar ${s.bar && s.bar.toFixed(1)}`);
     let code = await edCode();
@@ -141,7 +170,7 @@ const ff = args => execFileSync('ffmpeg', ['-v', 'error', '-y', ...args]);
     check(/^(?:\$|[a-z][A-Za-z0-9]*): melody\("[a-z ]+"\)/m.test(code) && !/melody|vox/.test(ev), 'in the hook the melody lines play (`$:`), and the evaluated code has none of them', code.split('\n').filter(l => /melody|vox/.test(l)).join(' / '));
     const copy = await page.evaluate(() => globalThis.codingMiskCopy());
     check(/^const vox = \(\) => silence, melody = \(\) => silence/.test(copy) && /(?:\$|[a-z][A-Za-z0-9]*): melody\(/.test(copy) && copy.indexOf('// ========== melody') > copy.search(/^[_S]?(?:\$|[a-z][A-Za-z0-9]*):/m), 'Copy keeps the group after the code the player plays, with vox and melody defined as silence', copy.split('\n')[0]);
-    await page.click('#dc-stop'); await sleep(400);
+    await page.click('#stop'); await sleep(400);
   }
 
   // ---------- level B (groups 6 and 7): Full, the growing mark, cancel, several tracks, Open in Compose ----------
@@ -156,7 +185,7 @@ const ff = args => execFileSync('ffmpeg', ['-v', 'error', '-y', ...args]);
     let s = await open(LONGW);
     for (let i = 0; i < 40 && !s.bpm; i++) { await sleep(250); s = await stNow(); }
     check(s.level === 'A' && s.duration > 239 && s.duration < 250, 'a new 4-minute file opens in Live', `${s.level} · ${Math.round(s.duration)} s`);
-    await page.click('#dc-play'); await sleep(3000);
+    await page.click(await page.evaluate(() => (document.querySelector('#dc-play') ? '#dc-play' : '#play'))); await sleep(3000);
     await page.evaluate(() => { globalThis.__lt = []; new PerformanceObserver(l => { for (const e of l.getEntries()) globalThis.__lt.push(e.duration); }).observe({ type: 'longtask', buffered: false }); });
     const f0 = (await stNow()).file, t0 = Date.now();
     await page.click('[data-dc-level="B"]'); await sleep(700);
@@ -236,7 +265,7 @@ const ff = args => execFileSync('ffmpeg', ['-v', 'error', '-y', ...args]);
     await page.evaluate(() => document.querySelector('#dc-tracks').scrollIntoView({ block: 'start' })); await sleep(300);
     await pic('fase2-full-400px-tracks');
     await page.setViewportSize({ width: 1400, height: 1000 }); await sleep(500);
-    await page.click('#dc-stop'); await sleep(300);
+    await page.click('#stop'); await sleep(300);
 
     // cancel: nothing stored for level B, Live stays
     s = await open(wavs['decode-test-90']);
@@ -246,9 +275,9 @@ const ff = args => execFileSync('ffmpeg', ['-v', 'error', '-y', ...args]);
     s = await stNow();
     const stored = await page.evaluate(() => globalThis.codingMiskDecode.store.entries().then(l => l.map(r => ({ title: r.title, b: r.mark === 'full' }))));
     check(!s.full && s.level === 'A' && !s.modelB && /cancelled/.test(s.status && s.status.text) && stored.some(r => r.title === 'decode-test-90' && !r.b), 'Cancel: the analysis stops, nothing is stored for level B, Live stays', s.status && s.status.text);
-    await page.click('#dc-play'); await sleep(2500); s = await stNow();
+    await page.click(await page.evaluate(() => (document.querySelector('#dc-play') ? '#dc-play' : '#play'))); await sleep(2500); s = await stNow();
     check(s.playing && s.playLevel === 'A', 'after Cancel, Live plays');
-    await page.click('#dc-stop'); await sleep(300);
+    await page.click('#stop'); await sleep(300);
 
     // Essentia.js blocked: level B still finishes with misk-analyzer's own tempo, key and chords
     await page.route(/essentia__js|essentia\.js-core|essentia-wasm/, r => r.abort());
@@ -616,7 +645,7 @@ const ff = args => execFileSync('ffmpeg', ['-v', 'error', '-y', ...args]);
   check(compId && !/^decode:/.test(compId) && (await other()) === compId && !(await stNow()).playing, 'opening Decode leaves the song in Compose playing', compId);
 
   // ---------- 5.1, 5.4 Play: the code types in the code column ----------
-  await page.click('#dc-play');
+  await page.click(await page.evaluate(() => (document.querySelector('#dc-play') ? '#dc-play' : '#play')));
   await sleep(1500);
   s = await st();
   check(s.playing && s.startedCode && s.sync, 'Play: the original and the code start together', JSON.stringify(s.sync));
@@ -736,7 +765,7 @@ const ff = args => execFileSync('ffmpeg', ['-v', 'error', '-y', ...args]);
 
   // ---------- 1.3, 1.4 store, reload, reopen ----------
   await page.selectOption('#dc-comments', 'essential'); await sleep(200);
-  await page.click('#dc-stop'); await sleep(500);
+  await page.click('#stop'); await sleep(500);
   const idb = await page.evaluate(() => new Promise(res => { const o = indexedDB.open('coding-misk-decodes'); o.onsuccess = () => { const r = o.result.transaction('decodes').objectStore('decodes').getAll(); r.onsuccess = () => { const list = r.result; res({ n: list.length, size: JSON.stringify(list).length, typed: list.some(x => Object.values(x).some(v => v instanceof Float32Array || v instanceof ArrayBuffer || v instanceof Blob)) }); }; }; o.onerror = () => res(null); }));
   check(idb && idb.n >= 1 && !idb.typed && idb.size < 400000, 'storage holds the analysis and settings, no audio', JSON.stringify(idb));
   await page.reload(); await sleep(3000);
@@ -766,7 +795,7 @@ const ff = args => execFileSync('ffmpeg', ['-v', 'error', '-y', ...args]);
 
   // ---------- pictures and 400 px ----------
   s = await open(F('Some Band - Night Run.wav'));
-  await page.click('#dc-play'); await sleep(7000);
+  await page.click(await page.evaluate(() => (document.querySelector('#dc-play') ? '#dc-play' : '#play'))); await sleep(7000);
   if (shots) fs.mkdirSync(shots, { recursive: true });
   const pic = async name => { if (shots) await page.screenshot({ path: path.join(shots, `${name}.png`), fullPage: false }); };
   await page.evaluate(() => window.scrollTo(0, 0));
@@ -797,14 +826,14 @@ const ff = args => execFileSync('ffmpeg', ['-v', 'error', '-y', ...args]);
   // ---------- 4.4 two minutes with the code muted ----------
   if (LONG) {
     await page.evaluate(() => { const el = document.querySelector('#dc-slider'); el.value = 0; el.dispatchEvent(new Event('input', { bubbles: true })); globalThis.__lt = []; new PerformanceObserver(l => { for (const e of l.getEntries()) globalThis.__lt.push(e.duration); }).observe({ type: 'longtask', buffered: false }); globalThis.__drift = []; const ctx = globalThis.getAudioContext(); let t0 = performance.now(), a0 = ctx.currentTime; globalThis.__iv = setInterval(() => { const dt = (performance.now() - t0) / 1000, da = ctx.currentTime - a0; globalThis.__drift.push(dt - da); }, 1000); });
-    await open(F('twice.wav')); await page.click('#dc-play'); await sleep(1500);
+    await open(F('twice.wav')); await page.click(await page.evaluate(() => (document.querySelector('#dc-play') ? '#dc-play' : '#play'))); await sleep(1500);
     await sleep(118000);
     let litMax = 0; for (let i = 0; i < 20; i++) { litMax = Math.max(litMax, await page.evaluate(() => document.querySelectorAll("#edhost .cm-content [style*=\"outline\"]").length)); await sleep(100); }
     const r = await page.evaluate(() => ({ long: globalThis.__lt.filter(d => d > 50).length, max: Math.max(0, ...globalThis.__lt), drift: globalThis.__drift.length ? globalThis.__drift[globalThis.__drift.length - 1] : 0, lines: (document.querySelector('#edhost .cm-content').innerText.match(/^\s*_?\$:/gm) || []).length }));
     r.lit = litMax;
     check(r.max < 200 && Math.abs(r.drift) < 0.25 && r.lit > 0, 'two minutes with the code muted: no long task over 200 ms, the audio clock keeps time (no underrun drift), notes lit', JSON.stringify(r));
   }
-  await page.click('#dc-stop').catch(() => {});
+  await page.click('#stop').catch(() => {});
   check(!errors.length, 'no page errors', errors.slice(0, 3).join(' | '));
   await browser.close();
   library();

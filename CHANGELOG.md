@@ -10,6 +10,9 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 - Decode: level B writes a held chord section with a Pump or a filter LFO whose rate, phase and depth are measured from the file, when the original's chords move that way.
 - Decode: level B writes a volume Path on the chords where a held pad fades in or out.
 - Decode: level B writes a gate over two bars on held chords that dip every two bars, and a Pump that climbs back faster when the original's dip does.
+- Player bar: the source of what plays after its title (for example «da Radio»), a link back to that tab.
+- Player bar: «Suona da qui» / "Play from this tab" puts the object of the tab in view in the bar when it is not the bar's source.
+- Compose, Decode, Playlists, Radio and Patterns: one «Suona questo» / "Play this" button that puts the tab's object in the bar; while it plays the tab shows its name and state in the bar.
 - Keyboard: a "Skip to content" link as the first Tab stop, a main region and a page heading that names the open tab.
 - Keyboard: Left, Right, Home and End move along every row of tabs and between the two modes.
 - Compose: each rack device shows as one row with its switch, name, a small live graph, its main control and drawn icons; its details hold the large graph, the other values and the code.
@@ -168,6 +171,9 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 - Hardware theme: the Patterns tab's Tempo is a fader.
 - Hardware theme: amber menus stay on one line and end with an ellipsis.
 - Hardware theme: the player bar is 52 px tall, as in neon.
+- Player bar: it controls what was last started whatever tab is open; in Decode it no longer plays the open file unless the file is its source.
+- Space: with nothing playing or paused, in a tab whose object is not in the bar, it plays that object; otherwise it plays and pauses the bar.
+- Player bar: Stop ends a radio session (a recording stops too) and sends a Decode file back to its start; Play with the radio stopped starts a new session.
 - Buttons show drawn icons instead of text symbols, and button labels and their names no longer start with a symbol.
 - Controls use three heights (28, 36 and 44 px), four corner radii and six text sizes; no interface text is smaller than 11 px.
 - Disabled buttons show muted text without a fill instead of fading out, and toggles that are on show an accent border with a light accent fill.
@@ -307,6 +313,7 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 
 ### Removed
 
+- Decode: the file's Play/Pause and Stop; Radio: Stop, Pause and Skip; Compose: Pause and Stop of the song bar; Patterns: the detail's Stop. The player bar has them.
 - Radio console: the Instrument key of the Sound group and the instrument key of each Mixer row.
 - Decode: the `// vox: …` comment at the end of the decoded code.
 - The radio button Apply to the song on air (the console's Voice group replaces it).

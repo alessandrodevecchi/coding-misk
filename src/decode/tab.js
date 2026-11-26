@@ -21,7 +21,8 @@ import { compileSong } from '../song/compile.js';
 import { FUNCTION_PRESETS } from '../song/writer.js';
 import { COMMENT_PRESETS } from '../song/comments.js';
 import { isLine, lineNamesOf, nameLines, LINE_NAME_MODES, LINE_NAME_STYLES } from '../song/line-names.js';
-import { iconLabel, PLAY, PAUSE, STOP, EXPORT, SCISSORS } from '../icons.js'; // controls-polish (P1)
+import { iconLabel, EXPORT, SCISSORS } from '../icons.js'; // controls-polish (P1)
+import { phSlot } from '../player/play-here.js';
 
 const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const VIEWS = ['now', 'compact', 'track', 'sections'];
@@ -927,7 +928,7 @@ export function createDecodeTab({ root, app }) {
         <div class="dc-filerow"><span class="dc-fname">${ICON.file} <span>${esc(cur.name)} · ${esc(clock(cur.duration))}</span></span><button class="btn" id="dc-another" aria-expanded="${panelOpen}">${esc(t('dcAnother'))}</button></div>
         <div class="dc-lib-slot" id="dc-lib-slot"></div>
         ${stat}
-        <div class="dc-acts"><button class="btn primary" id="dc-play">${playing ? iconLabel(PAUSE, t('pause')) : iconLabel(PLAY, t('dcPlay'))}</button><button class="btn" id="dc-stop">${iconLabel(STOP, t('dcStop'))}</button><span class="dc-time" id="dc-time"></span></div>
+        <div class="dc-acts">${phSlot('decode')}<span class="dc-time" id="dc-time"></span></div>
       </div>`;
       if (panelOpen) panel.mount(root.querySelector('#dc-lib-slot'), true);
       renderLight(true);
@@ -950,7 +951,7 @@ export function createDecodeTab({ root, app }) {
         </div>
         ${enginesHtml()}
         ${optionsHtml(s.options)}
-        <div class="dc-acts"><button class="btn primary" id="dc-play">${playing ? iconLabel(PAUSE, t('pause')) : iconLabel(PLAY, t('dcPlay'))}</button><button class="btn" id="dc-stop">${iconLabel(STOP, t('dcStop'))}</button><span class="dc-time" id="dc-time"></span>
+        <div class="dc-acts">${phSlot('decode')}<span class="dc-time" id="dc-time"></span>
           <button class="btn" id="dc-compose" title="${esc(t(modelB ? 'dcComposeTip' : 'dcComposeRunTip'))}">${full && full.then === 'compose' ? '<span class="growing-mark dc-grow" aria-hidden="true"></span>' : ICON.open} ${esc(t('dcOpenCompose'))}</button></div>
         ${sectionsHtml()}
       </div>
@@ -971,7 +972,6 @@ export function createDecodeTab({ root, app }) {
     const tb = root.querySelector('#dc-tempo-box');
     if (tb) { const h = tempoHtml(); if (force || tb.dataset.h !== h) { tb.innerHTML = h; tb.dataset.h = h; } }
     exportLabel();
-    const pb = root.querySelector('#dc-play'); if (pb) { const l = playing ? t('pause') : t('dcPlay'); if (pb.textContent !== l) pb.innerHTML = iconLabel(playing ? PAUSE : PLAY, l); }
     const tm = root.querySelector('#dc-time');
     const M = shownModel();
     if (tm) { const f = fileNow(), bar = M && M.barSeconds ? Math.floor(cycleOfFile(M, f)) + 1 : 0; const txt = `${clock(f)} / ${clock(cur.duration)}${bar > 0 ? ` · ${t('pbBar', { n: bar, total: decodeMeta(M).bars })}` : ''}`; if (tm.textContent !== txt) tm.textContent = txt; }
@@ -1002,8 +1002,6 @@ export function createDecodeTab({ root, app }) {
     // "Another file" opens the panel, never the file picker (decode-library: the panel)
     if (b.id === 'dc-another') { if (panelOpen) closePanel(); else { panelOpen = true; panel.mount(root.querySelector('#dc-lib-slot'), true); panel.open(); } b.setAttribute('aria-expanded', panelOpen); return; }
     if (!cur) return;
-    if (b.id === 'dc-play') { toggle(); return; }
-    if (b.id === 'dc-stop') { stop(); cur.paused = 0; renderLight(); return; }
     if (b.id === 'dc-attr') { cur.attribution = !cur.attribution; b.setAttribute('aria-pressed', cur.attribution); optionChanged(); return; }
     // the Tap button taps on pointerdown (below); a click from the keyboard (Enter, Space) taps here
     if (b.id === 'dc-tap') { if (e.detail === 0) tap(); return; }
@@ -1072,6 +1070,10 @@ export function createDecodeTab({ root, app }) {
     get file() { return cur ? cur.file : null; },
     get videoFile() { return cur && cur.video ? cur.file : null; },
     get playing() { return playing; },
+    // paused from the bar (play-source): a position kept while not playing
+    get paused() { return !!(cur && !playing && cur.paused > 0); },
+    // the bar's Stop (play-source D1): stopped and back to the file's start, as the tab's Stop did
+    stopToStart() { stop(); if (cur) cur.paused = 0; renderLight(); },
     get title() { return cur ? (cur.artist ? `${cur.title} · ${cur.artist}` : cur.title) : ''; },
     get duration() { return cur ? cur.duration : 0; },
     fileNow,

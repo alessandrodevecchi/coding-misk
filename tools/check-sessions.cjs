@@ -22,7 +22,7 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
 
   // add the session on air to a new playlist
   await page.click('[data-mode="ascolta"]'); await page.click('[data-tab="radio"]'); await sleep(300);
-  await page.fill('#radio-seed', 'sessions-check'); await page.click('#radio-start'); await sleep(2000);
+  await page.fill('#radio-seed', 'sessions-check'); await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(2000);
   await page.click('#radio-pl'); await sleep(200);
   await page.selectOption('.radio-pl-menu select', ''); await page.click('.radio-pl-menu [data-pl-ok]'); await sleep(300);
   let d = await lists();
@@ -30,7 +30,7 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
   const sid = added && added.songs.find(id => id.startsWith('session:'));
   check(sid && d.sessions[sid] && d.sessions[sid].count === 1 && d.sessions[sid].version >= 1 && d.sessions[sid].recipe.seed === 'sessions-check', 'the session on air goes into a new playlist', JSON.stringify(sid && d.sessions[sid] && { count: d.sessions[sid].count }));
   const recipe = d.sessions[sid].recipe, version = d.sessions[sid].version;
-  await page.click('#radio-start'); await sleep(300);
+  await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(300);
 
   // a playlist: a session of 2 songs, then a song; an older session warns (since radio-variation 3.2 any recorded director
   // version other than the app's warns, a newer one too: the session made now carries the app's version and stays quiet)

@@ -21,7 +21,7 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
 
   check(!(await page.locator('.hud >> text=/soul display/i').count()), 'no button on the stage names the display');
   check(await page.isVisible('.soul-screw') && (await page.locator('.soul-screw').boundingBox()).width < 16, 'a small screw sits in the stage\'s corner');
-  await page.click('[data-tab="radio"]'); await page.click('#radio-start'); await sleep(2000);
+  await page.click('[data-tab="radio"]'); await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(2000);
   const w0 = await stageW();
   await page.click('.soul-screw'); await sleep(350); await page.click('.soul-screw'); await sleep(350);
   check(!(await D()).open, 'two turns are not enough');
