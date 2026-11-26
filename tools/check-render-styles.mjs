@@ -1,12 +1,12 @@
 // Checks of the render styles without a browser (widget-render-styles, #79): the Render list next to the looks, the
-// "Claude" look, the pixel rules of the passes (1-bit Bayer, LED, ASCII, Terminal) as pure functions of the frame (the
+// "Claude" look, the pixel rules of the passes (1-bit Bayer, LED, ASCII, Terminal, Lines and its dot-matrix readout) as pure functions of the frame (the
 // same frame alone and inside a sequence gives the same output, no state, theme colours), the work sizes and the light
 // form, and the native glyph forms of Monitor and Rullo (ASCII, Terminal) and the "Claude" look drawn with a recording
 // context: the same frame twice, alone and in a sequence, gives the same drawing.
 // Usage: npm run check:render-styles
 import { RENDERS, NATIVE_RENDERS, RENDER_GAIN, LOOKS, PICK_LOOKS } from '../src/music.js';
-import { BAYER8, BIT_COLOURS, bitPixels, ledPixels, asciiCells, ASCII_RAMP, termPixels, passSizes, liftTable, gainOf, drawTermChrome, drawAsciiRows } from '../src/visuals/render-styles.js';
-import { DENSITIES, DENSITY_FACTOR, densityOf, RULES, BIT_CAP, TEXT_MIN, TEXT_CELL, ROWS_MIN, glyphRows } from '../src/visuals/density.js';
+import { BAYER8, BIT_COLOURS, bitPixels, ledPixels, asciiCells, ASCII_RAMP, termPixels, passSizes, liftTable, gainOf, drawTermChrome, drawAsciiRows, LINE_COLOURS, LINE_RULE, linesPixels, DOT_FONT, dotReadout, drawDotReadout } from '../src/visuals/render-styles.js';
+import { DENSITIES, DENSITY_FACTOR, densityOf, RULES, BIT_CAP, LINES_CAP, TEXT_MIN, TEXT_CELL, ROWS_MIN, glyphRows } from '../src/visuals/density.js';
 import { TERM_PALETTES, termPalette, termColour, gridOf, brailleWave, brailleDots } from '../src/visuals/term-grid.js';
 import { drawMonitorTerm, drawRulloTerm, drawMonitorAscii, drawRulloAscii, drawClaude, drawLayerGlyph, sectionChange, promptLine, rowsFor } from '../src/visuals/glyph-looks.js';
 import { noteStore, rosterOf, levelAt, flashAt, silentAt, columnCache } from '../src/visuals/stage-feed.js';
@@ -20,9 +20,9 @@ const same = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
 // ---------- the Render list and the "Claude" look ----------
 {
   const keys = RENDERS.map(r => r[0]);
-  check(same(keys, ['normal', 'bit', 'crt', 'led', 'ascii', 'terminal']), 'renders: Normal, 1-bit, CRT, LED, ASCII, Terminal, Normal first (the default)');
+  check(same(keys, ['normal', 'bit', 'crt', 'led', 'ascii', 'terminal', 'lines']), 'renders: Normal, 1-bit, CRT, LED, ASCII, Terminal, Lines, Normal first (the default)');
   const nm = (k, l) => { const v = RENDERS.find(r => r[0] === k)[1]; return typeof v === 'string' ? v : v[l]; };
-  check(nm('normal', 'it') === 'Normale' && nm('normal', 'en') === 'Normal' && nm('terminal', 'it') === 'Terminale' && nm('bit', 'it') === '1-bit', 'render names in Italian and English');
+  check(nm('normal', 'it') === 'Normale' && nm('normal', 'en') === 'Normal' && nm('terminal', 'it') === 'Terminale' && nm('bit', 'it') === '1-bit' && nm('lines', 'it') === 'Linee' && nm('lines', 'en') === 'Lines', 'render names in Italian and English');
   check(same(NATIVE_RENDERS, ['ascii', 'terminal']), 'ASCII and Terminal are drawn natively by the widget looks');
   check(Object.values(RENDER_GAIN).every(v => v > 0.5 && v < 4) && gainOf('spazio') > gainOf('tramonto') && gainOf('unknown') === RENDER_GAIN.default, 'a gain per look, more for the dark ones');
   const cl = LOOKS.find(l => l[0] === 'claude');
@@ -42,7 +42,7 @@ function frame(w, h, t) {
 {
   { const f = frame(96, 54, 1.3), o = { gain: 1.5, ...BIT_COLOURS.hw }; check(same(bitPixels(f.slice(), 96, 54, o), bitPixels(f.slice(), 96, 54, o, new Uint8ClampedArray(f.length))), '1-bit: the 32-bit path in place gives the same pixels as the byte path'); }
   check(BAYER8.length === 64 && new Set(BAYER8).size === 64 && Math.min(...BAYER8) > 0 && Math.max(...BAYER8) < 1, 'Bayer 8×8: 64 different thresholds inside (0, 1)');
-  const w = 96, h = 54, run = (fn, t) => fn(frame(w, h, t).slice());
+  const w = 96, h = 54, run = (fn, t) => fn(frame(w, h, t).slice()), linesScratch = {};
   const passes = {
     bit: d => bitPixels(d, w, h, { gain: 1.5, ...BIT_COLOURS.neon }),
     bitHw: d => bitPixels(d, w, h, { gain: 1.5, ...BIT_COLOURS.hw }),
@@ -50,6 +50,8 @@ function frame(w, h, t) {
     ascii: d => { const r = asciiCells(d, w, h); return Uint8ClampedArray.from([...r.glyphs, ...r.rgb]); },
     term: d => termPixels(d, w, h, null),
     termHw: d => termPixels(d, w, h, TERM_PALETTES.hw.ramp),
+    lines: d => linesPixels(d, w, h, { gain: 1.5, ...LINE_COLOURS.neon }, d, linesScratch),
+    linesHw: d => linesPixels(d, w, h, { gain: 1.5, ...LINE_COLOURS.hw }, d, linesScratch),
   };
   for (const [name, fn] of Object.entries(passes)) {
     const alone = run(fn, 2.5);
@@ -83,6 +85,40 @@ function frame(w, h, t) {
   check([...colours(termPixels(frame(w, h, 1), w, h, TERM_PALETTES.hw.ramp))].every(c => ramp.has(c)), 'Terminal hardware: the scene mapped to the amber ramp');
 }
 
+// ---------- Lines (render-lines, #95) ----------
+{
+  const w = 96, h = 54, rgb = c => c.join(','), colours = d => { const s = new Set(); for (let i = 0; i < d.length; i += 4) s.add(`${d[i]},${d[i + 1]},${d[i + 2]}`); return s; };
+  const pic = fill => { const d = new Uint8ClampedArray(w * h * 4); for (let i = 0; i < d.length; i += 4) { const [r, g, b] = fill((i / 4) % w, Math.floor(i / 4 / w)); d[i] = r; d[i + 1] = g; d[i + 2] = b; d[i + 3] = 255; } return d; };
+  for (const theme of ['neon', 'hw']) {
+    const C = LINE_COLOURS[theme], allowed = new Set([C.ground, C.ink, C.faint, C.accent].map(rgb));
+    const out = linesPixels(frame(w, h, 1.7), w, h, { gain: 1.5, ...C });
+    const used = colours(out);
+    check([...used].every(c => allowed.has(c)) && used.has(rgb(C.ground)) && used.size >= 3, `Lines ${theme}: only the theme's ground, ink, faint and accent`, [...used].join(' '));
+    // (a stroke and a byte path: the same pixels in place and into another buffer)
+    const f = frame(w, h, 0.4);
+    check(same(linesPixels(f.slice(), w, h, { ...C }), linesPixels(f.slice(), w, h, { ...C }, new Uint8ClampedArray(f.length))), `Lines ${theme}: the 32-bit path in place gives the same pixels as another buffer`);
+  }
+  const N = LINE_COLOURS.neon, G = rgb(N.ground);
+  // a flat frame is all ground: dark, mid grey or white
+  check([0, 120, 255].every(v => { const s = colours(linesPixels(pic(() => [v, v, v]), w, h, { ...N })); return s.size === 1 && s.has(G); }), 'Lines: a flat frame stays the ground (no lines without a stroke)');
+  // a one-pixel grey stroke on black: one line in ink, one pixel wide, no halo beside it
+  const one = linesPixels(pic((x, y) => (y === 27 ? [150, 150, 150] : [0, 0, 0])), w, h, { gain: 1.5, ...N });
+  const rowOf = y => { const s = new Set(); for (let x = 0; x < w; x++) { const i = (y * w + x) * 4; s.add(`${one[i]},${one[i + 1]},${one[i + 2]}`); } return s; };
+  check(rowOf(27).size === 1 && rowOf(27).has(rgb(N.ink)) && [25, 26, 28, 29].every(y => rowOf(y).size === 1 && rowOf(y).has(G)), 'Lines: a thin stroke stays one line in ink, with no halo beside it');
+  // the accent only where the frame itself is near white; a large bright shape keeps an outline and a dark inside
+  const hot = linesPixels(pic((x, y) => (y === 27 ? [255, 250, 240] : [0, 0, 0])), w, h, { gain: 1.5, ...N }), i27 = (27 * w + 40) * 4;
+  check(rgb([hot[i27], hot[i27 + 1], hot[i27 + 2]]) === rgb(N.accent) && LINE_RULE.hot > 200, 'Lines: a near-white stroke takes the accent colour');
+  const box = linesPixels(pic((x, y) => (x >= 20 && x < 76 && y >= 10 && y < 44 ? [200, 200, 200] : [0, 0, 0])), w, h, { gain: 1.5, ...N }), at = (x, y) => { const i = (y * w + x) * 4; return rgb([box[i], box[i + 1], box[i + 2]]); };
+  check(at(20, 27) === rgb(N.ink) && at(48, 27) === G && at(5, 27) === G, 'Lines: a bright shape keeps its outline, its inside and the outside stay dark');
+  // the dot-matrix readout
+  check(Object.values(DOT_FONT).every(g => g.length === 35 && /^[01]+$/.test(g)) && [...'0123456789/'].every(c => DOT_FONT[c]), 'dot font: 5×7 glyphs for the digits and "/"');
+  const R = dotReadout({ bar: 32.6, bars: 64, bpm: 124 }), acc = R.dots.filter(d => d[2] === 2);
+  check(R.cols === 57 && acc.length === 1 && R.dots.filter(d => d[1] === 6 && d[2] !== 0 && d[0] >= 30 && d[0] < 38).length === 4, 'readout: "33/64", four beat dots with the third in the accent, "124"', `${R.cols} columns, ${R.dots.length} dots`);
+  check(dotReadout({ bar: 70, bars: 64 }).dots.length === dotReadout({ bar: 63.2, bars: 64 }).dots.length && dotReadout({}).dots.length === 0 && dotReadout(null).cols === 0, 'readout: the bar kept within the song, nothing without a bar');
+  const g = recorder(); const box2 = drawDotReadout(g, 1920, 1080, { bar: 3.2, bars: 8, bpm: 90 }, N), left = drawDotReadout(recorder(), 1920, 1080, { bar: 3.2 }, N, 'left');
+  check(box2 && box2.x + box2.w <= 1920 && box2.y + box2.h <= 1080 && box2.x > 1500 && left.x < 100 && box2.pitch === 8, 'readout: the bottom right corner (bottom left beside Code over), the dot from the short side', JSON.stringify(box2));
+}
+
 // ---------- work sizes, density and the light form (denser-renders) ----------
 {
   // the outputs of the design: [W, H logical, dpr]
@@ -107,6 +143,11 @@ function frame(w, h, t) {
   // CRT (D6): the same number of scanlines over the picture at ratio 1, 2 and in a 1080p video
   const lines = k => { const [, H, d] = OUT[k]; return (H * d) / ps('crt', k).scan; };
   check(Math.abs(lines('fs1') - lines('fs2')) <= 1 && Math.abs(lines('video') - 360) <= 1 && ps('crt', 'fs2').col === 1, 'CRT: scanlines every 2 logical px at ratio 1, 2 and in a 1080p video', `${lines('fs1')}, ${lines('fs2')}, ${lines('video')}`);
+  // Lines (render-lines D3): a work pixel of about 1.6 logical px at every output, the picture within 0.6 M px
+  const nv = ps('lines', 'video'), nf = ps('lines', 'frag'), nw = ps('lines', 'window'), nf2 = ps('lines', 'fs2'), nl = ps('lines', 'video', { light: true });
+  check(Math.abs(nv.dot / 1.5 - 1.6) < 0.01 && Math.abs(nf.dot / (1920 / 720) - 1.6) < 0.01 && nv.w === 800 && nf.h === 450 && nw.w * nw.h <= LINES_CAP && nf2.w * nf2.h <= LINES_CAP * 1.01, 'Lines: a work pixel of 1.6 logical px in a 1080p video and a 9:16 fragment, the work picture within 0.6 M px', `video ${nv.w}×${nv.h}, fragment ${nf.w}×${nf.h}, window ${nw.w}×${nw.h}, full screen ${nf2.w}×${nf2.h}`);
+  check(Math.abs(nl.dot / nv.dot - 1.5) < 0.01 && ps('lines', 'video', { density: 'fine' }).w > nv.w && ps('lines', 'video', { density: 'coarse' }).w < nv.w, 'Lines: the light form 1.5 times larger, Fine finer and Coarse coarser', `${nl.w}×${nl.h}`);
+  check(['w', 'h'].every(k => passSizes('lines', 2560, 1440, { dpr: 2 })[k] === passSizes('lines', 1920, 1080, { dpr: 1.5 })[k]), 'Lines: the stage at 1280×720 and a 1080p video work at the same size');
   check(passSizes('normal', 1920, 1080) === null, 'Normal has no work size');
   // the Density setting (D8): Coarse 1.4, Fine 0.7 of the Normal cell, one rule for every output
   check(same(DENSITIES, ['coarse', 'normal', 'fine']) && densityOf('x') === 'normal' && DENSITY_FACTOR.coarse === 1.4 && DENSITY_FACTOR.fine === 0.7, 'Density: Coarse, Normal, Fine; anything else is Normal');

@@ -8,7 +8,7 @@ import { RENDER_GAIN } from '../music.js';
 import { termPalette, gridOf, termGrid, brailleWave } from './term-grid.js';
 import { spectrumOf } from './widget-painters.js';
 import { layerFree } from './widget-layer.js';
-import { ledCells, asciiCells as asciiGrid, bitCells, termRows, crtSpacing, densityOf } from './density.js';
+import { ledCells, asciiCells as asciiGrid, bitCells, linesCells, termRows, crtSpacing, densityOf } from './density.js';
 
 // D3: 8×8 Bayer thresholds in (0, 1), row by row
 export const BAYER8 = (() => {
@@ -88,12 +88,124 @@ export function termPixels(d, w, h, ramp = null, out = d) {
   return out;
 }
 
+// Lines (render-lines, #95): thin lines on a dark screen. The light L (the look's gain, the 1-bit table) minus its 5×5
+// box blur: a stroke brighter than around it is a line in ink (in the accent where the frame itself is near white: a glow, a flash), a faint
+// one a dim line, the rest the ground. A thin stroke stays one line, a bright shape keeps its outline.
+export const LINE_COLOURS = Object.freeze({
+  neon: Object.freeze({ ground: [10, 10, 10], ink: [240, 240, 234], faint: [44, 44, 42], accent: [255, 106, 43] }),
+  hw: Object.freeze({ ground: [27, 19, 6], ink: [255, 179, 71], faint: [74, 52, 18], accent: [255, 240, 208] }),
+});
+// the rule in 8-bit light: blur radius, strong and faint differences, the frame's own light (before the gain) of the accent
+export const LINE_RULE = Object.freeze({ r: 2, strong: 26, faint: 9, hot: 212 });
+const l8s = new Map();
+function lightTable8(black, gain) {
+  const key = `${black}|${gain}`;
+  let T = l8s.get(key);
+  if (!T) { const L = liftTable(black, gain); T = new Uint8Array(256); for (let i = 0; i < 256; i++) T[i] = Math.round(L[i] * 255); l8s.set(key, T); if (l8s.size > 64) l8s.delete(l8s.keys().next().value); }
+  return T;
+}
+// rgba pixels w×h → the lines (in place when out is d); S: scratch arrays kept between calls (no state in the result)
+export function linesPixels(d, w, h, { gain = 1.5, black = 0.1, ground, ink, faint, accent } = LINE_COLOURS.neon, out = d, S = {}) {
+  const n = w * h, T = lightTable8(black, gain), { r, hot } = LINE_RULE, k = (2 * r + 1) * (2 * r + 1), strong = LINE_RULE.strong * k, weak = LINE_RULE.faint * k;
+  const L = S.L && S.L.length >= n ? S.L : (S.L = new Uint8Array(n)), Hs = S.H && S.H.length >= n ? S.H : (S.H = new Uint16Array(n));
+  const C = S.C && S.C.length >= w ? S.C : (S.C = new Int32Array(w)), Raw = S.R && S.R.length >= n ? S.R : (S.R = new Uint8Array(n));
+  // the light of a row, then its horizontal sums over 2r+1 (edges repeated; the clamps only near the edges)
+  const a = Math.min(w, r + 1), b = Math.max(a, w - r), fast = d.byteOffset % 4 === 0 && LITTLE, src = fast ? new Uint32Array(d.buffer, d.byteOffset, n) : null;
+  for (let y = 0, row = 0; y < h; y++, row += w) {
+    // (one 32-bit read a pixel where the buffer allows it)
+    if (src) for (let q = row, e = row + w; q < e; q++) { const v = src[q], l = (77 * (v & 255) + 150 * ((v >>> 8) & 255) + 29 * ((v >>> 16) & 255)) >> 8; Raw[q] = l; L[q] = T[l]; }
+    else for (let q = row, i = row * 4, e = row + w; q < e; q++, i += 4) { const l = (77 * d[i] + 150 * d[i + 1] + 29 * d[i + 2]) >> 8; Raw[q] = l; L[q] = T[l]; }
+    let s = 0;
+    for (let x = -r; x <= r; x++) s += L[row + Math.min(w - 1, Math.max(0, x))];
+    Hs[row] = s;
+    for (let x = 1; x < a; x++) { s += L[row + Math.min(w - 1, x + r)] - L[row]; Hs[row + x] = s; }
+    for (let x = a, q = row + a; x < b; x++, q++) { s += L[q + r] - L[q - r - 1]; Hs[q] = s; }
+    for (let x = b; x < w; x++) { s += L[row + w - 1] - L[row + x - r - 1]; Hs[row + x] = s; }
+  }
+  // vertical sums of those, a row at a time (column sums slid down)
+  C.fill(0);
+  for (let y = -r; y <= r; y++) { const row = Math.min(h - 1, Math.max(0, y)) * w; for (let x = 0; x < w; x++) C[x] += Hs[row + x]; }
+  const pack = c => ((255 << 24) | (c[2] << 16) | (c[1] << 8) | c[0]) >>> 0, G = pack(ground), I = pack(ink), F = pack(faint), A = pack(accent);
+  const u = fast && out.byteOffset % 4 === 0 ? new Uint32Array(out.buffer, out.byteOffset, n) : null;
+  for (let y = 0, p = 0; y < h; y++) {
+    if (u) for (let x = 0; x < w; x++, p++) { const l = L[p], v = l * k - C[x]; u[p] = v > strong ? (Raw[p] >= hot ? A : I) : v > weak ? F : G; }
+    else for (let x = 0; x < w; x++, p++) {
+      const l = L[p], v = l * k - C[x], c = v > strong ? (Raw[p] >= hot ? A : I) : v > weak ? F : G, i = p * 4;
+      out[i] = c & 255; out[i + 1] = (c >>> 8) & 255; out[i + 2] = (c >>> 16) & 255; out[i + 3] = 255;
+    }
+    const add = Math.min(h - 1, y + r + 1) * w, sub = Math.max(0, y - r) * w;
+    for (let x = 0; x < w; x++) C[x] += Hs[add + x] - Hs[sub + x];
+  }
+  return out;
+}
+// the dot-matrix font of the Lines readout: 5×7, one string of 7 rows of 5 per glyph
+export const DOT_FONT = Object.freeze({
+  0: '01110100011001110101110011000101110', 1: '00100011000010000100001000010001110', 2: '01110100010000100010001000100011111',
+  3: '11111000100010000010000011000101110', 4: '00010001100101010010111110001000010', 5: '11111100001111000001000011000101110',
+  6: '00110010001000011110100011000101110', 7: '11111000010001000100010000100001000', 8: '01110100011000101110100011000101110',
+  9: '01110100011000101111000010001001100', '/': '00001000010001000100010001000010000', ' ': '00000000000000000000000000000000000',
+});
+// the readout's dots: [x, y, role] in pitch units from its bottom-left corner origin, role 0 ink, 1 dim, 2 accent;
+// → { dots, cols } (cols: the width in pitches). info: { bar, bars, bpm }
+export function dotReadout(info) {
+  const dots = [];
+  if (!info || !Number.isFinite(info.bar)) return { dots, cols: 0 };
+  let bar = Math.floor(info.bar) + 1;
+  if (info.bars > 0) bar = Math.min(info.bars, Math.max(1, bar));
+  const glyphs = (s, x0, role) => { let x = x0; for (const ch of s) { const f = DOT_FONT[ch]; if (f) for (let j = 0; j < 35; j++) if (f[j] === '1') dots.push([x + (j % 5), (j / 5) | 0, role]); x += 6; } return x; };
+  let x = glyphs(`${bar}${info.bars > 0 ? `/${info.bars}` : ''}`, 0, 0) + 1;
+  const beat = Math.floor((((info.bar % 1) + 1) % 1) * 4);
+  for (let b = 0; b < 4; b++) dots.push([x + b * 2, 6, b === beat ? 2 : 1]);
+  x += 9;
+  if (info.bpm > 0) x = glyphs(String(Math.round(info.bpm)), x, 1);
+  return { dots, cols: x - 1 };
+}
+// draws the readout on g in device pixels: the pitch from the picture's short side, in a bottom corner
+// (cache: { cv, key } kept by the caller: the readout drawn once on a small canvas and copied while it stays the same)
+export function drawDotReadout(g, cw, ch, info, colours, side = 'right', cache = null) {
+  const R = dotReadout(info);
+  if (!R.dots.length) return null;
+  // (the side margin wider than the bottom one: the stage's corner holds the Soul display's screw)
+  const p = Math.max(2, Math.min(cw, ch) / 135), m = p * 5, mx = p * 9, x0 = side === 'left' ? mx : cw - mx - R.cols * p, y0 = ch - m - 7 * p;
+  const box = { x: x0, y: y0, w: R.cols * p, h: 7 * p, pitch: p };
+  if (cache && typeof document !== 'undefined') {
+    const pad = Math.ceil(p * 2), key = `${R.dots.map(d => d.join(',')).join(';')}|${p}|${x0}|${y0}|${colours.ink}|${colours.accent}`;
+    if (cache.key !== key) {
+      const cv = cache.cv || (cache.cv = document.createElement('canvas')), fx = x0 - Math.floor(x0) + pad, fy = y0 - Math.floor(y0) + pad;
+      cv.width = Math.ceil(box.w + pad * 2 + 2); cv.height = Math.ceil(box.h + pad * 2 + 2);
+      const cg = cv.getContext('2d'); cg.clearRect(0, 0, cv.width, cv.height);
+      drawDots(cg, R, p, fx, fy, colours);
+      cache.key = key;
+    }
+    g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+    g.drawImage(cache.cv, Math.floor(x0) - pad, Math.floor(y0) - pad); g.restore();
+    return box;
+  }
+  return drawDots(g, R, p, x0, y0, colours) && box;
+}
+function drawDots(g, R, p, x0, y0, colours) {
+  const col = c => `rgb(${c[0]},${c[1]},${c[2]})`, fills = [col(colours.ink), col(colours.ink), col(colours.accent)], rad = p * 0.36;
+  g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+  // (a small screen of its own: the ground with a faint rounded border, so the digits read over any scene)
+  const pad = p * 1.6, bx = x0 - pad, by = y0 - pad, bw = R.cols * p + pad * 2, bh = 7 * p + pad * 2;
+  g.beginPath(); if (g.roundRect) g.roundRect(bx, by, bw, bh, p); else g.rect(bx, by, bw, bh);
+  g.fillStyle = col(colours.ground); g.fill(); g.lineWidth = Math.max(1, p / 4); g.strokeStyle = col(colours.faint); g.stroke();
+  for (let role = 0; role < 3; role++) {
+    g.fillStyle = fills[role]; g.globalAlpha = role === 1 ? 0.55 : 1; g.beginPath();
+    for (const [x, y, k] of R.dots) if (k === role) { const cx = x0 + (x + 0.5) * p, cy = y0 + (y + 0.5) * p; g.moveTo(cx + rad, cy); g.arc(cx, cy, rad, 0, Math.PI * 2); }
+    g.fill();
+  }
+  g.restore();
+  return true;
+}
+
 // the work sizes of a frame of cw×ch device pixels (denser-renders D1 to D8): o { dpr (device pixels per logical
 // pixel, 1 by default), density ('coarse' | 'normal' | 'fine'), light (the slow-device form) }; a boolean o is the
 // light form at ratio 1 (the call before denser-renders). The rules are in density.js and take the picture's size only
 export function passSizes(render, cw, ch, o = {}) {
   const { dpr = 1, density = 'normal', light = false } = typeof o === 'boolean' ? { light: o } : o || {}, W = cw / dpr, H = ch / dpr;
   if (render === 'bit') return bitCells(W, H, dpr, density, light);
+  if (render === 'lines') return linesCells(W, H, dpr, density, light);
   if (render === 'led') { const L = ledCells(W, H, dpr, density, light); return { w: L.cols, h: L.rows, pitch: L.pitch }; }
   if (render === 'ascii') { const A = asciiGrid(W, H, dpr, density, light); return { w: A.cols, h: A.rows, cellW: A.cellW, cellH: A.cellH }; }
   if (render === 'terminal') return { rows: termRows(W, H, density, light) };
@@ -169,6 +281,7 @@ export function createRenderer() {
   // smooth the first frames differently, and the same frame must give the same output)
   const gs = mk(), gsx = gs.getContext('2d'), sm = mk(), smx = sm.getContext('2d', { willReadFrequently: true }), ou = mk(), oux = ou.getContext('2d'), bl = mk(), blx = bl.getContext('2d');
   let crt = null, crtKey = '', dots = null, dotsKey = '';
+  const lineScratch = {}, readoutCache = {};
   // the automatic light form, and what it was switched on for (a new render, look or density clears it, D6)
   let slow = 0, autoLight = false, lightFor = '', last = null;
   const size = (cv, w, h) => { if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } };
@@ -183,9 +296,10 @@ export function createRenderer() {
     return smx.getImageData(0, 0, w, h);
   }
   // pixels back over the canvas without smoothing, into the device rectangle given (the whole canvas by default)
-  function back(g, c, img, dx = 0, dy = 0, dw = c.width, dh = c.height, op = 'source-over') {
+  function back(g, c, img, dx = 0, dy = 0, dw = c.width, dh = c.height, op = 'source-over', smooth = false) {
     size(ou, img.width, img.height); oux.putImageData(img, 0, 0);
-    g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = op; g.imageSmoothingEnabled = false;
+    g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = op; g.imageSmoothingEnabled = smooth;
+    if (smooth) g.imageSmoothingQuality = 'low';
     g.drawImage(ou, 0, 0, img.width, img.height, dx, dy, dw, dh);
     g.restore();
   }
@@ -246,6 +360,15 @@ export function createRenderer() {
       last = { render, cellW: cw / S.w, cellH: ch / S.h, rows: S.h, cols: S.w, light };
       bitPixels(img.data, S.w, S.h, { gain, ...BIT_COLOURS[theme] });
       back(g, c, img);
+    } else if (render === 'lines') {
+      // (render-lines: the lines back with smoothing, so they stay thin and smooth; the dot-matrix readout over them,
+      // in the bottom corner away from Code over)
+      const S = passSizes('lines', cw, ch, so), img = grab(c, S.w, S.h), C = LINE_COLOURS[theme];
+      last = { render, cellW: cw / S.w, cellH: ch / S.h, rows: S.h, cols: S.w, light };
+      linesPixels(img.data, S.w, S.h, { gain, ...C }, img.data, lineScratch);
+      back(g, c, img, 0, 0, cw, ch, 'source-over', true);
+      const free = layerFree();
+      last.readout = drawDotReadout(g, cw, ch, o.info ? o.info() : null, C, free === 'left' ? 'left' : 'right', readoutCache);
     } else if (render === 'led') {
       const S = passSizes('led', cw, ch, so), img = grab(c, S.w, S.h);
       last = { render, cellW: S.pitch, cellH: S.pitch, rows: S.h, cols: S.w, light };
