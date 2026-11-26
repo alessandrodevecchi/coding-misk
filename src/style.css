@@ -1331,6 +1331,8 @@ button.tag-chip:hover { border-color: var(--ink); color: var(--ink); }
   .set-back { display: inline-flex !important; }
   .set-shell[data-view="results"] .set-back { display: none !important; }
   .set-head h2 { font-size: 18px; }
+  .set-head-name { order: 3; flex-basis: 100%; }
+  .set-reset-sec { margin-left: auto; }
 }
 :root[data-ui="hw"] .set-search { background: var(--lcd-bg); border-color: #0d0d10; color: var(--lcd-fg); box-shadow: inset 0 1px 3px rgba(0,0,0,.6); }
 :root[data-ui="hw"] .set-search input { color: var(--lcd-fg); font-family: 'VT323', var(--mono); font-size: 18px; }

@@ -69,3 +69,12 @@ The index entries SHALL be buttons that arrow keys, Home and End move between; o
 
 - **WHEN** the person opens the AI settings from the radio console
 - **THEN** Settings opens on Listening and radio with the AI assistant card in view
+
+### Requirement: Language change while open
+
+When the language changes while Settings show, from any place in the app, the page SHALL show every text in the new language at once, without closing and reopening, and SHALL keep the open section, the search text and its results, and the scroll position.
+
+#### Scenario: Switching to Italian
+
+- **WHEN** Settings show the Stage section and the person switches the app to Italian
+- **THEN** the index, the heading, the counts, the hint and the cards are in Italian, Stage is still open and the page has not scrolled
