@@ -138,7 +138,7 @@ const shot = (page, name) => (shots ? page.screenshot({ path: path.join(shots, n
   // the tab, after Sounds, grouped by kind
   await page.click('[data-mode="lab"]'); await sleep(200);
   const tabs = await page.$$eval('.tabs .tab', xs => xs.filter(x => !x.hidden).map(x => x.dataset.tab).join());
-  check(tabs === 'artisti,stili,generi,suoni,pattern,guida,lezioni,riferimenti', 'Patterns right after Sounds', tabs);
+  check(tabs === 'artisti,stili,generi,suoni,voci,pattern,guida,lezioni,riferimenti', 'Patterns right after Voci (Voci right after Sounds)', tabs);
   await lab('pattern');
   const groups = await page.$$eval('#patterns .pn-group h4', xs => xs.map(x => x.textContent).join());
   check(groups === 'Melodies,Basslines,Arpeggios,Chords,Grooves,Riffs', 'built-in patterns grouped by kind', groups);
