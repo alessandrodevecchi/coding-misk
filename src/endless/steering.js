@@ -1,7 +1,7 @@
 // Radio steering (#24, docs/ENDLESS.md "Steering"): the listener's commands turn into a rewrite of the song on
 // air from a boundary. A song is always rebuilt from its original plan plus every command still standing,
 // in order, so cancelling a command or replaying a session gives exactly the same song.
-import { directSong, sectionsOf, candidateMoves, ENTRY, tracksOfKind, trackForPart, liftOf, OPTION_DEFAULTS, TRACK_CAP } from './director.js';
+import { directSong, sectionsOf, candidateMoves, ENTRY, tracksOfKind, trackForPart, liftOf, OPTION_DEFAULTS, TRACK_CAP, countsToCap } from './director.js';
 import { stream } from './random.js';
 import { memoOn, baseId, contextVersion, caches, keep, work, timed } from './steer-memo.js';
 import { stateAt, buildSteps } from '../song/build.js';
@@ -63,7 +63,7 @@ export const LOCK_PARTS = [...INSTRUMENTS, 'riser'];
 export const RECOMMENDED = { kick: 1, beat: 2, bass: 2, arp: 3, hook: 3, guitar: 3, pad: 3, texture: 3 };
 // the most tracks a song plays at once from the console (riser and voices not counted, D4); the director holds it at
 // every bar (after-tests-oct28 D8), so it lives there
-export { TRACK_CAP };
+export { TRACK_CAP, countsToCap };
 // the riser row (D11): lengths and sounds
 export const RISER_BARS = ['auto', 2, 4, 8];
 export const RISER_SOUNDS = ['noise'];
@@ -75,8 +75,8 @@ export function instrumentOf(t) {
 }
 // the tracks a lock holds: the mixer's per-track locks and every track of a locked instrument (D12)
 export const lockedIds = plan => [...new Set([...(plan.locked || []), ...(plan.tracks || []).filter(t => (plan.lockedParts || []).includes(instrumentOf(t))).map(t => t.id)])];
-// the tracks the console counts (the riser marks a moment and is left out, D4)
-const counted = t => t.type !== 'riser';
+// the tracks the console counts (the riser and the voices are left out, D4)
+const counted = countsToCap;
 // whether the song's style can play an instrument: kick and beat need a groove with those rows; the riser always can
 export function partHas(R, part) {
   if (part === 'riser') return true;
@@ -629,7 +629,7 @@ function placeRisers(song, P, from) {
 // to its gain when the count comes down. Only in songs where the listener added tracks.
 function headroom(song, P, from) {
   const ph = P.phrase, usual = Math.max(1, P.usualHigh), all = buildSteps(song);
-  const own = Object.fromEntries(song.tracks.filter(t => counted(t) && t.type !== 'voice' && t.type !== 'spoken' && t.settings && Number.isFinite(t.settings.gain) && !(t.pinned || []).includes('gain')).map(t => [t.id, t.settings.gain]));
+  const own = Object.fromEntries(song.tracks.filter(t => counted(t) && t.settings && Number.isFinite(t.settings.gain) && !(t.pinned || []).includes('gain')).map(t => [t.id, t.settings.gain]));
   const types = Object.fromEntries(song.tracks.map(t => [t.id, t.type]));
   // (the song walked bar by bar without copies: which tracks play and the gain each one has)
   const brought = new Set(all.flatMap(s => [...listOf(s.add), ...(s.clone ? [s.clone.track] : [])]));

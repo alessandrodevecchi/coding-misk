@@ -89,9 +89,9 @@ async function runScenario(page, style) {
       for (let k = 0; k < 1600 && (await page.evaluate(() => globalThis.codingMiskRadio.pendingAdds.length)); k++) await sleep(150);
     }
     const stack = await page.evaluate(async ([PLAIN, made]) => {
-      const R = globalThis.codingMiskRadio, { stateAt } = await import('/src/song/build.js');
-      // (the cap of 12 counts what the console counts: every track but the riser, the Narrator track included)
-      const s = R.steering, count = (song, bar) => stateAt(song, bar).song.tracks.filter(t => !t.mute && t.type !== 'riser').length;
+      const R = globalThis.codingMiskRadio, { stateAt } = await import('/src/song/build.js'), { countsToCap } = await import('/src/endless/director.js');
+      // (the cap of 12 counts what the console counts: every track but the riser and the voices, D4)
+      const s = R.steering, count = (song, bar) => stateAt(song, bar).song.tracks.filter(t => !t.mute && countsToCap(t)).length;
       // (the batches entered on different bars: the bar with the most tracks playing from the first entry on)
       let at = null, n = 0;
       if (s.commands.length) for (const b of new Set([Math.min(...s.commands.map(c => c.at)), ...(s.song.build || []).map(x => x.at)])) {

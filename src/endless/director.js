@@ -563,7 +563,10 @@ const SPACE = ['delay', 'reverb'], DIRT = ['distort', 'crush', 'phaser'];
 // the most tracks a steered song plays at once, at every bar (the riser and the voices not counted): the console's
 // cap (radio-arrangement D4), held by the director too (after-tests-oct28 D8)
 export const TRACK_CAP = 12;
-const countedOn = state => playing(state).filter(t => t.type !== 'riser');
+// whether a track counts toward the cap: the riser marks a moment, the voices (the Narrator and the voice track) speak
+// over the music (radio-arrangement D4)
+export const countsToCap = t => t.type !== 'riser' && t.type !== 'voice' && t.type !== 'spoken';
+const countedOn = state => playing(state).filter(countsToCap);
 // every move allowed on a boundary, given the current state
 export function candidateMoves(state, ctx, blocked, rng) {
   const out = [], on = playing(state), byId = id => state.tracks.find(t => t.id === id), room = countedOn(state).length < TRACK_CAP;
