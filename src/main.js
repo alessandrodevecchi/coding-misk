@@ -35,7 +35,11 @@ import { cropCode } from './song/crop.js';
 import { FORMAT, VERSION, SETTING_FIELDS, SOUND_FIELDS, SECTION_DEFAULTS, VISUALS, VOICE_DEFAULT, VOICE_STYLES, styleOf, fromScenes, clipState } from './song/format.js';
 import { DEVICES, deviceArgs, newDevice, choiceLabel, deviceFits } from './song/rack.js';
 import { renderDeviceGraph, tickGraphs, gateStepAt, gateToggled, rackMapHtml, INFO_ICON } from './widgets/device-graphs.js';
-import { MOVE_TYPES, MOVE_MAX, SWEEP_DEFAULTS, PATH_PRESETS, pathPreset, pathPoints } from './song/movement.js';
+import { MOVE_TYPES, MOVE_MAX, SWEEP_DEFAULTS, PATH_PRESETS, pathPreset, pathPoints, pathAt, setLiveKnobs, liveKnobs, liveMap, hasLive, knobOf, moveKey, sweepOffsetAt, gesturePoints, recordedPath, pathBuses, PATH_MAX_SONG, MOVE_DEVICES, setKnob } from './song/movement.js';
+import { createLiveBus, installKnob, showKnob } from './sounds/live-bus.js';
+import { copiedCode, strudelCcCode } from './song/strudel-link.js';
+// the page's code carries the live knobs (knobs-in-note K1, K4); Node, the checks and the exports never do
+setLiveKnobs(true);
 import { guardDuck } from './sounds/duck-guard.js';
 import { createRadio, usableRecipes } from './radio/radio.js';
 import { inventStyle } from './endless/style-maker.js';
@@ -798,6 +802,8 @@ ready.then(() => {
   ed.evaluate = async (autostart = true) => {
     // the code shown when evaluated: what a takeover restores when it cannot complete an edit (takeover-pending-edit tk1)
     playedCode = ed.code || ''; framed = false;
+    // (knobs-in-note K1: a released knob's new notes read a fresh bus; the notes sounding keep the hand's offset)
+    try { liveBus.flushPending(sched() ? sched().now() : Infinity); } catch (e) {}
     globalThis.miskBuses = (song && song.buses) || {}; useFns((song && song.fns) || {});
     globalThis.miskWidgets = widgetGroups();
     renderPrelude();
@@ -820,7 +826,7 @@ ready.then(() => {
     await ed.repl.evaluate(evaluatedCode, autostart);
     if (cwLinks) cwLinks.refresh();
   };
-  const iv = setInterval(() => { if (typeof globalThis.register === 'function') { clearInterval(iv); installHelpers({ register: globalThis.register }); } }, 100);
+  const iv = setInterval(() => { if (typeof globalThis.register === 'function') { clearInterval(iv); installHelpers({ register: globalThis.register }); installKnob(globalThis.Pattern, { live: liveBus, onSlide: editorKnob, sliderOf: editorKnobInfo }); } }, 100);
   // #79: a widget whose id changes on a line redraws there at once (Strudel's editor kept the old canvas until a pause)
   const iw = setInterval(() => { if (installWidgetDom(globalThis.BlockWidget)) clearInterval(iw); }, 100);
   // #82: no widget of an evaluation placed past the end of the code shown
@@ -1313,7 +1319,7 @@ $('#hand-resume').addEventListener('click', resumeHand);
 const toggleHandFrom = () => { handFromHere = !handFromHere; store.set('coding-misk-hand-from', handFromHere); $('#hand-from').setAttribute('aria-pressed', handFromHere); };
 $('#hand-from').addEventListener('click', toggleHandFrom);
 $('#hand-from-lbl').addEventListener('click', toggleHandFrom);
-$('#hand-copy').addEventListener('click', () => { try { navigator.clipboard.writeText(commentAppWidgets(lastHand || '')).then(() => toast(t('copied')), () => toast(t('copyNo'))); } catch (e) { toast(t('copyNo')); } });
+$('#hand-copy').addEventListener('click', () => { try { navigator.clipboard.writeText(copiedCode(lastHand || '')).then(() => toast(t('copied')), () => toast(t('copyNo'))); } catch (e) { toast(t('copyNo')); } });
 $('#hand-back').addEventListener('click', async () => {
   if (!lastHand || !song || !isPlaying()) return;
   typing = null; resumeTo = null; handFrom = Math.floor(sched().now()); setHand(true);
@@ -1416,7 +1422,7 @@ function resume() {
 }
 const decodeHere = () => !!(decodeTab && decodeTab.open && (decodeTab.playing || mode === 'decode' || (curTab === 'decode' && !isPlaying() && !paused && !(radio && radio.paused))));
 const togglePlay = () => decodeHere() ? decodeTab.toggle() : isPlaying() ? pause() : radio && radio.paused ? radio.resume() : paused ? resume() : play();
-async function stop() { if (decodeTab && (decodeTab.playing || mode === 'decode')) decodeTab.stop(); await ready; paused = null; ed.stop(); setHand(false); resumeTo = null; if (radio && radio.on) radio.stopped(); }
+async function stop() { if (decodeTab && (decodeTab.playing || mode === 'decode')) decodeTab.stop(); await ready; paused = null; ed.stop(); liveBus.zeroAll(10); setHand(false); resumeTo = null; if (radio && radio.on) radio.stopped(); }
 
 // ogni modifica alla composizione: brano non salvato, codice ricompilato, rivalutato se sta suonando
 function changed() {
@@ -1516,8 +1522,10 @@ const shareLink = code => {
 };
 // code leaving the app (copy, the strudel.cc link): the app widgets' calls stay, commented out, so it runs in another
 // Strudel (code-over-visual cv7)
-const leavingCode = () => commentAppWidgets(currentCode());
-function updateShare() { $('#share').href = shareLink(leavingCode()); }
+// knobs-in-note K2, K5: Copy keeps the app's calls commented out (the live knobs too); the strudel.cc link leaves out
+// what strudel.cc cannot run, with one comment line saying so (src/song/strudel-link.js)
+const leavingCode = () => copiedCode(currentCode());
+function updateShare() { $('#share').href = shareLink(strudelCcCode(currentCode())); }
 $('#share').addEventListener('pointerdown', updateShare);
 $('#share').addEventListener('focus', updateShare);
 
@@ -3968,13 +3976,13 @@ function deviceHtml(d, i, tr) {
   return `<div class="device${d.on === false ? ' off' : ''}" data-dev="${i}">
     <div class="dev-head"><button class="led" data-dev-on="${i}" aria-pressed="${d.on !== false}" aria-label="${esc(t('onoff', { name: tx(spec.label) }))}"></button>
       <b>${esc(tx(spec.label))}</b><code data-dev-code="${i}"></code>
-      <span class="dev-tools"><button class="mini" data-dev-move="${i}:-1" ${i === 0 ? 'disabled' : ''} aria-label="${esc(t('moveUp'))}">▲</button><button class="mini" data-dev-move="${i}:1" ${i === n - 1 ? 'disabled' : ''} aria-label="${esc(t('moveDown'))}">▼</button><button class="mini" data-dev-del="${i}" aria-label="${esc(t('remove'))}">✕</button></span></div>
+      <span class="dev-tools">${recDotHtml(d, i, tr)}<button class="mini" data-dev-move="${i}:-1" ${i === 0 ? 'disabled' : ''} aria-label="${esc(t('moveUp'))}">▲</button><button class="mini" data-dev-move="${i}:1" ${i === n - 1 ? 'disabled' : ''} aria-label="${esc(t('moveDown'))}">▼</button><button class="mini" data-dev-del="${i}" aria-label="${esc(t('remove'))}">✕</button></span></div>
     ${d.device === 'path' ? pathCardHtml(d, i, tr, graph) : `<div class="dev-args">${spec.knob ? '' : graph}${args.map(([name, kind, , lo, hi, step], k) => (kind === 'steps'
       // a Gate's pattern (sound-modulation D13): 16 toggles in the pattern editor's step row and a menu of presets
       ? `<div class="ctrl dev-steps"><div class="row"><label class="lbl" for="dev-${i}-${name}">${esc(t('arg_' + name))}</label><select id="dev-${i}-${name}" data-dev-preset="${i}:${name}"><option value="">${esc(t('gatePreset'))}</option>${Object.entries(lo).map(([v, l]) => `<option value="${v}"${v === a[name] ? ' selected' : ''}>${esc(l[getLang()] || l.en)}</option>`).join('')}</select></div><div class="steps">${String(a[name]).split('').map((c, j) => `<button class="step" data-g="${Math.floor(j / 4)}" data-dev-step="${i}:${name}:${j}" aria-pressed="${c === 'x'}" aria-label="${esc(t('gateStep', { n: j + 1 }))}"></button>`).join('')}</div></div>`
       : kind === 'choice'
       ? `<div class="ctrl"><label class="lbl" for="dev-${i}-${name}">${esc(t('arg_' + name))}</label><select id="dev-${i}-${name}" data-dev-arg="${i}:${name}">${lo.map(v => `<option value="${v}"${v === a[name] ? ' selected' : ''}>${esc(args[k][4] ? choiceLabel(args[k], v, getLang()) : devValue(name, v))}</option>`).join('')}</select></div>`
-      : `<div class="ctrl${spec.knob === name ? ' dev-knob' : ''}"${spec.knob === name ? ` title="${esc(t('moveKnobTip'))}"` : name === 'phase' ? ` title="${esc(t(d.device === 'pump' ? 'phaseTipPump' : d.device === 'gate' ? 'phaseTipGate' : 'phaseTip'))}"` : ''}><div class="row"><label class="lbl" for="dev-${i}-${name}">${spec.knob === name ? `<span class="dev-mark">${KNOB_LIVE}</span>` : ''}${esc(t('arg_' + name))}</label><output data-dev-out="${i}:${name}"></output></div><input type="range" id="dev-${i}-${name}" data-dev-arg="${i}:${name}" min="${lo}" max="${hi}" step="${step}" value="${a[name]}"></div>`) + (spec.knob === name ? graph : '')).join('')}</div>`}
+      : `<div class="ctrl${spec.knob === name ? ' dev-knob' : ''}"${spec.knob === name ? ` title="${esc(t(hasLive(d) ? 'moveKnobLiveTip' : 'moveKnobTip'))}"` : name === 'phase' ? ` title="${esc(t(d.device === 'pump' ? 'phaseTipPump' : d.device === 'gate' ? 'phaseTipGate' : 'phaseTip'))}"` : ''}><div class="row"><label class="lbl" for="dev-${i}-${name}">${spec.knob === name ? `<span class="dev-mark">${KNOB_LIVE}</span>` : ''}${esc(t('arg_' + name))}</label><output data-dev-out="${i}:${name}"></output></div><input type="range" id="dev-${i}-${name}" data-dev-arg="${i}:${name}" min="${lo}" max="${hi}" step="${step}" value="${a[name]}"></div>`) + (spec.knob === name ? graph + knobRecHtml(d, i, tr) : '')).join('')}</div>`}
   </div>`;
 }
 // a Path's card (sound-modulation D14): read-only, its target, points, bars and a small drawn curve, and presets that
@@ -4002,6 +4010,7 @@ function syncRack(tr, host = document) {
     if (code) code.textContent = spec.code(a, tr.type);
     for (const [name] of spec.args) { const o = host.querySelector(`[data-dev-out="${i}:${name}"]`); if (o) o.textContent = d.device === 'path' && name === 'amount' ? `×${a[name]}` : devValue(name, a[name]); }
     renderDeviceGraph(host.querySelector(`[data-dev-graph="${i}"]`), d, graphCtx(tr));
+    if (d.path && d.device !== 'path') renderDeviceGraph(host.querySelector(`[data-dev-gesture="${i}"]`), gestureGraph(d), graphCtx(tr));
   });
 }
 // selezionando una traccia, il suo blocco nel codice viene evidenziato e portato in vista
@@ -4542,6 +4551,14 @@ $('#track-panel').addEventListener('input', e => {
   // song compiled again at most every 120 ms while the hand moves, evaluated 150 ms after the last change while playing
   if (e.target.dataset.devArg && e.target.type === 'range') {
     const [i, name] = e.target.dataset.devArg.split(':'), tr = curTrack(), d = tr.rack[+i], host = e.target.closest('[data-ptrk]');
+    // (knobs-in-note K1: the knob of a Sweep or an LFO while the song plays moves the notes sounding, the song waits for
+    // the hand to let go; the card shows the value meanwhile)
+    if (DEVICES[d.device].knob === name && knobMove(tk, +i, +e.target.value)) {
+      const o = host && host.querySelector(`[data-dev-out="${i}:${name}"]`); if (o) o.textContent = devValue(name, +e.target.value);
+      if (host) renderDeviceGraph(host.querySelector(`[data-dev-graph="${i}"]`), { ...d, [name]: +e.target.value }, graphCtx(tr));
+      const en = knobEntry(tk, +i), k = knobOf(d); if (en && k) showKnob(en.n, (+e.target.value - k.value) / ((k.max - k.min) || 1));
+      return;
+    }
     d[name] = +e.target.value; syncRack(tr, host);
     if (d.device === 'path' && host) { const box = document.createElement('div'); box.innerHTML = pathCardHtml(d, +i, tr); for (const sel of ['.dev-path-sum']) { const old = host.querySelector(`[data-dev="${i}"] ${sel}`), nw = box.querySelector(sel); if (old && nw) old.replaceWith(nw); } }
     devArgSoon(); return;
@@ -4565,6 +4582,130 @@ function devArgSoon() {
   if (wait <= 0) { devArgAt = performance.now(); changed(); return; }
   devArgTimer = setTimeout(() => { devArgAt = performance.now(); changed(); }, wait);
 }
+// ---------- knobs inside the note (knobs-in-note, step 6 of #95) ----------
+// While the song plays in Compose, the knob of a Sweep on a filter or of an LFO on the filter or the pitch moves the
+// notes already sounding through its live bus (K1, src/sounds/live-bus.js): the song is not touched while the hand
+// moves. When the hand lets go (the range's change, or 400 ms after its last move as D16) the value is written into the
+// song and evaluated, and the new notes read a fresh bus; with the device's record dot on, the gesture is saved as the
+// device's path of offsets instead (K3) and the set value stays. Stopped, or another device: as in step 5 (D16).
+// A hand on a knob whose device has a gesture wins over it: the live offset is the hand's value minus the gesture's.
+const liveBus = createLiveBus();
+// (for the checks: tools/check-knobs-in-note.cjs)
+globalThis.miskLiveBusState = () => liveBus.state;
+// the record dot of a device: off by default on every device (open question 2 of knobs-in-note, owner 2026-11-26);
+// kept per track and device while the page is open, never in the song
+const REC_DOT_DEFAULT = false;
+const recDots = new Map();
+const recKey = (tr, d) => `${tr.id}|${moveKey(d)}`;
+const recOn = (tr, d) => (recDots.has(recKey(tr, d)) ? recDots.get(recKey(tr, d)) : REC_DOT_DEFAULT);
+let knobHold = null;
+const composeLive = () => isPlaying() && !seeking && !!song && song === compiled && mode === 'track' && !hand && !rec;
+const knobEntry = (ti, di) => liveKnobs(T.tracks).find(x => x.track === ti && x.device === di) || null;
+const nowBar = () => { try { return sched() ? sched().now() : 0; } catch (e) { return 0; } };
+const trackStarts = tr => [...new Set((tr.clips || []).map(c => (spanOf(tr, c) || { s: 0 }).s))].sort((a, b) => a - b);
+// the gesture's offset at song bar `bar` (0 without one)
+const gestureAt = (d, bar) => { const pts = gesturePoints(d); return pts.length ? pathAt(pts, bar, d.path.smooth === 'step' ? 'step' : 'linear') : 0; };
+// the live bus's value for the hand at `value` (in the bus's unit: the knob's for an LFO, the control's over da for a
+// Sweep, whose change depends on where the sweep is)
+function handOffset(tr, d, value, bar) {
+  const lm = liveMap(d), k = knobOf(d);
+  if (!lm || !k) return 0;
+  const rec = gestureAt(d, bar), dv = value - k.value;
+  if (!lm.sweep) return dv - rec;
+  const a = deviceArgs(d), st = trackStarts(tr);
+  return (sweepOffsetAt(a, bar, st, dv) - sweepOffsetAt(a, bar, st, rec)) / lm.da;
+}
+// the hand moved device di of track ti to `value`: true when the live bus took it (else the caller writes the value)
+function knobMove(ti, di, value) {
+  const tr = T.tracks[ti], d = tr && tr.rack && tr.rack[di];
+  if (!d || !hasLive(d) || !composeLive()) return false;
+  const e = knobEntry(ti, di);
+  if (!e) return false;
+  if (knobHold && (knobHold.ti !== ti || knobHold.di !== di)) knobRelease();
+  if (!knobHold) knobHold = { ti, di, n: e.n, value, samples: [], rec: recOn(tr, d), old: d.path || null, set: knobOf(d).value, timer: 0 };
+  knobHold.value = value;
+  liveBus.set(e.n, handOffset(tr, d, value, nowBar()));
+  knobSample();
+  clearTimeout(knobHold.timer); knobHold.timer = setTimeout(knobRelease, 400);
+  return true;
+}
+// a sample of the gesture at the sixteenth: the value heard (the hand's) as an offset from the set value
+function knobSample() {
+  const h = knobHold;
+  if (!h || !h.rec) return;
+  h.samples.push([Math.floor(nowBar() * 16) / 16, h.value - h.set]);
+}
+function knobRelease() {
+  const h = knobHold;
+  if (!h) return;
+  knobHold = null; clearTimeout(h.timer);
+  const tr = T.tracks[h.ti], d = tr && tr.rack && tr.rack[h.di];
+  if (!d) { liveBus.zero(h.n); return; }
+  if (h.rec && h.samples.length) {
+    // a first gesture takes one of the song's 8 path buses (K3): refused with a note when none is left
+    if (!d.path && pathBuses(T.tracks).length >= PATH_MAX_SONG) { toast(t('gestureFull', { n: PATH_MAX_SONG })); liveBus.zero(h.n); renderTrackPanel(); return; }
+    const path = recordedPath(h.old, h.samples);
+    if (path) d.path = path; else delete d.path;
+  } else tr.rack = setKnob(tr.rack, moveKey(d), h.value);
+  liveBus.release(h.n);
+  changed(); renderTrackPanel();
+}
+// every frame: a Sweep's offset follows the song's bar, the gesture's samples, a released hand when the song stops;
+// ten times a second the knobs of devices with a gesture follow it (the card's and the editor's)
+let knobShown = 0;
+function knobTick() {
+  const h = knobHold;
+  if (h) {
+    const tr = T.tracks[h.ti], d = tr && tr.rack && tr.rack[h.di];
+    if (!d || !composeLive()) knobRelease();
+    else { if ((liveMap(d) || {}).sweep) liveBus.set(h.n, handOffset(tr, d, h.value, nowBar())); knobSample(); }
+  }
+  if (performance.now() - knobShown < 100 || !isPlaying() || song !== compiled) return;
+  knobShown = performance.now();
+  const tr = curTrack(), host = $('#track-panel');
+  if (!tr || !host) return;
+  const bar = nowBar();
+  (tr.rack || []).forEach((d, i) => {
+    if (!d.path || (knobHold && knobHold.di === i && knobHold.ti === tk)) return;
+    const k = knobOf(d), inp = k && host.querySelector(`input[data-dev-arg="${i}:${k.arg}"]`);
+    if (!inp || document.activeElement === inp) return;
+    const v = Math.max(k.min, Math.min(k.max, k.value + gestureAt(d, bar)));
+    inp.value = String(v);
+    const o = host.querySelector(`[data-dev-out="${i}:${k.arg}"]`); if (o) o.textContent = devValue(k.arg, Math.round(v * 100) / 100);
+    const e = knobEntry(tk, i); if (e) showKnob(e.n, (v - k.value) / ((k.max - k.min) || 1));
+  });
+}
+// the editor's slider of `.knob(n)` (K4): a device's knob moves like the card's (-1 to 1 of its range around the set
+// value); a knob typed by hand in the code moves its bus and stays where it is left
+function editorKnob(n, u, released) {
+  const e = song === compiled ? liveKnobs(T.tracks).find(x => x.n === n) : null;
+  const d = e && T.tracks[e.track].rack[e.device];
+  if (!d) { liveBus.set(n, u); return; }
+  const k = knobOf(d);
+  if (knobMove(e.track, e.device, Math.max(k.min, Math.min(k.max, k.value + u * (k.max - k.min)))) && released) knobRelease();
+}
+function editorKnobInfo(n) {
+  const e = liveKnobs(T.tracks).find(x => x.n === n), tr = e && T.tracks[e.track], d = tr && tr.rack[e.device];
+  if (!d) return null;
+  return { label: `${tr.name || t(tr.type)} · ${tx(MOVE_DEVICES[d.device].label)}`, u: knobHold && knobHold.n === n ? (knobHold.value - knobOf(d).value) / ((knobOf(d).max - knobOf(d).min) || 1) : 0 };
+}
+// the record dot of a device's knob (K3): one small button, the first of the card's tools; only on a device whose knob
+// moves a held note
+function recDotHtml(d, i, tr) {
+  if (!hasLive(d)) return '';
+  return `<button type="button" class="mini rec-dot" data-dev-rec="${i}" aria-pressed="${recOn(tr, d)}" aria-label="${esc(t('recDot'))}" title="${esc(t('recDotTip'))}"></button>`;
+}
+// under the knob's graph: what the dot does, or the recorded gesture's curve and its clear button
+function knobRecHtml(d, i, tr) {
+  if (!hasLive(d)) return '';
+  const on = recOn(tr, d), n = d.path ? gesturePoints(d).length : 0;
+  return `<div class="dev-rec" data-dev-recrow="${i}"><span class="hint">${esc(n ? t('gestureSum', { n }) : t(on ? 'recArmed' : 'recHint'))}</span>${n ? `<button type="button" class="mini" data-dev-recclear="${i}">${esc(t('gestureClear'))}</button>` : ''}</div>${n ? `<div class="dgraph dgraph-card" data-dev-gesture="${i}" data-dg-size="card"></div>` : ''}`;
+}
+// the gesture drawn as a path of the knob's values over the song (rack-graphs' path graph)
+function gestureGraph(d) {
+  const k = knobOf(d), pts = gesturePoints(d);
+  return { device: 'path', target: d.device === 'sweep' ? deviceArgs(d).target : 'volume', points: pts.map(([b, o]) => [b, Math.max(k.min, Math.min(k.max, k.value + o))]), smooth: d.path.smooth === 'step' ? 'step' : 'linear', tag: t('gestureTag'), label: t('gestureTag') };
+}
 $('#track-panel').addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
   const map = e.target.closest('.tp-rack') && e.target.closest('.tp-rack').querySelector('.rack-map:not([hidden])');
@@ -4572,6 +4713,7 @@ $('#track-panel').addEventListener('keydown', e => {
   map.hidden = true; const btn = map.closest('.tp-rack').querySelector('[data-rack-map]'); btn.setAttribute('aria-expanded', 'false'); btn.focus(); e.stopPropagation();
 });
 $('#track-panel').addEventListener('change', e => {
+  if (e.target.dataset.devArg && e.target.type === 'range' && knobHold) { knobRelease(); return; }
   if (!hostTrack(e)) return;
   const tr = curTrack(), r = role(e.target);
   if (r === 'pt-dnum') return applyDiceNum(tr, e.target);
@@ -4688,6 +4830,9 @@ $('#track-panel').addEventListener('click', e => {
     tr.rack = [...(tr.rack || []), newDevice(kind)]; changed(); renderTrackPanel(); return;
   }
   if (b.dataset.devStep !== undefined) { const [i, name, j] = b.dataset.devStep.split(':'); return gateToggle(tr, +i, name, +j); }
+  // the record dot and the gesture's clear button (knobs-in-note K3)
+  if (b.dataset.devRec !== undefined) { const d = tr.rack[+b.dataset.devRec]; recDots.set(recKey(tr, d), !recOn(tr, d)); renderTrackPanel(); return; }
+  if (b.dataset.devRecclear !== undefined) { const d = tr.rack[+b.dataset.devRecclear]; delete d.path; changed(); renderTrackPanel(); return; }
   if (b.dataset.devOn !== undefined) { const d = tr.rack[+b.dataset.devOn]; if (d.on === false) delete d.on; else d.on = false; changed(); renderTrackPanel(); return; }
   if (b.dataset.devDel !== undefined) { tr.rack.splice(+b.dataset.devDel, 1); if (!tr.rack.length) delete tr.rack; changed(); renderTrackPanel(); return; }
   if (b.dataset.devMove) { const [i, d] = b.dataset.devMove.split(':').map(Number), j = i + d; if (j < 0 || j >= tr.rack.length) return; [tr.rack[i], tr.rack[j]] = [tr.rack[j], tr.rack[i]]; changed(); renderTrackPanel(); return; }
@@ -5487,6 +5632,9 @@ const songsTab = $('#tab-brani');
   // the device graphs' playheads (rack-graphs D2): the song's bar while it plays (the radio's cards take off their
   // song's start), still when stopped
   try { tickGraphs(isPlaying() && !seeking ? sched().now() : null); } catch (e) {}
+  // the live knobs (knobs-in-note): a Sweep's offset, the gesture's samples and replay; never while a real-time export
+  // records the page
+  try { liveBus.enabled = !rec; knobTick(); } catch (e) {}
   applyMaster();
   applyVolume();
   if (decodeTab) decodeTab.frame();
@@ -6015,7 +6163,7 @@ newSongOptions = createSongOptions({ store, key: NEW_SONG_KEY, recipes: RECIPES,
 newSong = createNewSongPanel({ root: $('#new-song'), button: $('#tr-new'), t, tx, esc, store, options: newSongOptions, radioOptions, recipes: RECIPES, artists: () => artistsTab.usable(), face: a => artistsTab.face(a), keepArtist: a => artistsTab.keep(a), invent: inventFor, keepStyle, toast, getLang, userPatterns: () => patternsStore.list(),
   onScratch: () => newEmptySong(), onGenerate: seed => generateNew(seed), onSurprise: () => surpriseNew() });
 radio = createRadio({
-  root: $('#tab-radio'), t, tx, esc, store, options: radioOptions, recipes: RECIPES, toast, getLang, artists: () => artistsTab.usable(), face: a => artistsTab.face(a), keepArtist: a => artistsTab.keep(a), invent: inventFor, keepStyle,
+  liveBus, root: $('#tab-radio'), t, tx, esc, store, options: radioOptions, recipes: RECIPES, toast, getLang, artists: () => artistsTab.usable(), face: a => artistsTab.face(a), keepArtist: a => artistsTab.keep(a), invent: inventFor, keepStyle,
   // the user's saved patterns join the songs where they fit (pattern-library; material-generator D10); the console
   // also reads their save date and use counts for its sorts (saved-patterns-list D5)
   userPatterns: () => forRadio(patternsStore.list(), { meta: true }),

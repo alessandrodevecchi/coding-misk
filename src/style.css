@@ -378,6 +378,14 @@
   .dev-knob input[type=range]::-webkit-slider-thumb { transform: scale(1.35); }
   .dev-knob input[type=range]::-moz-range-thumb { transform: scale(1.35); }
   .dev-knob .lbl { font-weight: 600; display: inline-flex; align-items: center; gap: 5px; }
+  /* the record dot of a knob that moves a held note, its gesture and the clear button (knobs-in-note K3) */
+  .dev-rec { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; }
+  .dev-rec .hint { color: var(--muted); }
+  .dev-rec .mini { white-space: nowrap; width: auto; padding: 0 8px; }
+  .rec-dot { width: 22px; height: 22px; padding: 0; display: inline-grid; place-items: center; }
+  .rec-dot::before { content: ''; width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--rec); box-sizing: border-box; }
+  .rec-dot[aria-pressed="true"]::before { background: var(--rec); box-shadow: 0 0 6px var(--rec); }
+  .dev-args [data-dev-gesture] { grid-column: 1 / -1; }
   .rack-add { display: flex; gap: 6px; flex-wrap: wrap; }
   .rack-add select { width: auto; }
   .tp-top { display: flex; justify-content: flex-start; }
@@ -2267,3 +2275,8 @@ summary .vt-cs-dot { margin-left: 0; }
 .tc-slide .dgraph { flex: none; width: 96px; } .tc-slide .knob { margin: 4px 0 0; }
 .tc-slide input[type=range] { flex: 1 1 auto; min-width: 0; }
 .dg text.dg-tag { fill: var(--a1); font-weight: 600; paint-order: stroke; stroke: color-mix(in srgb, var(--bg) 85%, transparent); stroke-width: 3px; stroke-linejoin: round; }
+
+/* the editor's slider of a live knob `.knob(n)` (knobs-in-note K4), under its line like the app's other widgets */
+.cm-knob { display: block; padding: 2px 0 4px 2ch; font: 11px var(--mono); color: var(--a2); }
+.cm-knob label { display: inline-flex; align-items: center; gap: 8px; }
+.cm-knob input[type=range] { width: 140px; }
