@@ -152,6 +152,12 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 
 ### Changed
 
+- Hardware theme: a knob sits beside its label and amber display, two controls per row on a phone, with less space around it.
+- Hardware theme: knobs are 40 px on a phone, as in the compact rack row.
+- Hardware theme: the Radio's Chaos, Energy and Complexity show the knob beside the display instead of under it.
+- Hardware theme: the track panel's Volume and the Patterns tab's Tempo are faders.
+- Hardware theme: amber menus stay on one line and end with an ellipsis.
+- Hardware theme: the player bar is 52 px tall, as in neon.
 - Compose: an empty rack takes one line, and the movement map is shorter, in two columns.
 - Compose: a movement device's large graph moved from under its knob into the device's details.
 - Compose: the Path card draws its path as a graph, the written line dashed and the line after Strength solid.

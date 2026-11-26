@@ -2,11 +2,11 @@
 
 ## D1. Knob beside its label (H1)
 
-A `.ctrl` whose range input became a knob (`.ctrl:has(> .knob:not(.off))`) is a two-column grid in the hardware theme: the knob in column 1, the `.row` (label, ramp, lock, die, display) in column 2, left aligned and allowed to wrap. Anything else in the control (the ramp's end value, a note) spans both columns under them. `.ctrls`, `.drumctrls` and `.dev-args` use `repeat(auto-fill, minmax(150px, 1fr))`; under 560 px `minmax(124px, 1fr)`, so a 390 px phone fits two per row. The Radio's `.ctrls.three` and `.ctrls.four` keep their fixed column counts, and the rule that stacks label and display in a column (`.radio-ctrls .ctrl .row`) goes.
+A `.ctrl` whose range input became a knob (`.ctrl:has(> .knob:not(.off))`) is a two-column grid in the hardware theme: the knob in column 1, the `.row` (label, ramp, lock, die, display) in column 2, left aligned and allowed to wrap. Anything else in the control (the ramp's end value, a note) spans both columns under them. `.ctrls`, `.drumctrls` and `.dev-args` use `repeat(auto-fill, minmax(150px, 1fr))`; under 560 px `minmax(124px, 1fr)`, so a 390 px phone fits two per row. The Radio's `.ctrls.three` and `.ctrls.four` keep their fixed column counts (about 110 px a column on a phone, 140 on desktop): the label and its die sit on top, the knob and the display side by side under them, instead of label, display and knob in a column. A knob spanning both lines was tried on desktop and dropped: the label and the die overlapped in 140 px.
 
 ## D2. Less space around a knob
 
-The disc loses its `8px auto 2px` margin: 4 px around it is enough for the 6 px ring that overhangs it. The row's gap becomes 2 px vertical and 6 px horizontal. A knob control on desktop is then about 60 px tall (was 90).
+The disc's `8px auto 2px` margin becomes 6 px on every side, exactly the ring that overhangs it. The row's gap becomes 2 px vertical and 6 px horizontal. A knob control on desktop is then 62 px tall (was 90), 52 px on a phone.
 
 ## D3. 40 px knob on a phone (H2)
 
