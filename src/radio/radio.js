@@ -33,7 +33,7 @@ import { makeArtist, randomStyles, randomGenre, randomKnob, randomMix, KNOBS } f
 import { freshSeed } from '../endless/random.js';
 import { compilationOptions, segmentAt, PRESETS, SETUP_DEFAULT } from '../endless/compilation.js';
 import { SENSIBLE } from '../endless/artist-maker.js';
-import { DICE, INVENT, GEAR, LOCK, LOCK_OPEN, LOCK_HALF, VARY, SWAP, CHEVRON, SLIDERS, ROWS, CARDS, LISTEN, STOP, POWER, COMPOSE, SAVE, REVERT, KNOB_LIVE } from '../icons.js';
+import { DICE, INVENT, GEAR, LOCK, LOCK_OPEN, LOCK_HALF, VARY, SWAP, CHEVRON, SLIDERS, ROWS, CARDS, CROSS, LISTEN, STOP, POWER, COMPOSE, SAVE, REVERT, KNOB_LIVE } from '../icons.js';
 import { previewOf, savedFromGenerated } from '../library/patterns.js';
 import { setGraphArg } from '../widgets/device-graphs.js';
 import { rollCard, soundOf, cardSeed, cardGroups, CARD_TYPES, newHistory, addEntry, entryOf, nextNumber, undoTarget, newCardPattern, libraryFor, moveRowHtml, cardKnobs, knobText } from './track-card.js';
@@ -1515,7 +1515,14 @@ export function createRadio({ root, t, tx, esc, store, options, recipes, player,
   // the track whose card is open (D1), on the song cardSong of the session; the history of a track's sounds (D5) and the
   // card's pattern (D7) per session, song and track ("<seed>:<song>:<track>"), for the page's life; the card's locks per
   // track type, in this browser (D3)
-  let cardOpen = null, cardSong = '';
+  // (several cards can be open at once, mixer-views D2: cardsOpen in no order, the Mixer places them; cardLast is the
+  // one opened last, for the I key)
+  let cardsOpen = [], cardLast = null, cardSong = '';
+  // the context of the console's last rebuild, from which the Mixer alone is drawn again, and its key (mixer-views D6)
+  let mixCtx = null, steerMixKey = '';
+  // the Mixer's view (mixer-views D1): a strip of vertical faders or rows, remembered in this browser
+  let mixView = 'strip';
+  try { mixView = store.get('coding-misk-radio-mixer-view', 'strip') === 'rows' ? 'rows' : 'strip'; } catch (e) {}
   const cardHist = new Map(), cardPat = new Map(), cardLib = {};
   let cardLocks = {};
   try { const v = store.get('coding-misk-radio-card-locks', {}); cardLocks = v && typeof v === 'object' ? v : {}; } catch (e) {}
@@ -1593,7 +1600,7 @@ export function createRadio({ root, t, tx, esc, store, options, recipes, player,
   // the card's pattern or a saved one in place of the track's from the next phrase (D7)
   const cardUse = (id, it) => pendCard(`cp.${id}`, { kind: 'pattern', mode: 'replace', target: id, item: clone(it) });
   // what the open card shows, for the console's render key
-  const cardView = item => { const k = cardKey(item, cardOpen), h = cardHist.get(k), p = cardPat.get(k); return [h ? h.rolls.map(r => r.n).join('.') : '', p ? `${p.n}${p.saved ? 's' : ''}` : '', JSON.stringify(cardLocks)].join('/'); };
+  const cardView = item => [...cardsOpen].sort().map(id => { const k = cardKey(item, id), h = cardHist.get(k), p = cardPat.get(k); return [id, h ? h.rolls.map(r => r.n).join('.') : '', p ? `${p.n}${p.saved ? 's' : ''}` : ''].join('/'); }).join(';') + (cardsOpen.length ? `/${JSON.stringify(cardLocks)}` : '');
   // a knob in the queue: "Pad · Pompa · Profondità: 80%"
   const knobLabel = (c, item) => {
     const [device, target] = String(c.dev || '').split('|'), spec = MOVE_DEVICES[device], arg = spec ? spec.knob : '';
@@ -1602,7 +1609,9 @@ export function createRadio({ root, t, tx, esc, store, options, recipes, player,
   };
   // the card under a Mixer row (D1): the Sound row (D2, D3, D5), the Movement row with the knobs of the track's
   // movement devices (D6, sound-modulation D16) and, but for a texture, the Pattern row (D7)
-  function cardHtml(x, item, whyOf, songNow) {
+  function cardHtml(x, item, whyOf, songNow, ch = 0) {
+    // (in the strip a card says its channel and can be closed from its header, mixer-views D3)
+    const nm0 = x.name || x.id, head = ch ? `<div class="tc-head"><span class="tc-ch">CH ${ch}</span><b class="tc-nm">${esc(nm0)}</b><button class="btn small icon tc-x" data-card-close="${esc(x.id)}" title="${esc(t('cardClose', { track: nm0 }))}" aria-label="${esc(t('cardClose', { track: nm0 }))}">${CROSS}</button></div>` : '';
     const id = x.id, k = cardKey(item, id), h = cardHist.get(k), st = cardState(item, id), groups = cardGroups(x.type), locks = new Set(cardLocks[x.type] || []);
     const paused = S.paused !== undefined, why = paused ? 'paused' : whyOf({ kind: 'sound', track: id });
     const off = why ? ` disabled data-why="${why}" title="${esc(t(`steerWhy:${why}`, { type: instName(instrumentOf(x)) }))}"` : '';
@@ -1616,7 +1625,7 @@ export function createRadio({ root, t, tx, esc, store, options, recipes, player,
     // the Movement row (sound-modulation D16): the knobs of the track's movement devices on the next bar
     const kt = knobTrack(item, id), kn = kt ? cardKnobs(kt) : [];
     const moveRow = kn.length ? moveRowHtml(kt, { t, tx, esc, mark: KNOB_LIVE, graph: { offset: item.start || 0, bars: item.bars || null, bpm: ((item.song && item.song.sections && item.song.sections[0]) || {}).bpm || 120 }, why: paused ? 'paused' : whyOf({ kind: 'knob', track: id, dev: kn[0].dev, value: kn[0].value }) }) : '';
-    if (x.type === 'texture') return `<div class="track-card" id="tc-${esc(id)}" data-card-track="${esc(id)}" role="region" aria-label="${esc(t('cardAria', { track: x.name || id }))}">${soundRow}</div>`;
+    if (x.type === 'texture') return `<div class="track-card" id="tc-${esc(id)}" data-card-track="${esc(id)}" role="region" aria-label="${esc(t('cardAria', { track: x.name || id }))}">${head}${soundRow}</div>`;
     const cand = cardPat.get(k), pvOn = player.preview ? player.preview.on : null, lib = libraryFor(x, userPatterns(), item.plan, songNow);
     const useWhy = paused ? 'paused' : whyOf({ kind: 'pattern', mode: 'replace', target: id, item: cand ? cand.item : (lib[0] || { type: x.type, pattern: {}, context: {} }) });
     const whyTip = w => (w ? ` disabled data-why="${w}" title="${esc(t(`steerWhy:${w}`, { type: instName(instrumentOf(x)) }))}"` : '');
@@ -1627,33 +1636,39 @@ export function createRadio({ root, t, tx, esc, store, options, recipes, player,
     const patRow = `<div class="tc-row" role="group" aria-label="${esc(t('cardPattern'))}"><span class="lbl tc-lbl">${esc(t('cardPattern'))}</span>
       <div class="tc-acts"><button class="btn small primary" data-card-newpat="${esc(id)}" title="${esc(t('cardNewPatternTip'))}"${paused ? ' disabled' : ''}>${COMPOSE}<span>${esc(t('cardNewPattern'))}</span></button>${candHtml}</div>${libHtml}
       <p class="muted small tc-help">${esc(t('cardPatternHelp'))}</p></div>`;
-    return `<div class="track-card" id="tc-${esc(id)}" data-card-track="${esc(id)}" role="region" aria-label="${esc(t('cardAria', { track: x.name || id }))}">${soundRow}${moveRow}${patRow}</div>`;
+    return `<div class="track-card" id="tc-${esc(id)}" data-card-track="${esc(id)}" role="region" aria-label="${esc(t('cardAria', { track: x.name || id }))}">${head}${soundRow}${moveRow}${patRow}</div>`;
   }
   // the card pattern's drawing (the saved patterns' preview drawing)
   function cardPaintPv(box) {
-    const cv = box.querySelector('canvas[data-card-pv]'), item = S && S.stream[S.onAir];
-    if (!cv || !item) return;
-    const c = cardPat.get(cardKey(item, cv.dataset.cardPv));
-    if (!c) return;
-    try { const x = c.item.context || {}; paintPreview(cv, previewOf(c.item.type, c.item.pattern, { chords: x.chords || undefined, meter: x.meter || '4/4', mode: x.mode || 'minor' }), root); } catch (e) {}
+    const item = S && S.stream[S.onAir];
+    if (!item) return;
+    box.querySelectorAll('canvas[data-card-pv]').forEach(cv => {
+      const c = cardPat.get(cardKey(item, cv.dataset.cardPv));
+      if (!c) return;
+      try { const x = c.item.context || {}; paintPreview(cv, previewOf(c.item.type, c.item.pattern, { chords: x.chords || undefined, meter: x.meter || '4/4', mode: x.mode || 'minor' }), root); } catch (e) {}
+    });
   }
   // I (console-track-card D8): «New sound» in the open card; with none open, the card of the lead track playing
   function cardKeyI() {
     const item = S && S.stream[S.onAir];
     if (!item || !item.plan) return;
-    if (cardOpen) { const b = root.querySelector(`#radio-steer [data-card-roll="${CSS.escape(cardOpen)}"]`); if (b && !b.disabled) b.click(); return; }
+    // (the card that holds the focus, else the one opened last, mixer-views D2)
+    const fc = document.activeElement && document.activeElement.closest && document.activeElement.closest('#radio-steer .track-card');
+    const cur = fc && cardsOpen.includes(fc.dataset.cardTrack) ? fc.dataset.cardTrack : cardsOpen.includes(cardLast) ? cardLast : cardsOpen[cardsOpen.length - 1];
+    if (cur) { const b = root.querySelector(`#radio-steer [data-card-roll="${CSS.escape(cur)}"]`); if (b && !b.disabled) b.click(); return; }
     const lk = lockedIds(item.plan), rel = relNow(), on = stateAt(item.song, rel).song.tracks.filter(x => !x.mute && !lk.includes(x.id) && x.clips.some(c => c.start <= rel && c.start + c.bars > rel));
     const lead = ['hook', 'arp', 'guitar', 'pad', 'bass'].map(ty => on.find(x => x.type === ty)).find(Boolean);
     if (!lead) return;
-    cardOpen = lead.id;
-    renderSteer(true);
+    cardOpen(lead.id);
     const f = root.querySelector(`#radio-steer [data-card="${CSS.escape(lead.id)}"]`);
     if (f) f.focus();
   }
   // the chips' state drawn again with the console's quarter-second tick: lit on air, dashed waiting
   function paintCard(item) {
-    const el = root.querySelector('#radio-steer .track-card');
-    if (!el || !item || !item.plan) return;
+    if (!item || !item.plan) return;
+    root.querySelectorAll('#radio-steer .track-card').forEach(el => paintOneCard(item, el));
+  }
+  function paintOneCard(item, el) {
     const st = cardState(item, el.dataset.cardTrack);
     el.querySelectorAll('[data-card-chip]').forEach(b => {
       const n = +b.dataset.cardChip, on = n === st.cur && st.wait !== n, wait = n === st.wait;
@@ -1924,14 +1939,16 @@ export function createRadio({ root, t, tx, esc, store, options, recipes, player,
     const pending = item.commands.filter(c => c.at > rel || c.scope === 'session');
     // (the track card closes on another song, and when its track is locked or leaves the Mixer, console-track-card D1)
     const songK = `${S.recipe.seed}:${item.n}`;
-    if (cardSong !== songK) { cardSong = songK; cardOpen = null; }
-    if (cardOpen && (lockedIds(item.plan).includes(cardOpen) || !on.some(x => x.id === cardOpen))) cardOpen = null;
+    if (cardSong !== songK) { cardSong = songK; cardsOpen = []; }
+    if (cardsOpen.length) { const lk0 = lockedIds(item.plan); cardsOpen = cardsOpen.filter(id => !lk0.includes(id) && on.some(x => x.id === id)); }
     // (the use counts of the saved patterns redraw only the panel's body, not the console: an add or a replace counts a
     // use right after its own redraw, #82)
     const pats = userPatterns(), useKey = pats.map(x => `${x.uses || 0}:${x.lastUsed || ''}`).join();
-    const key = [item.n, item.ver || 0, Math.floor(rel / ph), on.map(x => x.id).join(), pending.map(c => `${c.id}@${c.at}`).join(), lockedIds(item.plan).join(), (item.plan.lockedParts || []).join(), S.paused !== undefined, opts.scope, varyPart, varyTarget, voicingTreat, harmChords, harmKey, JSON.stringify(riserForm), spCards, spHidden, JSON.stringify(spTarget), player.preview ? player.preview.on : '', pats.map(x => x.id).join(), sv.preset, sv.style, voiceHelper, sayWait.map(w => w.at).join(), typedRows(item).map(x => `${x.text}:${x.saved}`).join('~'), cardOpen, cardOpen ? cardView(item) : ''].join('|');
-    if (!force && key === steerKey) { if (useKey !== steerUseKey) { steerUseKey = useKey; spUsesChanged(pats); } return; }
-    steerKey = key; steerUseKey = useKey;
+    const key = [item.n, item.ver || 0, Math.floor(rel / ph), on.map(x => x.id).join(), pending.map(c => `${c.id}@${c.at}`).join(), lockedIds(item.plan).join(), (item.plan.lockedParts || []).join(), S.paused !== undefined, opts.scope, varyPart, varyTarget, voicingTreat, harmChords, harmKey, JSON.stringify(riserForm), spCards, spHidden, JSON.stringify(spTarget), player.preview ? player.preview.on : '', pats.map(x => x.id).join(), sv.preset, sv.style, voiceHelper, sayWait.map(w => w.at).join(), typedRows(item).map(x => `${x.text}:${x.saved}`).join('~')].join('|');
+    // (the Mixer's view and its open cards have their own key: when only they changed, only the Mixer is drawn again,
+    // mixer-views D6)
+    if (!force && key === steerKey) { if (mixKeyOf(item) !== steerMixKey) renderMixer(); if (useKey !== steerUseKey) { steerUseKey = useKey; spUsesChanged(pats); } return; }
+    steerKey = key; steerUseKey = useKey; steerMixKey = mixKeyOf(item);
     const typing = document.activeElement && document.activeElement.matches && document.activeElement.matches('[data-sv-line]') ? document.activeElement.selectionStart : null;
     setTimeout(() => { if (typing === null) return; const i = root.querySelector('[data-sv-line]'); if (i) { i.focus(); try { i.setSelectionRange(typing, typing); } catch (e) {} } }, 0);
     const tip = k => `title="${esc(t(k))}"`;
@@ -2040,6 +2057,7 @@ export function createRadio({ root, t, tx, esc, store, options, recipes, player,
     // the saved patterns panel survives the rebuild (D1): the same node when nothing in it changed, else a new one that
     // takes the drawings already made; then its scroll, the focus and the search's caret come back
     const spOld = box.querySelector('.sp'), spFocus = spFocusOf(spOld), askFocus = askRow ? askRow.focusState() : null;
+    mixCtx = { item, list: [...on, ...st.tracks.filter(x => x.mute && lk.includes(x.id))], lk, whyOf, songNow };
     box.innerHTML = `<div class="steer-head"><div class="lbl">${esc(t('steerTitle'))}</div>
         <span class="hand-from steer-scope" ${tip('steerScopeTip')}><button class="led" id="steer-scope" aria-pressed="${opts.scope === 'session'}" aria-labelledby="steer-scope-lbl"></button><span id="steer-scope-lbl">${esc(t(opts.scope === 'session' ? 'steerScopeSession' : 'steerScopeSong'))}</span></span></div>
       <div class="ask-slot"></div>
@@ -2054,14 +2072,7 @@ export function createRadio({ root, t, tx, esc, store, options, recipes, player,
       </div>
       <div class="lbl">${esc(t('steerQueue'))}</div>
       <ul class="steer-queue">${pendViews.map(rowHtml).join('')}${sayWait.map(w => `<li><span class="at">${w.at !== null && w.item === item ? esc(t('radioBarShort', { n: w.at + 1 })) : '…'}</span> ${esc(t('svQueueWait', { text: w.text }))}</li>`).join('')}${pending.map(c => `<li><span class="at">${esc(t('radioBarShort', { n: heardAt(item, c) + 1 }))}</span> ${esc(cmdLabel(c, item))}${c.scope === 'session' ? `<span class="muted"> · ${esc(t('steerForSession'))}</span>` : ''} ${['more', 'less', 'lock-part', 'unlock-part', 'lock', 'unlock'].includes(c.kind) && heardAt(item, c) - rel > 0 && heardAt(item, c) - rel <= ADD_MARGIN ? `<button class="mini" disabled aria-label="${esc(t('arrPendEntering'))}" title="${esc(t('arrPendEntering'))}">✕</button>` : `<button class="mini" data-cancel="${c.id}" aria-label="${esc(t('steerCancel'))}" title="${esc(t('steerCancel'))}">✕</button>`}</li>`).join('') || `<li class="muted"${sayWait.length || pendViews.length ? ' hidden' : ''}>${esc(t('steerQueueEmpty'))}</li>`}</ul>${typedHtml(item)}
-      <div class="lbl">${esc(t('steerMixer'))}</div>
-      <div class="steer-mixer">${[...on, ...st.tracks.filter(x => x.mute && lk.includes(x.id))].map(x => { const locked = lk.includes(x.id), g = (x.settings || {}).gain ?? 0.5, nm = x.name || x.id, can = CARD_TYPES.includes(x.type), open = can && cardOpen === x.id;
-        // (the name opens the track's card, console-track-card D1; a locked track's name says why it does not)
-        const name = !can ? `<span class="mix-name">${esc(nm)}</span>` : `<button class="mix-name tc-name" data-card="${esc(x.id)}" aria-expanded="${open}"${open ? ` aria-controls="tc-${esc(x.id)}"` : ''}${locked ? ` disabled title="${esc(t('cardLocked', { track: nm }))}"` : ` title="${esc(t(open ? 'cardClose' : 'cardOpen', { track: nm }))}"`}>${CHEVRON}<span>${esc(nm)}</span></button>`;
-        return `<div class="mix-row${open ? ' open' : ''}">${name}
-        <input type="range" min="0" max="1.2" step="0.05" value="${g}" data-mix-vol="${esc(x.id)}" data-no-knob aria-label="${esc(t('steerVolume', { track: nm }))}" title="${esc(t('steerVolume', { track: nm }))}">
-        <button class="mini" data-mix-mute="${esc(x.id)}" aria-pressed="${!!x.mute}" title="${esc(t('steerTip:mute'))}">M</button>
-        <button class="mini" data-mix-lock="${esc(x.id)}" aria-pressed="${locked}" title="${esc(t('steerTip:lock'))}" aria-label="${esc(t('steerTip:lock'))}">${locked ? LOCK : LOCK_OPEN}</button></div>${open ? cardHtml(x, item, whyOf, songNow) : ''}`; }).join('') || `<p class="muted">${esc(t('steerMixerEmpty'))}</p>`}</div>
+      <div class="mix-box">${mixerHtml(mixCtx)}</div>
       <div class="sp-slot"></div>`;
     spMount(box.querySelector('.sp-slot'), spOld, savedPanel, spFocus);
     cardPaintPv(box);
@@ -2070,6 +2081,48 @@ export function createRadio({ root, t, tx, esc, store, options, recipes, player,
     paintPending();
     paintExtend();
   }
+
+  // ---------- the Mixer's views (mixer-views) ----------
+  // the Mixer drawn from the context of the console's last rebuild: its key (D6), the box (D1, D3, D4) and a redraw of
+  // the Mixer alone, for the cards and the view switch
+  const mixKeyOf = item => [mixView, [...cardsOpen].sort().join(), cardView(item)].join('|');
+  function mixerHtml(ctx) {
+    const strip = mixView === 'strip', next = strip ? 'mixViewRows' : 'mixViewStrip';
+    const head = `<div class="mix-head"><div class="lbl">${esc(t('steerMixer'))}</div><button class="btn small icon sp-view mix-view" id="mix-view" title="${esc(t(next))}" aria-label="${esc(t(next))}">${strip ? ROWS : SLIDERS}</button></div>`;
+    const { item, list, lk, whyOf, songNow } = ctx;
+    if (!list.length) return `${head}<div class="steer-mixer" data-view="${mixView}"><p class="muted">${esc(t('steerMixerEmpty'))}</p></div>`;
+    const isOpen = x => CARD_TYPES.includes(x.type) && cardsOpen.includes(x.id);
+    const row = (x, i) => {
+      const locked = lk.includes(x.id), g = (x.settings || {}).gain ?? 0.5, nm = x.name || x.id, can = CARD_TYPES.includes(x.type), open = isOpen(x);
+      // (the name opens the track's card, console-track-card D1; a locked track's name says why it does not)
+      const name = !can ? `<span class="mix-name">${esc(nm)}</span>` : `<button class="mix-name tc-name" data-card="${esc(x.id)}" aria-expanded="${open}"${open ? ` aria-controls="tc-${esc(x.id)}"` : ''}${locked ? ` disabled title="${esc(t('cardLocked', { track: nm }))}"` : ` title="${esc(t(open ? 'cardClose' : 'cardOpen', { track: nm }))}"`}>${CHEVRON}<span>${esc(nm)}</span></button>`;
+      // (in the strip an open channel has a marker under its fader that brings its card into view, D3)
+      const mark = strip && open ? `<button class="mix-mark" data-card-go="${esc(x.id)}" title="${esc(t('cardGo', { track: nm }))}" aria-label="${esc(t('cardGo', { track: nm }))}"></button>` : '';
+      return `<div class="mix-row${open ? ' open' : ''}" data-ch="${i + 1}">${name}
+        <input type="range" min="0" max="1.2" step="0.05" value="${g}" data-mix-vol="${esc(x.id)}" data-no-knob aria-label="${esc(t('steerVolume', { track: nm }))}" title="${esc(t('steerVolume', { track: nm }))}">
+        <output class="mix-val" data-mix-val="${esc(x.id)}" aria-hidden="true">${Number(g).toFixed(2)}</output>
+        <button class="mini" data-mix-mute="${esc(x.id)}" aria-pressed="${!!x.mute}" title="${esc(t('steerTip:mute'))}">M</button>
+        <button class="mini" data-mix-lock="${esc(x.id)}" aria-pressed="${locked}" title="${esc(t('steerTip:lock'))}" aria-label="${esc(t('steerTip:lock'))}">${locked ? LOCK : LOCK_OPEN}</button>${mark}</div>`;
+    };
+    const card = (x, i) => cardHtml(x, item, whyOf, songNow, strip ? i + 1 : 0);
+    const body = strip
+      ? `<div class="mix-strip">${list.map(row).join('')}</div>${list.map((x, i) => (isOpen(x) ? card(x, i) : '')).join('')}`
+      : list.map((x, i) => row(x, i) + (isOpen(x) ? card(x, i) : '')).join('');
+    return `${head}<div class="steer-mixer" data-view="${mixView}">${body}</div>`;
+  }
+  function renderMixer() {
+    const box = root.querySelector('#radio-steer .mix-box'), item = S && S.stream[S.onAir];
+    if (!box || !item || !mixCtx || dragging) return;
+    if (mixCtx.item !== item) return renderSteer(true);
+    steerMixKey = mixKeyOf(item);
+    box.innerHTML = mixerHtml(mixCtx);
+    cardPaintPv(box);
+    paintPending();
+  }
+  // open and close a card (D2): the Mixer alone drawn again, the focus where the hand is
+  function cardOpen(id) { if (!cardsOpen.includes(id)) cardsOpen = [...cardsOpen, id]; cardLast = id; renderMixer(); }
+  function cardClose(id) { cardsOpen = cardsOpen.filter(x => x !== id); if (cardLast === id) cardLast = null; renderMixer(); }
+  const focusIn = sel => { const f = root.querySelector(sel); if (f) f.focus(); return f; };
 
   // ---------- saved patterns among many (saved-patterns-list) ----------
   const SP_SORT_LABEL = { saved: 'savedSort_saved', recent: 'savedSort_recent', used: 'savedSort_used', name: 'savedSort_name', tempo: 'savedSort_tempo' };
@@ -2437,7 +2490,11 @@ export function createRadio({ root, t, tx, esc, store, options, recipes, player,
     if (b.dataset.compKeep !== undefined && S) { const it = S.stream[S.onAir]; if (it.comp && it.comp.artist) { keepArtist(it.comp.artist); toast(t('diceKept')); renderNow(); } return; }
     if (b.dataset.varyPart) { varyPart = b.dataset.varyPart; return renderSteer(true); }
     // the track card (console-track-card): open and close, Sound row, Pattern row
-    if (b.dataset.card) { const id = b.dataset.card; cardOpen = cardOpen === id ? null : id; renderSteer(true); const f = root.querySelector(`#radio-steer [data-card="${CSS.escape(id)}"]`); if (f) f.focus(); return; }
+    // (several cards at once, the Mixer alone drawn again: mixer-views D2, D6)
+    if (b.dataset.card) { const id = b.dataset.card; if (cardsOpen.includes(id)) cardClose(id); else cardOpen(id); focusIn(`#radio-steer [data-card="${CSS.escape(id)}"]`); return; }
+    if (b.dataset.cardClose) { const id = b.dataset.cardClose; cardClose(id); focusIn(`#radio-steer [data-card="${CSS.escape(id)}"]`); return; }
+    if (b.dataset.cardGo) { const el = root.querySelector(`#radio-steer #tc-${CSS.escape(b.dataset.cardGo)}`); if (el) { el.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); const x = el.querySelector('[data-card-close]'); if (x) x.focus({ preventScroll: true }); } return; }
+    if (b.id === 'mix-view') { mixView = mixView === 'strip' ? 'rows' : 'strip'; try { store.set('coding-misk-radio-mixer-view', mixView); } catch (err) {} renderMixer(); focusIn('#radio-steer #mix-view'); return; }
     if (b.dataset.cardRoll) return cardRoll(b.dataset.cardRoll);
     if (b.dataset.cardChip !== undefined) { const el = b.closest('.track-card'); return el && cardChip(el.dataset.cardTrack, +b.dataset.cardChip); }
     if (b.dataset.cardUndo) return cardUndo(b.dataset.cardUndo);
@@ -2580,10 +2637,12 @@ export function createRadio({ root, t, tx, esc, store, options, recipes, player,
   root.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches && e.target.matches('[data-sv-line]')) { e.preventDefault(); sv.line = e.target.value; sayLine('now'); } });
   // Escape in a track card closes it, the focus back on its name (console-track-card D1)
   root.addEventListener('keydown', e => {
-    if (e.key !== 'Escape' || !cardOpen || !e.target.closest || !e.target.closest('#radio-steer .track-card, #radio-steer [data-card]')) return;
+    const el = e.key === 'Escape' && e.target.closest && e.target.closest('#radio-steer .track-card, #radio-steer [data-card]');
+    const id = el && (el.dataset.cardTrack || el.dataset.card);
+    if (!id || !cardsOpen.includes(id)) return;
     e.preventDefault(); e.stopPropagation();
-    const id = cardOpen; cardOpen = null; renderSteer(true);
-    const f = root.querySelector(`#radio-steer [data-card="${CSS.escape(id)}"]`); if (f) f.focus();
+    cardClose(id);
+    focusIn(`#radio-steer [data-card="${CSS.escape(id)}"]`);
   });
   // the panel's search (saved-patterns-list): Escape clears it, a second Escape leaves it; the down arrow goes to the
   // first pattern's listen button
@@ -2656,6 +2715,8 @@ export function createRadio({ root, t, tx, esc, store, options, recipes, player,
   root.addEventListener('input', e => {
     // (a knob being turned: its value shown, the console not drawn again until it is let go)
     if (e.target.dataset.cardKnob) { if (knobHeld !== Infinity) knobHeld = performance.now(); const o = e.target.closest('.tc-knob').querySelector('.tc-knob-v'), [, target] = e.target.dataset.dev.split('|'), spec = MOVE_DEVICES[e.target.dataset.dev.split('|')[0]]; const v = knobText({ arg: spec ? spec.knob : '', value: +e.target.value }, target); if (o) o.textContent = v; e.target.setAttribute('aria-valuetext', v); if (spec) setGraphArg(e.target.closest('.tc-knob').querySelector('.dgraph'), spec.knob, +e.target.value); clearTimeout(knobTimer); const el = e.target; knobTimer = setTimeout(() => knobSend(el), 400); return; }
+    // (a Mixer fader: its value under it follows the hand, the volume is sent on change, mixer-views D3)
+    if (e.target.dataset.mixVol) { const o = e.target.parentNode.querySelector('.mix-val'); if (o) o.textContent = (+e.target.value).toFixed(2); return; }
     const k = e.target.dataset.opt;
     if (k || (e.target.type === 'range' && e.target.dataset.vsound)) songControlEvent(ctl, e.target, 'input');
     if (e.target.id === 'radio-seed') seedField = e.target.value.trim();
