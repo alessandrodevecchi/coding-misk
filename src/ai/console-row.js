@@ -42,8 +42,8 @@ export function createAskRow({ t, esc, store, getLang, openSettings = () => {}, 
   function paint() {
     paintField();
     const s = status.state;
-    if (s === 'unavailable') return line(`${esc(t(`aiUnavailable:${status.detail || 'device'}`))} <button class="btn small" data-ask-settings>${esc(t('aiSettings'))}</button>`);
-    if (s === 'download') return line(`<button class="btn small" data-ask-download>${esc(t('aiDownload'))}</button> <span class="muted">${esc(t('aiDownloadHint'))}</span>`);
+    if (s === 'unavailable') return line(`${esc(t(`aiUnavailable:${status.detail || 'device'}`))} <button class="btn small" data-ask-settings title="${esc(t('aiSettingsTip'))}">${esc(t('aiSettings'))}</button>`);
+    if (s === 'download') return line(`<button class="btn small" data-ask-download title="${esc(t('aiDownloadHint'))}">${esc(t('aiDownload'))}</button> <span class="muted">${esc(t('aiDownloadHint'))}</span>`);
     if (s === 'downloading') { const p = engine() && engine().progress; return line(`${esc(t('aiDownloading', { p: p ?? 0 }))} <progress max="100" value="${p ?? 0}"></progress>`); }
     if (busy) return line(`<span class="muted">${esc(t('aiThinking'))}</span>`);
     if (!last) { answer.hidden = true; answer.innerHTML = ''; return; }
@@ -122,9 +122,9 @@ export function createAskRow({ t, esc, store, getLang, openSettings = () => {}, 
     if (!open) return;
     const s = settings();
     menu.innerHTML = `<div class="ask-menu-row"><span class="lbl">${esc(t('aiEngineLbl'))}</span> ${esc(t('aiEngine:nano'))}</div>
-      <div class="ask-menu-row" role="group" aria-label="${esc(t('aiMode'))}">${['now', 'ask'].map(m => `<button class="chip small" data-ask-mode="${m}" aria-pressed="${s.apply === m}">${esc(t(`aiMode:${m}`))}</button>`).join('')}</div>
+      <div class="ask-menu-row" role="group" aria-label="${esc(t('aiMode'))}">${['now', 'ask'].map(m => `<button class="chip small" data-ask-mode="${m}" aria-pressed="${s.apply === m}" title="${esc(t('aiModeHint'))}">${esc(t(`aiMode:${m}`))}</button>`).join('')}</div>
       <p class="muted small">${esc(t('aiModeHint'))}</p>
-      <div class="ask-menu-row"><button class="btn small" data-ask-sent${lastSent ? '' : ' disabled'}>${esc(t('aiWhatSent'))}</button><button class="btn small" data-ask-settings>${esc(t('aiSettings'))}</button></div>
+      <div class="ask-menu-row"><button class="btn small" data-ask-sent${lastSent ? '' : ' disabled'} title="${esc(t('aiWhatSentTip'))}">${esc(t('aiWhatSent'))}</button><button class="btn small" data-ask-settings title="${esc(t('aiSettingsTip'))}">${esc(t('aiSettings'))}</button></div>
       <pre class="ask-sent" hidden></pre>`;
   }
 
