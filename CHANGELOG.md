@@ -10,7 +10,9 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 - Decode: level B writes a held chord section with a Pump or a filter LFO whose rate, phase and depth are measured from the file, when the original's chords move that way.
 - Decode: level B writes a volume Path on the chords where a held pad fades in or out.
 - Decode: level B writes a gate over two bars on held chords that dip every two bars, and a Pump that climbs back faster when the original's dip does.
-
+- Compose: each rack device shows as one row with its switch, name, a small live graph, its main control and drawn icons; its details hold the large graph, the other values and the code.
+- Compose: the rack remembers which devices are open per song and track, opens a device just added and has Open all and Close all.
+- Compose: a main control for every rack device with values (for example Envelope sustain, filter cutoff, Echo count).
 - Compose: a live graph on every rack device card that follows the device's values; movement devices show a playhead that follows the song while it plays.
 - Compose: steps of the Rhythmic gate can be opened or closed by clicking its graph.
 - Compose: movement map behind an info button on the rack, with when to pick a Gate, a Path or a Pump.
@@ -153,6 +155,8 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 
 ### Changed
 
+- Compose: an empty rack takes one line, and the movement map is shorter, in two columns.
+- Compose: a movement device's large graph moved from under its knob into the device's details.
 - Compose: the Path card draws its path as a graph, the written line dashed and the line after Strength solid.
 - Radio console: the saved patterns panel sits under the Mixer and is hidden at first.
 - Radio console: the I key rolls a new sound in the open track card, or opens the lead track's card.

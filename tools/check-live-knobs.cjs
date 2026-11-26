@@ -1,5 +1,5 @@
 // Live knobs in the browser (sound-modulation D16, #95). Compose: a pad of luci-rosse gets an LFO and a Path; each card's
-// main knob comes first with the drawn mark and no "Live" text; turned while the song plays it writes the device's value
+// main knob is the control of its compact row (rack-compact) with the drawn mark and no "Live" text; turned while the song plays it writes the device's value
 // into the song, the code follows, the song keeps playing with no evaluation error; the Path's Strength redraws its
 // curve. Radio: a Classic radio song, a melodic track's card, New sound until the waiting sound brings a movement
 // device, the Movement row on its bar with one knob per device, a turn queued on the next bar and heard there (the
@@ -44,8 +44,8 @@ const shot = async (page, name, el = null) => { if (!shots) return; if (el) awai
   let r = await rack(), li0 = r.findIndex(d => d.device === 'lfo');
   check(li0 >= 0, 'an LFO on the pad');
   const card = i => `${P} [data-dev="${i}"]`;
-  const first = await page.$eval(`${card(li0)} .dev-args > .ctrl`, x => ({ knob: x.classList.contains('dev-knob'), mark: !!x.querySelector('.dev-mark svg'), text: x.textContent, title: x.title })).catch(() => null);
-  check(first && first.knob && first.mark && !/\bLive\b/.test(first.text), 'the LFO card: the depth knob first, the drawn mark, no "Live" text', JSON.stringify(first));
+  const first = await page.$eval(`${card(li0)} .dev-row .dev-main`, x => ({ knob: x.classList.contains('dev-knob'), mark: !!x.querySelector('.dev-mark svg'), text: x.textContent, title: x.title, arg: (x.querySelector('input') || {}).dataset.devArg })).catch(() => null);
+  check(first && first.knob && first.mark && first.arg === `${li0}:depth` && !/\bLive\b/.test(first.text), 'the LFO row (rack-compact): the depth knob as its main control, the drawn mark, no "Live" text', JSON.stringify(first));
   await page.click('#play').catch(() => {}); await sleep(3500);
   check((await ed()).started, 'Compose plays');
   const turn = async (sel, v) => { await page.$eval(sel, (x, v) => { x.value = String(v); x.dispatchEvent(new Event('input', { bubbles: true })); }, v); };
@@ -64,8 +64,8 @@ const shot = async (page, name, el = null) => { if (!shots) return; if (el) awai
   await add('path');
   r = await rack(); const pi = r.findIndex(d => d.device === 'path');
   check(pi >= 0, 'a Path on the pad');
-  const pf = await page.$eval(`${card(pi)} .dev-args > .ctrl`, x => ({ knob: x.classList.contains('dev-knob'), mark: !!x.querySelector('.dev-mark svg'), id: (x.querySelector('input') || {}).dataset.devArg })).catch(() => null);
-  check(pf && pf.knob && pf.mark && pf.id === `${pi}:amount`, 'the Path card: the Strength knob first, with the mark', JSON.stringify(pf));
+  const pf = await page.$eval(`${card(pi)} .dev-row .dev-main`, x => ({ knob: x.classList.contains('dev-knob'), mark: !!x.querySelector('.dev-mark svg'), id: (x.querySelector('input') || {}).dataset.devArg })).catch(() => null);
+  check(pf && pf.knob && pf.mark && pf.id === `${pi}:amount`, 'the Path row: the Strength knob as its main control, with the mark', JSON.stringify(pf));
   const curve0 = await page.$eval(`${card(pi)} [data-dev-graph] .dg-curve`, x => x.getAttribute("d")).catch(() => '');
   const code0 = (await ed()).code;
   await turn(`${card(pi)} .dev-knob input`, 0.5); await sleep(700);
