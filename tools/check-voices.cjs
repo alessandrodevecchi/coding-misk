@@ -142,7 +142,7 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
   await page.selectOption(`#track-panel [data-ptrk="${ti}"] [data-set="speaker"]`, 'fred'); await sleep(600);
   check(await page.$eval('[data-vsound="narrator:speaker"]', s => s.value) === 'fred', 'panel to group: the speaker Fred picked in the panel shows in the group');
   { const o = await page.$eval('[data-vsound="narrator:speaker"]', s => [...s.options].map(x => x.value + '=' + x.textContent));
-    check(o.join() === '=Default (Samantha),albert=Albert,fred=Fred,junior=Junior,kathy=Kathy', 'English speakers (real-voices): the default voice, Albert, Fred, Junior and Kathy, no note', o.join()); }
+    check(o.join() === '=Default (Samantha),albert=Albert,fred=Fred,junior=Junior,kathy=Kathy,siri4=Siri 4 (Italian only: Samantha speaks in English)', 'English speakers (real-voices): the default voice, Albert, Fred, Junior and Kathy, then siri4 with its Italian-only note', o.join()); }
   // (voice-style-combos D6: a style not allowed for the speaker carries a mark and a tip in both pickers, stays selectable,
   // and the marks follow the speaker)
   { await setCombos(page, { format: 1, en: { fred: ['clear', 'radio'] } });
@@ -344,7 +344,7 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
   // (real-voices: every speaker stays selectable in Italian, with the note that Alice speaks for it; choosing Fred keeps
   // fred in the song)
   { const o = await page.$eval('[data-vsound="narrator:speaker"]', s => [...s.options].map(x => x.value + '=' + x.textContent));
-    check(o[0] === '=Predefinita (Alice)' && o.length === 5 && o.slice(1).every(x => /\(solo inglese: in italiano parla Alice\)$/.test(x)) && o[2] === 'fred=Fred (solo inglese: in italiano parla Alice)', 'Italian speakers: each English-only speaker with the note that Alice speaks in Italian', o.join(' | '));
+    check(o[0] === '=Predefinita (Alice)' && o.length === 6 && o[5] === 'siri4=Siri 4' && o.slice(1, 5).every(x => /\(solo inglese: in italiano parla Alice\)$/.test(x)) && o[2] === 'fred=Fred (solo inglese: in italiano parla Alice)', 'Italian speakers: each English-only speaker with the note that Alice speaks in Italian, siri4 without it', o.join(' | '));
   }
   const addTxt = await page.evaluate(() => { const b = document.querySelector('#live-vinst [data-vinst-add]'); return b ? b.textContent : ''; });
   check(addTxt === 'Aggiungi Voce: traccia', 'Italian: Aggiungi Voce: traccia', addTxt);
