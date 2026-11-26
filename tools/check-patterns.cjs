@@ -7,6 +7,7 @@
 // Usage: PLAYWRIGHT_CORE=... PORT=5173 node tools/check-patterns.cjs [shots-dir] [--row]   (dev server on PORT, default 5173;
 // --row runs only the pattern row of Compose, after-tests-oct28 D9)
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+const { pickUi } = require('./ui-menu.cjs');
 const fs = require('node:fs'), path = require('node:path');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let failed = 0;
@@ -371,11 +372,11 @@ const shot = (page, name) => (shots ? page.screenshot({ path: path.join(shots, n
   check(ro.length === left.length && ro.every(p => p.type && p.pattern && p.styles.length), 'the radio reads the saved patterns', `${ro.length} of ${left.length}`);
 
   // hardware theme and phone
-  await page.click('[data-uitheme="hw"]'); await sleep(400);
+  await pickUi(page, 'hw'); await sleep(400);
   await lab('pattern'); await kind('grooves'); await sel('b:grooves/breakbeat');
   await page.$eval('#patterns .pn-detail', el => el.scrollIntoView({ block: 'start' }));
   await shot(page, 'patterns-hw.png');
-  await page.click('[data-uitheme="neon"]'); await sleep(300);
+  await pickUi(page, 'neon'); await sleep(300);
   await page.setViewportSize({ width: 390, height: 900 }); await sleep(500);
   await lab('pattern'); await kind('melodies'); await sel('b:melodies/neon');
   const sw = await page.evaluate(() => document.documentElement.scrollWidth);

@@ -20,6 +20,7 @@
 // light index, with fake folders in the origin private file system.
 // Needs ffmpeg. Usage: PLAYWRIGHT_CORE=... [PORT=5173] node tools/check-decode.cjs [shots-dir] [--long] [--full] [--refine] [--library]   (dev server)
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+const { pickUi, pickLang } = require('./ui-menu.cjs');
 const fs = require('node:fs'), path = require('node:path'), { execFileSync } = require('node:child_process');
 const { exportTestSongs, DIR } = require('./decode-export.cjs');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -148,7 +149,7 @@ const ff = args => execFileSync('ffmpeg', ['-v', 'error', '-y', ...args]);
   async function levelB() {
     if (shots) fs.mkdirSync(shots, { recursive: true });
     const pic = async name => { if (shots) await page.screenshot({ path: path.join(shots, `${name}.png`), fullPage: false }); };
-    const theme = async t => { await page.click(`[data-uitheme="${t}"]`).catch(() => {}); await sleep(1200); };
+    const theme = async t => { await pickUi(page, t).catch(() => {}); await sleep(1200); };
     const { TEST_SONGS, truthOf } = await import('./decode-songs.mjs');
     const LONGW = wavs['decode-test-long'], truth = truthOf(TEST_SONGS.find(x => x.id === 'decode-test-long'));
     check(essentiaReqs.length === 0, 'level A never downloads Essentia.js (no request before Full)', essentiaReqs.join(' '));
@@ -315,7 +316,7 @@ const ff = args => execFileSync('ffmpeg', ['-v', 'error', '-y', ...args]);
   async function exportsB() {
     if (shots) fs.mkdirSync(shots, { recursive: true });
     const pic = async name => { if (shots) await page.screenshot({ path: path.join(shots, `${name}.png`), fullPage: false }); };
-    const theme = async t => { await page.click(`[data-uitheme="${t}"]`).catch(() => {}); await sleep(1200); };
+    const theme = async t => { await pickUi(page, t).catch(() => {}); await sleep(1200); };
     const { filePeak } = require('./output-peak.cjs');
     const LEAD = F('export-lead.wav');
     if (!fs.existsSync(LEAD)) ff(['-f', 'lavfi', '-i', 'sine=f=440:d=1.5:r=48000,volume=4', '-t', '30', '-i', wavs['decode-test-124'], '-filter_complex', '[0:a]aformat=channel_layouts=stereo[a];[1:a]aformat=channel_layouts=stereo[b];[a][b]concat=n=2:v=0:a=1', LEAD]);
@@ -336,7 +337,7 @@ const ff = args => execFileSync('ffmpeg', ['-v', 'error', '-y', ...args]);
     await settings({ 'coding-misk-export-format': 'wav', 'coding-misk-export-speed': 'fast' });
     const got = async (re, ms = 240000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { const d = dls.find(x => re.test(x.suggestedFilename()) && !x.saved); if (d) { d.saved = path.join(FILES, `out-${dls.indexOf(d)}-${d.suggestedFilename()}`); await d.saveAs(d.saved); return d.saved; } await sleep(300); } return null; };
     const slider = v => page.evaluate(v => { const el = document.querySelector('#dc-slider'); el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); }, v);
-    const lang = async l => { await page.click(`[data-lang="${l}"]`); await sleep(300); };
+    const lang = async l => { await pickLang(page, l); await sleep(300); };
     const free = async () => { for (let i = 0; i < 100; i++) { const j = await page.evaluate(() => globalThis.codingMiskExport.job); if (!j) return; await sleep(300); } };
 
     await page.click('[data-tab="decode"]'); await sleep(300);
@@ -526,7 +527,7 @@ const ff = args => execFileSync('ffmpeg', ['-v', 'error', '-y', ...args]);
 
   if (ONLY_B) {
     await page.reload(); await sleep(3000);
-    await page.click('[data-lang="en"]'); await sleep(300);
+    await pickLang(page, 'en'); await sleep(300);
     await page.click('[data-mode="ascolta"]'); await sleep(300);
     await levelB();
     check(!errors.length, 'no page errors', errors.slice(0, 3).join(' | '));
@@ -551,7 +552,7 @@ const ff = args => execFileSync('ffmpeg', ['-v', 'error', '-y', ...args]);
   if (process.argv.includes('--library')) { await browser.close(); library(); console.log(failed ? `${failed} failed` : 'all passed'); process.exit(failed ? 1 : 0); }
   if (ONLY_E) {
     await page.reload(); await sleep(3000);
-    await page.click('[data-lang="en"]'); await sleep(300);
+    await pickLang(page, 'en'); await sleep(300);
     await page.click('[data-mode="ascolta"]'); await sleep(300);
     await exportsB();
     check(!errors.length, 'no page errors', errors.slice(0, 3).join(' | '));
@@ -562,15 +563,15 @@ const ff = args => execFileSync('ffmpeg', ['-v', 'error', '-y', ...args]);
 
   // ---------- 1.1 the tab ----------
   await page.reload(); await sleep(3000);
-  await page.click('[data-lang="en"]'); await sleep(300);
+  await pickLang(page, 'en'); await sleep(300);
   await page.click('[data-mode="ascolta"]'); await sleep(300);
   check((await tabOrder()) === 'Compose,Songs,Decode,Playlists,Radio', 'tab order in English', await tabOrder());
   await page.click('[data-tab="decode"]'); await sleep(400);
   check((await page.innerText('#tab-decode .dc-h')) === 'Track to code', 'page heading "Track to code"');
   check(/decode/.test(await page.innerText('.mode-btn[data-mode="ascolta"] small')), 'the mode subtitle lists the tab');
-  await page.click('[data-lang="it"]'); await sleep(400);
+  await pickLang(page, 'it'); await sleep(400);
   check((await page.innerText('[data-tab="decode"]')).toLowerCase() === 'decodifica' && (await page.innerText('#tab-decode .dc-h')) === 'Da brano a codice', 'Italian: "Decodifica", "Da brano a codice"');
-  await page.click('[data-lang="en"]'); await sleep(300);
+  await pickLang(page, 'en'); await sleep(300);
   await page.reload(); await sleep(3000);
   check(await page.isVisible('#tab-decode'), 'the tab is remembered after a reload');
   check(!!(await page.$('#tab-decode .g-help')), 'the tab has a "?" to its Guide card');
@@ -756,9 +757,9 @@ const ff = args => execFileSync('ffmpeg', ['-v', 'error', '-y', ...args]);
   const pic = async name => { if (shots) await page.screenshot({ path: path.join(shots, `${name}.png`), fullPage: false }); };
   await page.evaluate(() => window.scrollTo(0, 0));
   await pic('fase1-neon');
-  await page.click('[data-uitheme="hw"]').catch(() => {}); await sleep(1500); await pic('fase1-hardware');
-  await page.click('[data-uitheme="light"]').catch(() => {}); await sleep(1500); await pic('fase1-light');
-  await page.click('[data-uitheme="neon"]').catch(() => {}); await sleep(500);
+  await pickUi(page, 'hw').catch(() => {}); await sleep(1500); await pic('fase1-hardware');
+  await pickUi(page, 'light').catch(() => {}); await sleep(1500); await pic('fase1-light');
+  await pickUi(page, 'neon').catch(() => {}); await sleep(500);
   await page.setViewportSize({ width: 400, height: 900 }); await sleep(1200);
   const sw = await page.evaluate(() => document.documentElement.scrollWidth);
   check(sw <= 402, '400 px: the page does not scroll sideways', `${sw}px`);

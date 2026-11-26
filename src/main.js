@@ -126,6 +126,7 @@ import { createGrowthStore } from './live/growth-store.js';
 import GROWTH_HASH from 'virtual:growth-hash';
 import SONG_DURATIONS from './library/song-durations.json';
 import { startHardware } from './hardware.js';
+import { popPanel } from './pop-panel.js';
 import { CW_KEY, CW_VERSION, APP_KINDS_VERSION, widgetSettings, widgetMemory, widgetOptions, linkAnalysers, installWidgetDom, guardEditorRanges, recoverEditor, rollKeys, rollCodeStart, rollSpan, rollLook } from './live/widgets.js';
 import { SW_KEY, SW_VERSION, stageSettings, stageMapping, stageScopeInstruments, layerOn, toggleLayer, FULL_LOOKS } from './visuals/stage-settings.js';
 // the full-screen widget looks (widgets-on-stage D3)
@@ -4725,6 +4726,8 @@ const setUi = v => { uiPick = UIS.includes(v) ? v : 'neon'; store.set('coding-mi
 const setUiFollow = on => { uiFollow = !!on; store.set('coding-misk-ui-follow', uiFollow); applyUi(); };
 if (sysLight.addEventListener) sysLight.addEventListener('change', () => { if (uiFollow) applyUi(); });
 $$('[data-uitheme]').forEach(b => b.addEventListener('click', () => setUi(b.dataset.uitheme)));
+// theme and language in a small panel opened from the top bar (header-menu D2); focus starts on the pressed theme
+popPanel({ button: $('#open-menu'), panel: $('#ui-menu'), close: $('#ui-menu-close'), focus: () => $('#ui-menu [data-uitheme][aria-pressed="true"]') || $('#ui-menu [data-uitheme]') });
 const setLook = l => {
   if (HIDDEN_LOOKS.includes(l)) l = 'palco'; if (!LOOKS.some(([k]) => k === l)) return;
   // the look that keeps drawing while the first video picture loads (stage-video D9)
@@ -4831,11 +4834,10 @@ function syncWidgetsBtn() {
 $('#sw-btn').addEventListener('click', () => { store.set(SW_KEY, stageSettings(toggleLayer(stageSettings(store.get(SW_KEY, null))))); syncWidgetsBtn(); if (settingsPage) settingsPage.render(); });
 // the Oscilloscope look's settings on the stage (oscilloscope-smudge D8): a button shown only with the look, a panel
 // with the same controls as the Settings card; the stage reads the settings each frame, so a change shows on the next
-function oscPanel(open) {
-  const b = $('#osc-btn'), p = $('#osc-panel'); if (!b || !p) return;
-  p.hidden = !open; b.setAttribute('aria-expanded', String(open)); b.setAttribute('aria-pressed', String(open));
-  if (open) { $('#osc-panel-body').innerHTML = oscRows(oscSettings(store.get(OSC_KEY, null)), t); p.dataset.lang = getLang(); oscPanelPlace(); }
-}
+// (the button, Close, Escape and a click outside through the shared panel helper, header-menu D1)
+const oscPop = popPanel({ button: $('#osc-btn'), panel: $('#osc-panel'), close: $('#osc-panel-close'),
+  onOpen: () => { $('#osc-panel-body').innerHTML = oscRows(oscSettings(store.get(OSC_KEY, null)), t, { fader: true }); $('#osc-panel').dataset.lang = getLang(); oscPanelPlace(); } });
+function oscPanel(open) { if (open) oscPop.open(); else oscPop.close(); }
 // the panel starts under the toolbar, wherever its rows end (one row on a desktop, two on a phone, full screen)
 function oscPanelPlace() {
   const p = $('#osc-panel'), row = $('#osc-btn').closest('.hud-row'); if (!p || p.hidden || !row) return;
@@ -4851,12 +4853,8 @@ function syncOscBtn() {
   if (!on && !p.hidden) oscPanel(false);
   else if (!p.hidden && p.dataset.lang !== getLang()) oscPanel(true);
 }
-$('#osc-btn').addEventListener('click', () => oscPanel($('#osc-panel').hidden));
-$('#osc-panel-close').addEventListener('click', () => { oscPanel(false); $('#osc-btn').focus(); });
 for (const ev of ['input', 'change', 'click']) $('#osc-panel-body').addEventListener(ev, e => { if (oscHandle(e, store, 'panel') && ev === 'click') oscSync($('#osc-panel-body'), store); });
 document.addEventListener(OSC_EVENT, e => { if (e.detail && e.detail.from !== 'panel' && !$('#osc-panel').hidden) oscSync($('#osc-panel-body'), store); });
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#osc-panel').hidden) { oscPanel(false); $('#osc-btn').focus(); } });
-document.addEventListener('pointerdown', e => { const p = $('#osc-panel'); if (!p.hidden && !p.contains(e.target) && !$('#osc-btn').contains(e.target)) oscPanel(false); });
 function syncAll() {
   syncTranscript();
   syncWidgetsBtn();

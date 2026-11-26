@@ -2,6 +2,7 @@
 // remembered tab, a link across modes, code and settings in both modes, phone width.
 // Usage: PLAYWRIGHT_CORE=... node tools/check-modes.cjs [shots-dir]   (dev server on :5173)
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+const { pickLang } = require('./ui-menu.cjs');
 const fs = require('node:fs'), path = require('node:path');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let failed = 0;
@@ -102,9 +103,9 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
     if (!(await page.$(`#tab-${tb} .g-help`))) check(false, `the ${tb} tab has a "?"`);
   }
   // Italian names (the English strings had slipped into the Italian ones)
-  await page.click('[data-lang="it"]'); await sleep(400);
+  await pickLang(page, 'it'); await sleep(400);
   check((await page.innerText('[data-tab="artisti"]')).toLowerCase() === 'artisti' && (await page.innerText('[data-tab="stili"]')).toLowerCase() === 'stili', 'Artists and Styles in Italian');
-  await page.click('[data-lang="en"]'); await sleep(300);
+  await pickLang(page, 'en'); await sleep(300);
 
   // phone
   await page.setViewportSize({ width: 390, height: 900 }); await sleep(400);

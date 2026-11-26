@@ -6,6 +6,7 @@
 // the same song and bar (luci-rosse, Crescendo, bar 38, the hook muted by hand), a phone and the Settings card.
 // Usage: PLAYWRIGHT_CORE=... PORT=5173 node tools/check-code-themes.cjs [shots-dir] [--lang it|en] [--no-song]
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+const { pickUi } = require('./ui-menu.cjs');
 const fs = require('node:fs'), path = require('node:path');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let failed = 0;
@@ -90,12 +91,12 @@ const rgb = h => { const m = /^#?([0-9a-f]{6})$/i.exec(h); if (!m) return h; con
 
   // ---------- Automatic follows the app theme, a chosen theme stays; Neon follows the look ----------
   await setTheme({ theme: 'auto' });
-  await page.click('[data-uitheme="hw"]'); await sleep(400);
+  await pickUi(page, 'hw'); await sleep(400);
   s = await state(); check(s.id === 'amber' && s.installed === 'amber', 'Automatic: HW gives Amber, without a reload', s.installed);
   await setTheme({ theme: 'contrast-dark' });
-  await page.click('[data-uitheme="neon"]'); await sleep(300); await page.click('[data-uitheme="hw"]'); await sleep(300);
+  await pickUi(page, 'neon'); await sleep(300); await pickUi(page, 'hw'); await sleep(300);
   s = await state(); check(s.installed === 'contrast-dark', 'a chosen theme stays when the app theme changes', s.installed);
-  await page.click('[data-uitheme="neon"]'); await sleep(300);
+  await pickUi(page, 'neon'); await sleep(300);
   await setTheme({ theme: 'auto' });
   const looks = await CT(() => [...document.querySelectorAll('#looks option')].map(o => o.value).filter(v => v !== 'soul'));
   const pick = async v => { await page.selectOption('#looks', v); await sleep(400); };
@@ -168,14 +169,14 @@ const rgb = h => { const m = /^#?([0-9a-f]{6})$/i.exec(h); if (!m) return h; con
     const P = [['01', 'neon', 'neon-palco', { look: 'palco' }], ['02', 'neon', 'neon-sonar', { look: 'sonar' }], ['03', 'amber', 'ambra-hw', { ui: 'hw' }], ['04', 'terminal', 'terminale'], ['05', 'contrast-dark', 'alto-contrasto-scuro'], ['06', 'contrast-light', 'chiaro-alto-contrasto'],
       ['07', 'strudelTheme', 'strudel-strudelTheme'], ['08', 'teletext', 'strudel-teletext'], ['09', 'blackscreen', 'strudel-blackscreen'], ['10', 'whitescreen', 'strudel-whitescreen'], ['10b', 'bluescreen', 'strudel-bluescreen']];
     for (const [n, id, name, o = {}] of P) {
-      await page.click(`[data-uitheme="${o.ui || 'neon'}"]`); await sleep(200);
+      await pickUi(page, o.ui || 'neon'); await sleep(200);
       await pick(o.look || 'palco');
       await setTheme({ theme: id });
       await CT(async () => { try { await document.querySelector('strudel-editor').editor.evaluate(false); } catch (e) {} document.querySelector('#edhost').scrollTop = 0; });
       await sleep(900);
       await page.locator('.codecol').screenshot({ path: path.join(shots, `fatto-${n}-${name}.png`) });
     }
-    await page.click('[data-uitheme="neon"]'); await sleep(200);
+    await pickUi(page, 'neon'); await sleep(200);
     await setTheme({ theme: 'auto', dim: false }); await sleep(400);
     await page.locator('.codecol').screenshot({ path: path.join(shots, 'fatto-12-neon-righe-mute-non-attenuate.png') });
     await setTheme({ dim: true });

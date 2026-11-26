@@ -10,6 +10,7 @@
 // folders in the origin private file system), track (the Decode track video), session (the session video).
 // Usage: PORT=5311 PLAYWRIGHT_CORE=... node tools/check-stage-video.cjs [shots-dir] [--only look,renders,…] [--json out]
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+const { pickUi } = require('./ui-menu.cjs');
 const fs = require('node:fs'), path = require('node:path'), { execFileSync } = require('node:child_process');
 const { tapOutput, outputPeak } = require('./output-peak.cjs');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -151,7 +152,7 @@ const play = async page => { if (!(await page.evaluate(() => document.querySelec
     const renders = await page.evaluate(() => [...document.querySelectorAll('#renders option')].map(o => o.value));
     const times = {};
     for (const ui of ['neon', 'hw', 'light']) {
-      await page.click(`[data-uitheme="${ui}"]`); await sleep(400);
+      await pickUi(page, ui); await sleep(400);
       for (const r of renders) {
         await page.selectOption('#renders', r); await sleep(r === 'normal' ? 600 : 900);
         const s = await S(page);
@@ -161,7 +162,7 @@ const play = async page => { if (!(await page.evaluate(() => document.querySelec
       }
     }
     // 9:16: the stage drawn into a vertical video target, shown fitted
-    await page.click('[data-uitheme="neon"]'); await sleep(300);
+    await pickUi(page, 'neon'); await sleep(300);
     for (const r of ['normal', 'led', 'ascii']) {
       await page.selectOption('#renders', r); await sleep(300);
       await page.evaluate(() => globalThis.codingMiskVisuals.setTarget({ w: 1080, h: 1920 })); await sleep(900);

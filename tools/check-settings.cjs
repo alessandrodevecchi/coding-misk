@@ -3,6 +3,7 @@
 // (radio-chooser-versions), backup export and import, reset.
 // Usage: PLAYWRIGHT_CORE=... PORT=5173 node tools/check-settings.cjs [shots-dir]   (dev server on PORT, default 5173)
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+const { pickUi } = require('./ui-menu.cjs');
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let failed = 0;
@@ -40,7 +41,7 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
   const ui = () => page.evaluate(() => ({ ui: document.documentElement.dataset.ui, scheme: getComputedStyle(document.documentElement).colorScheme, saved: JSON.parse(localStorage.getItem('coding-misk-ui')), follow: JSON.parse(localStorage.getItem('coding-misk-ui-follow')) }));
   await page.click('#tab-impostazioni [data-set-ui="light"]'); await sleep(200);
   let u = await ui();
-  check(u.ui === 'light' && u.scheme === 'light' && u.saved === 'light' && (await page.getAttribute('[data-uitheme="light"]', 'aria-pressed')) === 'true', 'light theme from the settings, light colour scheme, top bar button lit', JSON.stringify(u));
+  check(u.ui === 'light' && u.scheme === 'light' && u.saved === 'light' && (await page.getAttribute('#ui-menu [data-uitheme="light"]', 'aria-pressed')) === 'true', 'light theme from the settings, light colour scheme, the menu\'s button lit', JSON.stringify(u));
   await page.emulateMedia({ colorScheme: 'dark' });
   await page.click('#tab-impostazioni [data-set-ui-follow="1"]'); await sleep(200);
   u = await ui();
@@ -49,7 +50,7 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
   check((await ui()).ui === 'light', 'Follow the system: the system turns light, the app follows');
   await page.reload(); await sleep(2500);
   check((await ui()).ui === 'light', 'Follow the system kept after a reload');
-  await page.click('[data-uitheme="hw"]'); await sleep(200);
+  await pickUi(page, 'hw'); await sleep(200);
   u = await ui();
   check(u.ui === 'hw' && u.follow === false, 'a theme button turns Follow the system off', JSON.stringify(u));
   await page.emulateMedia({ colorScheme: null });
@@ -59,7 +60,51 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
   await page.click('#tab-impostazioni [data-set-lang="it"]'); await sleep(300);
   check(/Impostazioni|Aspetto/.test(await page.innerText('#tab-impostazioni')), 'language from the settings', lang0);
   await page.click('#tab-impostazioni [data-set-lang="en"]'); await sleep(300);
-  check(await page.isVisible('[data-uitheme="hw"]') && await page.isVisible('[data-lang="it"]'), 'theme and language stay in the top bar');
+
+  // the theme and language menu (header-menu): no segments in the top bar, a button with a drawn icon opens a panel
+  check(!(await page.isVisible('.bar .transport .langs')), 'no theme or language segment left in the top bar');
+  const btn = await page.evaluate(() => { const b = document.querySelector('#open-menu'), g = document.querySelector('#open-settings').getBoundingClientRect(), r = b.getBoundingClientRect();
+    return { svg: !!b.querySelector('svg'), emoji: /\p{Extended_Pictographic}/u.test(b.textContent), name: b.getAttribute('aria-label'), exp: b.getAttribute('aria-expanded'), beforeGear: r.right <= g.left, sameHeight: Math.abs(r.height - g.height) < 1 }; });
+  check(btn.svg && !btn.emoji && btn.name === 'Theme and language' && btn.exp === 'false' && btn.beforeGear && btn.sameHeight && await page.isHidden('#ui-menu'), 'the menu button: drawn icon, named, before the gear, as tall as it, closed', JSON.stringify(btn));
+  await page.click('#open-menu'); await sleep(200);
+  const box = await page.evaluate(() => { const r = document.querySelector('#ui-menu').getBoundingClientRect(), bar = document.querySelector('.bar').getBoundingClientRect();
+    return { inside: r.left >= 0 && r.right <= innerWidth, under: r.top >= bar.bottom - 8, focus: !!document.activeElement.closest('#ui-menu'), exp: document.querySelector('#open-menu').getAttribute('aria-expanded') }; });
+  check(await page.isVisible('#ui-menu [data-uitheme="light"]') && await page.isVisible('#ui-menu [data-lang="it"]') && box.inside && box.under && box.focus && box.exp === 'true', 'the button opens the panel with Theme and Language under the bar, focus inside', JSON.stringify(box));
+  await page.click('#ui-menu [data-uitheme="light"]'); await sleep(200);
+  u = await ui();
+  check(u.ui === 'light' && u.saved === 'light' && await page.isVisible('#ui-menu') && (await page.getAttribute('#ui-menu [data-uitheme="light"]', 'aria-pressed')) === 'true', 'LIGHT from the menu: applied at once, stored, the panel stays open', JSON.stringify(u));
+  if (shots) await page.screenshot({ path: path.join(shots, 'menu-light.png'), clip: { x: 0, y: 0, width: 1300, height: 340 } });
+  await page.click('#ui-menu [data-lang="it"]'); await sleep(300);
+  check((await page.innerText('#ui-menu')).includes('Tema e lingua') && (await page.evaluate(() => localStorage.getItem('coding-misk-lang'))) === 'it' && await page.isVisible('#ui-menu'), 'IT from the menu: the page in Italian at once, stored');
+  await page.click('#ui-menu [data-lang="en"]'); await sleep(300);
+  await page.keyboard.press('Escape'); await sleep(150);
+  check(await page.isHidden('#ui-menu') && (await page.evaluate(() => document.activeElement.id)) === 'open-menu' && (await page.getAttribute('#open-menu', 'aria-expanded')) === 'false', 'Escape closes the panel, focus back on the button');
+  await page.click('#open-menu'); await sleep(150); await page.mouse.click(600, 700); await sleep(150);
+  check(await page.isHidden('#ui-menu'), 'a click outside closes the panel');
+  await page.click('#open-menu'); await sleep(150); await page.click('#ui-menu-close'); await sleep(150);
+  check(await page.isHidden('#ui-menu'), 'Close closes the panel');
+  // the keyboard alone: Enter opens, Tab moves inside, Enter picks; the app's focus ring
+  await page.focus('#open-menu'); await page.keyboard.press('Enter'); await sleep(150);
+  const k1 = await page.evaluate(() => document.activeElement.dataset.uitheme);
+  await page.keyboard.press('Shift+Tab'); await sleep(50);
+  const ring = await page.evaluate(() => { const a = document.activeElement, cs = getComputedStyle(a); return { ui: a.dataset.uitheme, outline: cs.outlineStyle, color: cs.outlineColor, a2: getComputedStyle(document.documentElement).getPropertyValue('--a2').trim() }; });
+  await page.keyboard.press('Enter'); await sleep(200);
+  u = await ui();
+  check(k1 === 'light' && ring.ui === 'hw' && ring.outline === 'solid' && u.ui === 'hw', 'keyboard: Enter opens on the pressed theme, Shift+Tab moves, Enter picks HW, focus ring shown', JSON.stringify({ k1, ring, ui: u.ui }));
+  await page.keyboard.press('Escape'); await sleep(100);
+  // a reload starts light with no dark flash: the theme is set before the app's scripts run
+  await pickUi(page, 'light');
+  await page.addInitScript(() => { document.addEventListener('readystatechange', () => { if (document.readyState === 'interactive') globalThis.__uiAtParse = document.documentElement.dataset.ui || 'none'; }); });
+  await page.reload(); await sleep(2500);
+  check((await page.evaluate(() => globalThis.__uiAtParse)) === 'light', 'a reload starts light before the app runs (no flash)', await page.evaluate(() => globalThis.__uiAtParse));
+  // 390 px: the panel across the bar, inside the window
+  await page.setViewportSize({ width: 390, height: 844 }); await sleep(300);
+  await page.click('#open-menu'); await sleep(200);
+  const ph = await page.evaluate(() => { const r = document.querySelector('#ui-menu').getBoundingClientRect(); return { left: r.left, right: innerWidth - r.right, over: document.documentElement.scrollWidth > innerWidth }; });
+  check(ph.left >= 4 && ph.right >= 4 && !ph.over, 'at 390 px the panel fits the window, no sideways scroll', JSON.stringify(ph));
+  if (shots) await page.screenshot({ path: path.join(shots, 'menu-390.png'), clip: { x: 0, y: 0, width: 390, height: 360 } });
+  await page.keyboard.press('Escape'); await page.setViewportSize({ width: 1300, height: 1100 }); await pickUi(page, 'neon'); await sleep(300);
+  if (!(await page.isVisible('#tab-impostazioni'))) { await page.click('#open-settings'); await sleep(300); }
 
   // radio defaults and export format
   await page.selectOption('#tab-impostazioni [data-radio-opt="transition"]', 'morph'); await sleep(100);
