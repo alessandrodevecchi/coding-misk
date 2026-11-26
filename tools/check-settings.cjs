@@ -285,6 +285,26 @@ const NOT_OPTIONS = ['set-phrases/Space of the samples', 'set-video/Texts on sta
     await page.click('[data-g-show="code-over"]'); await sleep(900);
     x = await idx();
     check(!(await page.evaluate(() => document.querySelector('#tab-impostazioni').hidden)) && x.current === 'stage' && await page.isVisible('#set-code-over'), 'the Guide\'s Show me opens Settings on the Stage section', `${x.current}`);
+    // the language changed from outside while Settings show (the top bar, or wherever the app's language keys are):
+    // every text of the page changes without reopening, the section, the search and the scroll stay
+    {
+      await nav('stage');
+      await page.evaluate(() => window.scrollTo(0, document.querySelector('#set-stage-widgets').getBoundingClientRect().top + window.scrollY - 200)); await sleep(200);
+      const y0 = await page.evaluate(() => window.scrollY);
+      const pick = l => page.evaluate(x => { const b = [...document.querySelectorAll(`[data-lang="${x}"]`)][0]; if (b) b.click(); return !!b; }, l);
+      const txt = () => page.evaluate(() => ({ nav: document.querySelector('[data-set-nav="stage"] .set-nav-name').textContent, title: document.querySelector('#set-title').textContent, count: document.querySelector('#set-count').textContent, hint: document.querySelector('#set-sec-hint').textContent, ph: document.querySelector('#set-q').placeholder, card: document.querySelector('#set-stage-render h3').textContent, cur: document.querySelector('[data-set-nav][aria-current="true"]')?.dataset.setNav, open: !document.querySelector('#tab-impostazioni').hidden, y: window.scrollY }));
+      const had = await pick('it'); await sleep(500);
+      let L = await txt();
+      check(had && L.open && L.nav === 'Palco' && L.title === 'Palco' && /opzioni/.test(L.count) && /palco/i.test(L.hint) && L.ph === 'Cerca un\'opzione…' && L.card === 'Render del palco' && L.cur === 'stage', 'the language changed while Settings show: index, heading, counts, hint, search and cards in Italian at once', JSON.stringify(L));
+      check(Math.abs(L.y - y0) < 4, 'the scroll stays where it was', `${y0} → ${L.y}`);
+      await page.fill('#set-q', 'oscill'); await sleep(250);
+      const res0 = await page.evaluate(() => [...document.querySelectorAll('[data-set-sec]')].filter(s => !s.hidden).map(s => s.dataset.setSec).join());
+      await pick('en'); await sleep(500);
+      L = await txt();
+      const q = await page.inputValue('#set-q'), res = await page.evaluate(() => [...document.querySelectorAll('[data-set-sec]')].filter(s => !s.hidden).map(s => s.dataset.setSec).join());
+      check(L.title === 'Results' && q === 'oscill' && res.includes('stage') && res === res0 && L.ph === 'Search an option…', 'with a search open, the language change keeps the search and its results', `${L.title} ${q} ${res0} → ${res}`);
+      await page.press('#set-q', 'Escape'); await sleep(200);
+    }
     // a phone: the list first, a section in its place, Sections back
     const ph = await (await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })).newPage();
     ph.on('pageerror', e => errors.push(e.message));
