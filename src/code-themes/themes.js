@@ -17,7 +17,7 @@ export const MUTED_TEXT = 0.55;
 
 // Automatic (D4): one table keyed by the app theme (`data-ui`). `light` is the hook for the light app theme
 // (`light-theme`, built after this change): setting data-ui="light" is enough for the code to follow.
-export const AUTO = { neon: 'neon', hw: 'amber', light: 'contrast-light' };
+export const AUTO = { neon: 'neon', hw: 'amber', light: 'contrast-light', alu: 'alu' };
 export const autoTheme = ui => AUTO[ui] || AUTO.neon;
 
 // fonts (D5): all loaded by the Google Fonts stylesheet in index.html, except the system monospace. scale: VT323 is
@@ -128,6 +128,13 @@ const OWN = {
     method: '#ffffff', punct: '#d6d6d6', caret: '#ffe500', selection: 'rgba(255, 255, 255, 0.3)', gutter: '#bdbdbd', outline: '#ffffff', flash: 'rgba(255, 229, 0, 0.3)', line: '#5a5a5a',
     widget: { ink: '#ffffff', a1: '#ffe500', a2: '#5ce1ff', muted: '#9e9e9e' },
   },
+  // the ALU app theme's screen (theme-alu D6): black glass, light text, the four role colours (blue labels, green
+  // strings, orange numbers), the same in ALU's light and dark variants
+  alu: {
+    bg: '#0a0a0a', text: '#d9d9d3', comment: '#8f8f89', string: '#2fd083', number: '#ff6a2b', label: '#4d94ff', keyword: '#4d94ff', variable: '#4d94ff',
+    method: '#bdbdb7', punct: '#a5a59f', caret: '#ff6a2b', selection: 'rgba(240, 240, 234, 0.22)', gutter: '#6b6b66', outline: '#f0f0ea', flash: 'rgba(255, 106, 43, 0.28)', line: '#2c2c2a',
+    widget: { ink: '#f0f0ea', a1: '#ff6a2b', a2: '#4d94ff', muted: '#8f8f89' },
+  },
   // white ground: never reads the app tokens, so it stays readable with any light app theme (light-theme)
   'contrast-light': {
     light: true,
@@ -176,8 +183,9 @@ const STRUDEL = {
 const NAMES = {
   neon: { en: 'Neon', it: 'Neon' }, amber: { en: 'Amber', it: 'Ambra' }, terminal: { en: 'Terminal', it: 'Terminale' },
   'contrast-dark': { en: 'High contrast dark', it: 'Alto contrasto scuro' }, 'contrast-light': { en: 'Light high contrast', it: 'Chiaro alto contrasto' },
+  alu: { en: 'Alu', it: 'Alu' },
 };
-export const OWN_IDS = ['neon', 'amber', 'terminal', 'contrast-dark', 'contrast-light'];
+export const OWN_IDS = ['neon', 'amber', 'terminal', 'contrast-dark', 'contrast-light', 'alu'];
 export const STRUDEL_IDS = Object.keys(STRUDEL);
 export const THEMES = Object.fromEntries([
   ...OWN_IDS.map(id => [id, { id, kind: 'own', name: NAMES[id], light: !!(OWN[id] && OWN[id].light), roles: OWN[id] || null }]),

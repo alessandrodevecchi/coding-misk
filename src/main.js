@@ -2,6 +2,7 @@ import '@strudel/repl';
 import { DENSITY_KEY, densityOf } from './visuals/density.js';
 import './style.css';
 import './theme-light.css';
+import './theme-alu.css';
 import { ideaCode } from './music.js';
 import { ideaRows } from './song/ideas.js';
 import { METERS, meterSteps, fitSteps, channelSteps, GUITAR_TYPES, GUITAR_PATTERNS, HARMONIES, KEYS, PROGS, WAVES, MOVES, BASS, ARPS, HOOKS, MODES, VOWELS, PADS, TEXTURES, TEX_RHYTHMS, KITS, ROWS, GROOVES, LOOKS, PICK_LOOKS, HIDDEN_LOOKS, RENDERS, DEFAULT, withVisuals, chordName } from './music.js';
@@ -4715,16 +4716,22 @@ $('#track-panel').addEventListener('click', e => {
 // tema dell'interfaccia: neon (predefinito), chiaro (light-theme: una variante chiara del neon, il palco resta scuro)
 // o hardware con manopole, display e LED. "Segui il sistema" (spento di base) sceglie chiaro o neon dalla preferenza
 // del sistema; premere un tema lo spegne.
-const UIS = ['neon', 'light', 'hw'];
+const UIS = ['neon', 'light', 'hw', 'alu'];
 let uiPick = store.get('coding-misk-ui', 'neon'); if (!UIS.includes(uiPick)) uiPick = 'neon';
 let uiFollow = store.get('coding-misk-ui-follow', false) === true;
+// theme-alu D1: ALU's variant, stored apart from the theme: light (default), dark or system
+const ALU_TONES = ['light', 'dark', 'system'];
+let aluTone = store.get('coding-misk-ui-alu', 'light'); if (!ALU_TONES.includes(aluTone)) aluTone = 'light';
 const sysLight = globalThis.matchMedia ? matchMedia('(prefers-color-scheme: light)') : { matches: false };
 const resolveUi = () => (uiFollow ? (sysLight.matches ? 'light' : 'neon') : uiPick);
+const aluDark = () => aluTone === 'dark' || (aluTone === 'system' && !sysLight.matches);
 let ui = resolveUi();
 const applyUi = () => { ui = resolveUi(); syncAll(); if (globalThis.codingMiskSoulDisplay) globalThis.codingMiskSoulDisplay.themeChanged(); };
 const setUi = v => { uiPick = UIS.includes(v) ? v : 'neon'; store.set('coding-misk-ui', uiPick); if (uiFollow) { uiFollow = false; store.set('coding-misk-ui-follow', false); } applyUi(); };
 const setUiFollow = on => { uiFollow = !!on; store.set('coding-misk-ui-follow', uiFollow); applyUi(); };
-if (sysLight.addEventListener) sysLight.addEventListener('change', () => { if (uiFollow) applyUi(); });
+const setAluTone = v => { aluTone = ALU_TONES.includes(v) ? v : 'light'; store.set('coding-misk-ui-alu', aluTone); applyUi(); };
+if (sysLight.addEventListener) sysLight.addEventListener('change', () => { if (uiFollow || (ui === 'alu' && aluTone === 'system')) applyUi(); });
+$$('[data-alu-tone]').forEach(b => b.addEventListener('click', () => setAluTone(b.dataset.aluTone)));
 $$('[data-uitheme]').forEach(b => b.addEventListener('click', () => setUi(b.dataset.uitheme)));
 // theme and language in a small panel opened from the top bar (header-menu D2); focus starts on the pressed theme
 popPanel({ button: $('#open-menu'), panel: $('#ui-menu'), close: $('#ui-menu-close'), focus: () => $('#ui-menu [data-uitheme][aria-pressed="true"]') || $('#ui-menu [data-uitheme]') });
@@ -4865,7 +4872,10 @@ function syncAll() {
   // the soul shows in the visual menu, locked until the Soul display is plugged into the stage
   { const o = $('#looks option[value="soul"]'); if (o) { o.disabled = !soulOverride; o.innerHTML = soulOverride ? esc(t('soulLook')) : `${esc(t('soulLook'))} ${LOCK}`; o.title = soulOverride ? '' : t('soulLockedHint'); } }
   document.documentElement.dataset.ui = ui;
+  if (ui === 'alu' && aluDark()) document.documentElement.dataset.alu = 'dark'; else delete document.documentElement.dataset.alu;
   $$('[data-uitheme]').forEach(b => b.setAttribute('aria-pressed', ui === b.dataset.uitheme));
+  $$('[data-alu-tone]').forEach(b => b.setAttribute('aria-pressed', aluTone === b.dataset.aluTone));
+  { const r = $('#ui-menu-alu'); if (r) r.hidden = ui !== 'alu'; }
   syncSectionFields();
   syncTrackPanel();
   $('#looks').value = soulOverride ? 'soul' : look;
@@ -6162,7 +6172,7 @@ settingsPage = createSettings({ root: $('#tab-impostazioni'), t, tx, esc, store,
     },
     // texts on stage (spoken-text-on-stage D7)
     setCaptions: f => setCaptions(f), capsSkipNext: v => (v === undefined ? capsSkipNext : (capsSkipNext = !!v)),
-    ui: () => ui, setUi: v => setUi(v), uiFollow: () => uiFollow, setUiFollow: on => setUiFollow(on), lang: () => getLang(), setLang: l => changeLang(l),
+    ui: () => ui, setUi: v => setUi(v), uiFollow: () => uiFollow, setUiFollow: on => setUiFollow(on), aluTone: () => aluTone, setAluTone: v => setAluTone(v), lang: () => getLang(), setLang: l => changeLang(l),
     // code themes (code-themes D6): the settings, a change, and the theme Automatic uses now
     codeTheme: { settings: () => codeThemes.settings(), set: patch => codeThemes.set(patch), autoName: l => codeThemes.autoName(l), get current() { return codeThemes.current; } },
     volume: () => volume, setVolume: v => setVolume(v),
