@@ -33,8 +33,9 @@ const stamp = (o, fresh = false) => { if (fresh || !o.created) o.created = today
 import { validateSong } from './song/validate.js';
 import { cropCode } from './song/crop.js';
 import { FORMAT, VERSION, SETTING_FIELDS, SOUND_FIELDS, SECTION_DEFAULTS, VISUALS, VOICE_DEFAULT, VOICE_STYLES, styleOf, fromScenes, clipState } from './song/format.js';
-import { DEVICES, deviceArgs, newDevice, choiceLabel } from './song/rack.js';
-import { MOVE_TYPES, MOVE_MAX, SWEEP_DEFAULTS, PATH_PRESETS, pathPreset, pathPoints, pathSpan, pathAt } from './song/movement.js';
+import { DEVICES, deviceArgs, newDevice, choiceLabel, deviceFits } from './song/rack.js';
+import { renderDeviceGraph, tickGraphs, gateStepAt, gateToggled, rackMapHtml, INFO_ICON } from './widgets/device-graphs.js';
+import { MOVE_TYPES, MOVE_MAX, SWEEP_DEFAULTS, PATH_PRESETS, pathPreset, pathPoints } from './song/movement.js';
 import { guardDuck } from './sounds/duck-guard.js';
 import { createRadio, usableRecipes } from './radio/radio.js';
 import { inventStyle } from './endless/style-maker.js';
@@ -105,7 +106,7 @@ import { createLiveLink } from './live/link.js';
 import { tempoClock } from './render/tempo.js';
 import { createSoulScene } from './soul/scene.js';
 import { createSoulDisplay } from './soul/display.js';
-import { FOLLOW, LOCK, DICE, REVERT, BIN, COMPOSE, RHYTHM, NOTES, LISTEN, KEEP, RESET_CONFIG, GROWING, FLASK, STOP, POWER, PLUS, CHEVRON, EYE_CLOSED, EYE_HALF, EYE_OPEN } from './icons.js';
+import { FOLLOW, LOCK, DICE, REVERT, BIN, COMPOSE, RHYTHM, NOTES, LISTEN, KEEP, RESET_CONFIG, GROWING, FLASK, STOP, POWER, PLUS, CHEVRON, EYE_CLOSED, EYE_HALF, EYE_OPEN, KNOB_LIVE } from './icons.js';
 import { createPreview, previewOrbit } from './player/preview.js';
 import { createPatternsTab } from './library/patterns-tab.js';
 import { patternStore, savedFromTrack, fallbackStyles, addToSong as addPatternToSong, kindOfPreset, forRadio, soundKey, PATTERN_TYPES, KIND_DEFAULTS, KIND_TYPE, loopSong } from './library/patterns.js';
@@ -3962,41 +3963,45 @@ function deviceHtml(d, i, tr) {
   // a movement device (sound-modulation): its main knob first, always shown and larger, heard from the next note; the
   // from and to of a Sweep take the range of its target
   const args = spec.knob ? [...spec.args.filter(x => x[0] === spec.knob), ...spec.args.filter(x => x[0] !== spec.knob)].map(x => { const r = spec.argRange && spec.argRange(x[0], a); return r ? [x[0], x[1], x[2], ...r] : x; }) : spec.args;
+  // the device's graph (rack-graphs D3): under the main knob of a movement device, first for the others; drawn by syncRack
+  const graph = `<div class="dgraph dgraph-card${d.device === 'gate' ? ' dgraph-gate' : ''}" data-dev-graph="${i}" data-dg-size="card"${d.device === 'gate' ? ` title="${esc(t('gateGraphTip'))}"` : ''}></div>`;
   return `<div class="device${d.on === false ? ' off' : ''}" data-dev="${i}">
     <div class="dev-head"><button class="led" data-dev-on="${i}" aria-pressed="${d.on !== false}" aria-label="${esc(t('onoff', { name: tx(spec.label) }))}"></button>
       <b>${esc(tx(spec.label))}</b><code data-dev-code="${i}"></code>
       <span class="dev-tools"><button class="mini" data-dev-move="${i}:-1" ${i === 0 ? 'disabled' : ''} aria-label="${esc(t('moveUp'))}">▲</button><button class="mini" data-dev-move="${i}:1" ${i === n - 1 ? 'disabled' : ''} aria-label="${esc(t('moveDown'))}">▼</button><button class="mini" data-dev-del="${i}" aria-label="${esc(t('remove'))}">✕</button></span></div>
-    ${d.device === 'path' ? pathCardHtml(d, i, tr) : args.length ? `<div class="dev-args">${args.map(([name, kind, , lo, hi, step], k) => kind === 'steps'
+    ${d.device === 'path' ? pathCardHtml(d, i, tr, graph) : `<div class="dev-args">${spec.knob ? '' : graph}${args.map(([name, kind, , lo, hi, step], k) => (kind === 'steps'
       // a Gate's pattern (sound-modulation D13): 16 toggles in the pattern editor's step row and a menu of presets
       ? `<div class="ctrl dev-steps"><div class="row"><label class="lbl" for="dev-${i}-${name}">${esc(t('arg_' + name))}</label><select id="dev-${i}-${name}" data-dev-preset="${i}:${name}"><option value="">${esc(t('gatePreset'))}</option>${Object.entries(lo).map(([v, l]) => `<option value="${v}"${v === a[name] ? ' selected' : ''}>${esc(l[getLang()] || l.en)}</option>`).join('')}</select></div><div class="steps">${String(a[name]).split('').map((c, j) => `<button class="step" data-g="${Math.floor(j / 4)}" data-dev-step="${i}:${name}:${j}" aria-pressed="${c === 'x'}" aria-label="${esc(t('gateStep', { n: j + 1 }))}"></button>`).join('')}</div></div>`
       : kind === 'choice'
       ? `<div class="ctrl"><label class="lbl" for="dev-${i}-${name}">${esc(t('arg_' + name))}</label><select id="dev-${i}-${name}" data-dev-arg="${i}:${name}">${lo.map(v => `<option value="${v}"${v === a[name] ? ' selected' : ''}>${esc(args[k][4] ? choiceLabel(args[k], v, getLang()) : devValue(name, v))}</option>`).join('')}</select></div>`
-      : `<div class="ctrl${spec.knob === name ? ' dev-knob' : ''}"${spec.knob === name ? ` title="${esc(t('moveKnobTip'))}"` : name === 'phase' ? ` title="${esc(t(d.device === 'pump' ? 'phaseTipPump' : d.device === 'gate' ? 'phaseTipGate' : 'phaseTip'))}"` : ''}><div class="row"><label class="lbl" for="dev-${i}-${name}">${esc(t('arg_' + name))}</label><output data-dev-out="${i}:${name}"></output></div><input type="range" id="dev-${i}-${name}" data-dev-arg="${i}:${name}" min="${lo}" max="${hi}" step="${step}" value="${a[name]}"></div>`).join('')}</div>` : ''}
+      : `<div class="ctrl${spec.knob === name ? ' dev-knob' : ''}"${spec.knob === name ? ` title="${esc(t('moveKnobTip'))}"` : name === 'phase' ? ` title="${esc(t(d.device === 'pump' ? 'phaseTipPump' : d.device === 'gate' ? 'phaseTipGate' : 'phaseTip'))}"` : ''}><div class="row"><label class="lbl" for="dev-${i}-${name}">${spec.knob === name ? `<span class="dev-mark">${KNOB_LIVE}</span>` : ''}${esc(t('arg_' + name))}</label><output data-dev-out="${i}:${name}"></output></div><input type="range" id="dev-${i}-${name}" data-dev-arg="${i}:${name}" min="${lo}" max="${hi}" step="${step}" value="${a[name]}"></div>`) + (spec.knob === name ? graph : '')).join('')}</div>`}
   </div>`;
 }
 // a Path's card (sound-modulation D14): read-only, its target, points, bars and a small drawn curve, and presets that
 // replace it; editing the points by hand comes with the knobs
 const trackSpan = tr => { const sp = (tr.clips || []).map(c => spanOf(tr, c)); return sp.length ? [Math.min(...sp.map(x => x.s)), Math.max(...sp.map(x => x.e))] : [0, songBars()]; };
-function pathCardHtml(d, i, tr) {
-  const spec = DEVICES.path, a = deviceArgs(d), pts = pathPoints(a), [lo, hi] = pathSpan(pts), total = Math.max(songBars(), 1);
+function pathCardHtml(d, i, tr, graph = '') {
+  const spec = DEVICES.path, a = deviceArgs(d), pts = pathPoints(a);
   const tgt = choiceLabel(spec.args[0], a.target, getLang()), smooth = choiceLabel(spec.args[2], a.smooth, getLang());
-  const W = 240, H = 40, x = b => (b / total * W).toFixed(1), y = v => (H - 3 - (hi > lo ? (v - lo) / (hi - lo) : 0.5) * (H - 6)).toFixed(1);
-  // the curve over the whole song: the first value before the first point, the last after the last, steps or lines
-  const xs = [...new Set([0, ...pts.flatMap(p => (a.smooth === 'step' ? [p[0] - 1e-6, p[0]] : [p[0]])), total])].filter(b => b >= 0 && b <= total).sort((p, q) => p - q);
-  const line = pts.length ? xs.map(b => `${x(b)},${y(pathAt(pts, b, a.smooth))}`).join(' ') : '';
-  const fmt = v => (a.target === 'filter' || a.target === 'hpf' ? `${Math.round(v)} Hz` : String(Math.round(v * 100) / 100));
+  // (the curve is the device's graph since rack-graphs: as written dashed, as the Strength knob makes it solid)
+  // the Strength knob (live knobs D16): how strongly the path moves, 1 as written
   return `<div class="dev-args dev-path">
+    <div class="ctrl dev-knob" title="${esc(t('moveKnobTip'))}"><div class="row"><label class="lbl" for="dev-${i}-amount"><span class="dev-mark">${KNOB_LIVE}</span>${esc(t('arg_pathAmount'))}</label><output data-dev-out="${i}:amount"></output></div><input type="range" id="dev-${i}-amount" data-dev-arg="${i}:amount" min="0" max="2" step="0.05" value="${a.amount}"></div>
+    ${graph}
     <div class="ctrl"><label class="lbl" for="dev-${i}-ppreset">${esc(t('pathPresetLbl'))}</label><select id="dev-${i}-ppreset" data-dev-ppreset="${i}"><option value="">${esc(t('gatePreset'))}</option>${Object.entries(PATH_PRESETS).map(([k, l]) => `<option value="${k}">${esc(tx(l))}</option>`).join('')}</select></div>
     <p class="dev-path-sum" title="${esc(t('pathReadOnly'))}">${esc(t('pathSummary', { target: tgt, n: pts.length, from: pts.length ? Math.floor(pts[0][0]) + 1 : 1, to: pts.length ? Math.ceil(pts[pts.length - 1][0]) : 1, smooth }))}</p>
-    <svg class="dev-path-curve" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${esc(t('pathCurve', { target: tgt, lo: fmt(lo), hi: fmt(hi) }))}"><rect x="0" y="0" width="${W}" height="${H}" rx="3"></rect>${line ? `<polyline points="${line}"></polyline>` : ''}</svg>
   </div>`;
 }
+// what a device's graph needs from the song (rack-graphs D2): the track type, the song's bars and tempo, where the
+// track's clips start (a Sweep starts with each clip)
+const graphCtx = tr => ({ type: tr.type, bars: Math.max(1, songBars()), bpm: (T.sections[0] && T.sections[0].bpm) || 120, starts: [...new Set((tr.clips || []).map(c => (spanOf(tr, c) || { s: 0 }).s))] });
 function syncRack(tr, host = document) {
   (tr.rack || []).forEach((d, i) => {
     const spec = DEVICES[d.device]; if (!spec) return;
     const a = deviceArgs(d), code = host.querySelector(`[data-dev-code="${i}"]`);
     if (code) code.textContent = spec.code(a, tr.type);
-    for (const [name] of spec.args) { const o = host.querySelector(`[data-dev-out="${i}:${name}"]`); if (o) o.textContent = devValue(name, a[name]); }
+    for (const [name] of spec.args) { const o = host.querySelector(`[data-dev-out="${i}:${name}"]`); if (o) o.textContent = d.device === 'path' && name === 'amount' ? `×${a[name]}` : devValue(name, a[name]); }
+    renderDeviceGraph(host.querySelector(`[data-dev-graph="${i}"]`), d, graphCtx(tr));
   });
 }
 // selezionando una traccia, il suo blocco nel codice viene evidenziato e portato in vista
@@ -4413,9 +4418,10 @@ function panelHtml(ti) {
       <div class="chips"><button class="chip" data-scope="track" aria-pressed="${scope === 'track'}">${t('scopeTrack')}</button><button class="chip" data-scope="section" aria-pressed="${scope === 'section'}" ${focusClip(tr) ? '' : 'disabled'}>${esc(arrMode === 'timeline' && selClip !== null ? t('scopeClip') : t('scopeSection', { name: SEC().name }))}</button></div></div>
     ${diceRow(tr)}
     <div class="ctrls">${tr.type === 'voice' || tr.type === 'spoken' ? vstyleHtml() : ''}${(CONTROLS[tr.type] || []).map(settingHtml).join('')}</div>
-    <div class="tp-rack"><div class="row"><span class="lbl">Rack</span><span class="hint">${t('rackHint')}</span></div>
+    <div class="tp-rack"><div class="row"><span class="lbl">Rack</span><button type="button" class="mini rack-map-btn" data-rack-map aria-expanded="false" aria-label="${esc(t('rackMapBtn'))}" title="${esc(t('rackMapBtn'))}">${INFO_ICON}</button><span class="hint">${t('rackHint')}</span></div>
+      ${rackMapHtml()}
       <div class="rack-list">${(tr.rack || []).map((d, i) => deviceHtml(d, i, tr)).join('') || `<p class="note">${t('noDevices')}</p>`}</div>
-      <div class="rack-add"><select id="rk-type" aria-label="${esc(t('addDevice'))}">${['note', 'sound', ...(MOVE_TYPES.includes(tr.type) ? ['move'] : [])].map(kind => `<optgroup label="${esc(t(kind === 'note' ? 'devNote' : kind === 'move' ? 'devMove' : 'devSound'))}">${Object.entries(DEVICES).filter(([, d]) => d.kind === kind).map(([k, d]) => `<option value="${k}">${esc(tx(d.label))}</option>`).join('')}</optgroup>`).join('')}</select><button class="btn" id="rk-add">${t('addDevice')}</button></div>
+      <div class="rack-add"><select id="rk-type" aria-label="${esc(t('addDevice'))}">${['note', 'sound', ...(MOVE_TYPES.includes(tr.type) ? ['move'] : [])].map(kind => `<optgroup label="${esc(t(kind === 'note' ? 'devNote' : kind === 'move' ? 'devMove' : 'devSound'))}">${Object.entries(DEVICES).filter(([k, d]) => d.kind === kind && deviceFits(k, tr.type)).map(([k, d]) => `<option value="${k}">${esc(tx(d.label))}</option>`).join('')}</optgroup>`).join('')}</select><button class="btn" id="rk-add">${t('addDevice')}</button></div>
     </div>`);
 }
 // the line of a voice instrument's pattern (voice-instrument): how it speaks, its text (own, or drawn from the
@@ -4532,7 +4538,14 @@ function hostTrack(e) {
 $('#track-panel').addEventListener('input', e => {
   if (e.target.dataset.cset) { const [i, key] = e.target.dataset.cset.split(':'); const v = e.target.dataset.cut ? rangeToCut(+e.target.value) : +e.target.value; setSetting(key, v, T.tracks[+i]); changed(); syncSectionRack(); return; }
   if (!hostTrack(e)) return;
-  if (e.target.dataset.devArg && e.target.type === 'range') { const [i, name] = e.target.dataset.devArg.split(':'); curTrack().rack[+i][name] = +e.target.value; changed(); syncRack(curTrack(), e.target.closest('[data-ptrk]')); return; }
+  // a device's slider (a movement device's knob among them, sound-modulation D16): the value at once on the card, the
+  // song compiled again at most every 120 ms while the hand moves, evaluated 150 ms after the last change while playing
+  if (e.target.dataset.devArg && e.target.type === 'range') {
+    const [i, name] = e.target.dataset.devArg.split(':'), tr = curTrack(), d = tr.rack[+i], host = e.target.closest('[data-ptrk]');
+    d[name] = +e.target.value; syncRack(tr, host);
+    if (d.device === 'path' && host) { const box = document.createElement('div'); box.innerHTML = pathCardHtml(d, +i, tr); for (const sel of ['.dev-path-sum']) { const old = host.querySelector(`[data-dev="${i}"] ${sel}`), nw = box.querySelector(sel); if (old && nw) old.replaceWith(nw); } }
+    devArgSoon(); return;
+  }
   const k = e.target.dataset.set;
   if (k) { let v = e.target.value; if (e.target.type === 'range') v = e.target.dataset.cut ? rangeToCut(+v) : +v; setSetting(k, v); changed(); syncTrackPanel(); return; }
   if (role(e.target) === 'tk-name') { curTrack().name = e.target.value; changed(); return; }
@@ -4544,6 +4557,20 @@ $('#track-panel').addEventListener('input', e => {
   if (role(e.target) === 'pt-notes') { const v = e.target.value.trim(); if (!v || /^[-\d~\s[\]<>]+$/.test(v)) editPattern(p => { if (v) p.notes = v; else delete p.notes; }); }
 });
 let codeTimer = 0;
+// changed() for a device's slider: at once, then at most every 120 ms while it moves, and once after the last move
+let devArgAt = 0, devArgTimer = 0;
+function devArgSoon() {
+  clearTimeout(devArgTimer);
+  const wait = 120 - (performance.now() - devArgAt);
+  if (wait <= 0) { devArgAt = performance.now(); changed(); return; }
+  devArgTimer = setTimeout(() => { devArgAt = performance.now(); changed(); }, wait);
+}
+$('#track-panel').addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  const map = e.target.closest('.tp-rack') && e.target.closest('.tp-rack').querySelector('.rack-map:not([hidden])');
+  if (!map) return;
+  map.hidden = true; const btn = map.closest('.tp-rack').querySelector('[data-rack-map]'); btn.setAttribute('aria-expanded', 'false'); btn.focus(); e.stopPropagation();
+});
 $('#track-panel').addEventListener('change', e => {
   if (!hostTrack(e)) return;
   const tr = curTrack(), r = role(e.target);
@@ -4594,8 +4621,31 @@ $('#track-panel').addEventListener('change', e => {
   if (r === 'pt-groove') { const g = GROOVES[e.target.value]; if (g) editPattern(p => { p.rows = Object.fromEntries(Object.entries(g[1]).filter(([, v]) => v.includes('x')).map(([k, v]) => [k, fitSteps(v, meterSteps(secFull().meter))])); }); e.target.value = ''; }
   if (r === 'tk-name' && !tr.name.trim()) { tr.name = t(tr.type); changed(); renderArranger(); }
 });
+// a Gate's step: open or closed; a pattern needs one of each (sound-modulation D13). From the step row or a click on
+// the Gate's graph (rack-graphs D3)
+function gateToggle(tr, i, name, j) {
+  const d = tr.rack[i], next = gateToggled(deviceArgs(d)[name], j);
+  if (!next) { toast(t('gateOneEach')); return; }
+  d[name] = next; changed(); renderTrackPanel();
+}
 $('#track-panel').addEventListener('click', e => {
+  const gg = e.target.closest('.dgraph-gate[data-dev-graph]');
+  if (gg) {
+    if (!hostTrack(e)) return;
+    const tr = curTrack(), i = +gg.dataset.devGraph, j = gateStepAt(gg, e.clientX);
+    if (tr && tr.rack && tr.rack[i] && tr.rack[i].device === 'gate' && j >= 0) gateToggle(tr, i, 'pattern', j);
+    return;
+  }
   const b = e.target.closest('button'); if (!b) return;
+  // the movement map (rack-graphs D4): opens under the rack's title, Escape or × closes it
+  if (b.dataset.rackMap !== undefined || b.dataset.rackMapClose !== undefined) {
+    const rack = b.closest('.tp-rack'), map = rack && rack.querySelector('.rack-map'), btn = rack && rack.querySelector('[data-rack-map]');
+    if (!map) return;
+    const open = b.dataset.rackMap !== undefined ? map.hidden : false;
+    map.hidden = !open; btn.setAttribute('aria-expanded', String(open));
+    (open ? map.querySelector('[data-rack-map-close]') : btn).focus();
+    return;
+  }
   if (b.dataset.view) { panelView = b.dataset.view; store.set('coding-misk-panel', panelView); renderTrackPanel(); return; }
   if (b.dataset.editTrk !== undefined) { panelView = 'one'; store.set('coding-misk-panel', panelView); tk = +b.dataset.editTrk; editPat = null; saveDraft(); renderArranger(); renderTrackPanel(); highlightTrack(); return; }
   if (b.dataset.cmute !== undefined) { const x = T.tracks[+b.dataset.cmute]; x.mute = !x.mute || undefined; changed(); renderTrackPanel(); return; }
@@ -4637,13 +4687,7 @@ $('#track-panel').addEventListener('click', e => {
     }
     tr.rack = [...(tr.rack || []), newDevice(kind)]; changed(); renderTrackPanel(); return;
   }
-  if (b.dataset.devStep !== undefined) {
-    // a Gate's step: open or closed; a pattern needs one of each (sound-modulation D13)
-    const [i, name, j] = b.dataset.devStep.split(':'), d = tr.rack[+i], cur = String(deviceArgs(d)[name]).split('');
-    cur[+j] = cur[+j] === 'x' ? '.' : 'x';
-    if (!cur.includes('x') || !cur.includes('.')) { toast(t('gateOneEach')); return; }
-    d[name] = cur.join(''); changed(); renderTrackPanel(); return;
-  }
+  if (b.dataset.devStep !== undefined) { const [i, name, j] = b.dataset.devStep.split(':'); return gateToggle(tr, +i, name, +j); }
   if (b.dataset.devOn !== undefined) { const d = tr.rack[+b.dataset.devOn]; if (d.on === false) delete d.on; else d.on = false; changed(); renderTrackPanel(); return; }
   if (b.dataset.devDel !== undefined) { tr.rack.splice(+b.dataset.devDel, 1); if (!tr.rack.length) delete tr.rack; changed(); renderTrackPanel(); return; }
   if (b.dataset.devMove) { const [i, d] = b.dataset.devMove.split(':').map(Number), j = i + d; if (j < 0 || j >= tr.rack.length) return; [tr.rack[i], tr.rack[j]] = [tr.rack[j], tr.rack[i]]; changed(); renderTrackPanel(); return; }
@@ -5440,6 +5484,9 @@ try {
 const songsTab = $('#tab-brani');
 (function transport() {
   requestAnimationFrame(transport);
+  // the device graphs' playheads (rack-graphs D2): the song's bar while it plays (the radio's cards take off their
+  // song's start), still when stopped
+  try { tickGraphs(isPlaying() && !seeking ? sched().now() : null); } catch (e) {}
   applyMaster();
   applyVolume();
   if (decodeTab) decodeTab.frame();

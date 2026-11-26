@@ -42,14 +42,17 @@ Steps 1 and 2 of #95, then the devices' knobs as a later phase. Depends on #94 (
 
 ## 6. Knobs (later phase, after section 8, the owner's go and the UI review)
 
-The path engine (section 8) carries the recorded gesture (design D15); this section adds only the knob and its live offset.
+The path engine (section 8) carries the recorded gesture (design D15); this section adds only the knob and its live offset. Step 5 of #95 (D16) builds the set-value knobs first: 6.3a, 6.6a, 6.8.
 
+- [x] 6.3a Compose card (D16): the main knob of every movement device (Sweep `to`, LFO, Pump and Gate `depth`, Path `amount`) first and larger, the drawn "acts while playing" mark (`src/icons.js`, no "Live" text), heard from the next note through the 150 ms re-evaluation; Path `amount` in the writer, the validator and `docs/SONG-FORMAT.md`.
+- [x] 6.6a Radio console (D16): the Movement row of the track card, one compact knob per movement device of the track at the next bar (at most two), the `knob` command on the next bar (a listener's rack step, a newer move replacing a queued one), disabled while paused or when the track does not play; `src/radio/radio.js`, `src/radio/track-card.js`, `src/endless/steering.js`, `src/style.css`.
+- [x] 6.8 `npm run check:live-knobs` (no browser): a knob edits the song's device, the code follows, Path `amount` 1 compiles byte for byte as before, the `knob` command on radio songs (next bar, nothing before, replay, kept by a later command, why not), the Movement row's HTML (knobs, labels, disabled), no `[object Object]`, `null` or `undefined` in the listener's code comments; `tools/check-live-knobs.cjs` in the browser (Compose and radio, pictures).
 - [ ] 6.1 Validator: a knob's gesture as the device's `path` in the format of D14 (two movement devices per track, 256 points) (D1, D15).
 - [ ] 6.2 Live bus driver in `src/sounds/`: one `ConstantSourceNode` per Sweep or LFO on buses 9 and up carrying the hand's offset from the set value (0 when untouched), reconnected after every `reset()`; `.bmod({ b: N, c, da })` in the writer; Pump through `ref()`.
-- [ ] 6.3 Compose card: the main knob as the first row of every movement device's card (Sweep opening, LFO depth, Pump depth), starting at the set value, the drawn "acts at once" mark (`src/icons.js`, no "Live" text), the record dot, the gesture saved as a path and replayed by the engine, hand wins (D7, D8, D15); both themes, hardware knob, 400 px.
+- [ ] 6.3 Compose card, second step: the record dot, the gesture saved as a path and replayed by the engine, hand wins (D7, D8, D15); the knob acting inside a note through 6.2.
 - [ ] 6.4 Export: nothing beyond section 8 (the gesture is a path); check that the live bus is never part of an export or of copied code.
 - [ ] 6.5 Code: `knob(n)` with the editor's slider widget (check the transpiler's widget hook; else an app code widget in `src/widgets/app-widgets.js`).
-- [ ] 6.6 Radio console: knobs in the Movement row of the track card (`console-track-card`, design D6) of a track that plays a movement device, at most two, acting while the song plays, never recorded (`src/radio/radio.js`, `src/style.css`); no knob in the Parts row.
+- [ ] 6.6 Radio console, second step: the Movement row's knobs acting inside the note through 6.2, never recorded.
 - [ ] 6.7 Browser check: untouched knob leaves the sound as set, knob moves a held note, Stop, Play and re-evaluation, gesture replay, fast against real-time export, copied code in plain Strudel, radio row and no path saved from the radio; guide and knowledge; owner tests 8-9.
 
 ## 7. Movement parameters (second step: phase, volume and pitch, Gate)

@@ -344,9 +344,9 @@ const busModel = (haps, sec) => {
   };
   return t => notes.reduce((acc, n) => acc + n.g * env(n, t), 0);
 };
-await check('Path device: defaults, labels, six targets, no knob; the card preview evaluates', async () => {
+await check('Path device: defaults, labels, six targets, the Strength knob (amount, D16); the card preview evaluates', async () => {
   assert(DEVICES.path && DEVICES.path.kind === 'move' && MOVE_DEVICES.path.label.it === 'Percorso', 'device');
-  assert(JSON.stringify(deviceArgs({ device: 'path' })) === JSON.stringify({ target: 'filter', points: [], smooth: 'linear' }), JSON.stringify(deviceArgs({ device: 'path' })));
+  assert(JSON.stringify(deviceArgs({ device: 'path' })) === JSON.stringify({ target: 'filter', points: [], smooth: 'linear', amount: 1 }) && MOVE_DEVICES.path.knob === 'amount', JSON.stringify(deviceArgs({ device: 'path' })));
   assert(MOVE_DEVICES.path.args[0][3].join() === 'filter,hpf,volume,room,delay,pan', 'targets');
   for (const target of ['filter', 'hpf', 'volume', 'room', 'delay', 'pan']) await hapsOf(`note("c e g").s("sawtooth").postgain(.5)${movePreview({ device: 'path', target, points: [[0, target === 'filter' || target === 'hpf' ? 400 : 0], [4, target === 'filter' || target === 'hpf' ? 3000 : 1]] }, 'pad')}`, 0, 1);
 });

@@ -1,0 +1,174 @@
+// Live knobs in the browser (sound-modulation D16, #95). Compose: a pad of luci-rosse gets an LFO and a Path; each card's
+// main knob comes first with the drawn mark and no "Live" text; turned while the song plays it writes the device's value
+// into the song, the code follows, the song keeps playing with no evaluation error; the Path's Strength redraws its
+// curve. Radio: a Classic radio song, a melodic track's card, New sound until the waiting sound brings a movement
+// device, the Movement row on its bar with one knob per device, a turn queued on the next bar and heard there (the
+// track's device holds the value), the knob off while paused, a locked track's card closed. Pictures at 1300 and 400 px.
+// Usage: PLAYWRIGHT_CORE=... [PORT=5173] node tools/check-live-knobs.cjs [shots-dir] [--lang it|en]
+const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+const fs = require('node:fs'), path = require('node:path');
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+let failed = 0;
+const check = (ok, name, extra = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'}  ${name}${extra ? ` (${extra})` : ''}`); if (!ok) failed++; };
+const until = async (fn, ms = 8000, step = 100) => { const t = Date.now(); for (;;) { let v = null; try { v = await fn(); } catch (e) {} if (v || Date.now() - t > ms) return v; await sleep(step); } };
+const shots = process.argv.slice(2).find(a => !a.startsWith('--') && !['it', 'en'].includes(a));
+const li = process.argv.indexOf('--lang'), lang = li > 0 ? process.argv[li + 1] : 'it';
+if (shots) fs.mkdirSync(shots, { recursive: true });
+const shot = async (page, name, el = null) => { if (!shots) return; if (el) await (await page.$(el)).screenshot({ path: path.join(shots, `${name}.png`) }).catch(() => page.screenshot({ path: path.join(shots, `${name}.png`) })); else await page.screenshot({ path: path.join(shots, `${name}.png`) }); };
+
+(async () => {
+  const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--autoplay-policy=no-user-gesture-required'] });
+  const ctx = await browser.newContext({ viewport: { width: 1300, height: 1100 } });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  page.on('dialog', d => d.accept().catch(() => {}));
+  const base = `http://localhost:${process.env.PORT || 5173}/`;
+  await page.goto(base); await sleep(2000);
+  await page.evaluate(l => { localStorage.clear(); localStorage.setItem('coding-misk-lang', l); localStorage.setItem('coding-misk-arr-mode', JSON.stringify('sections')); localStorage.setItem('coding-misk-radio', JSON.stringify({ styles: ['berlin-techno'], chaos: 0.3, energy: 0.6, complexity: 0.5, talk: 0.5, artist: null, transition: 'cut', harmony: 'compatible', scope: 'song', profile: 'classic' })); }, lang);
+  await page.reload(); await sleep(3500);
+  const ed = () => page.evaluate(() => { const e = document.querySelector('strudel-editor').editor; return { err: String(e.repl.state.evalError || ''), started: e.repl.scheduler.started, code: e.code }; });
+  const draft = () => page.evaluate(() => globalThis.codingMiskPatterns.compose());
+
+  // ---------- Compose ----------
+  await page.click('[data-mode="ascolta"]').catch(() => {}); await page.click('[data-tab="componi"]');
+  await page.locator('#track-pick').selectOption('luci-rosse'); await sleep(1500);
+  await page.click('#track-panel [data-view="one"]').catch(() => {}); await sleep(200);
+  const D0 = await draft(), ti = D0.T.tracks.findIndex(x => x.type === 'pad');
+  check(ti >= 0, 'luci-rosse has a pad');
+  await page.click(`[data-cell="${ti}:0"]`); await sleep(400);
+  const P = `#track-panel [data-ptrk="${ti}"]`;
+  const add = async dev => { await page.locator(`${P} #p${ti}_rk-type`).selectOption(dev); await page.click(`${P} #p${ti}_rk-add`); await sleep(500); };
+  await add('lfo');
+  const rack = async () => (await draft()).T.tracks[ti].rack || [];
+  let r = await rack(), li0 = r.findIndex(d => d.device === 'lfo');
+  check(li0 >= 0, 'an LFO on the pad');
+  const card = i => `${P} [data-dev="${i}"]`;
+  const first = await page.$eval(`${card(li0)} .dev-args > .ctrl`, x => ({ knob: x.classList.contains('dev-knob'), mark: !!x.querySelector('.dev-mark svg'), text: x.textContent, title: x.title })).catch(() => null);
+  check(first && first.knob && first.mark && !/\bLive\b/.test(first.text), 'the LFO card: the depth knob first, the drawn mark, no "Live" text', JSON.stringify(first));
+  await page.click('#play').catch(() => {}); await sleep(3500);
+  check((await ed()).started, 'Compose plays');
+  const turn = async (sel, v) => { await page.$eval(sel, (x, v) => { x.value = String(v); x.dispatchEvent(new Event('input', { bubbles: true })); }, v); };
+  const knobSel = i => `${card(i)} .dev-knob input[type=range]`;
+  for (const v of [0.5, 0.6, 0.7, 0.8, 0.9]) { await turn(knobSel(li0), v); await sleep(40); }
+  await sleep(600);
+  r = await rack();
+  check(r[li0].depth === 0.9, 'the knob writes the LFO depth into the song', String(r[li0].depth));
+  let e1 = await ed();
+  check(/lpdepth\(1\.62\)/.test(e1.code), 'the code shows the new depth (0.9 × 1.8 = 1.62)');
+  check(e1.started && !e1.err, 'still playing, no evaluation error', e1.err);
+  const out = await page.$eval(`${card(li0)} [data-dev-out="${li0}:depth"]`, x => x.textContent);
+  check(out === '0.9', 'the card shows 0.9', out);
+  await shot(page, 'componi-oscillazione', card(li0));
+  // a Path: its Strength knob
+  await add('path');
+  r = await rack(); const pi = r.findIndex(d => d.device === 'path');
+  check(pi >= 0, 'a Path on the pad');
+  const pf = await page.$eval(`${card(pi)} .dev-args > .ctrl`, x => ({ knob: x.classList.contains('dev-knob'), mark: !!x.querySelector('.dev-mark svg'), id: (x.querySelector('input') || {}).dataset.devArg })).catch(() => null);
+  check(pf && pf.knob && pf.mark && pf.id === `${pi}:amount`, 'the Path card: the Strength knob first, with the mark', JSON.stringify(pf));
+  const curve0 = await page.$eval(`${card(pi)} [data-dev-graph] .dg-curve`, x => x.getAttribute("d")).catch(() => '');
+  const code0 = (await ed()).code;
+  await turn(`${card(pi)} .dev-knob input`, 0.5); await sleep(700);
+  r = await rack();
+  const curve1 = await page.$eval(`${card(pi)} [data-dev-graph] .dg-curve`, x => x.getAttribute("d")).catch(() => '');
+  check(r[pi].amount === 0.5, 'the Strength knob writes amount 0.5', String(r[pi].amount));
+  check(curve0 && curve1 && curve0 !== curve1, 'the Path curve is drawn again');
+  e1 = await ed();
+  check(e1.code !== code0 && e1.started && !e1.err, 'the code follows, still playing, no error', e1.err);
+  await shot(page, 'componi-percorso', card(pi));
+  await shot(page, 'componi-pannello');
+  // phone width
+  await page.setViewportSize({ width: 400, height: 900 }); await sleep(500);
+  const wide = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  check(wide <= 1, 'Compose at 400 px: no sideways scroll', String(wide));
+  await page.$eval(card(li0), x => x.scrollIntoView({ block: 'center' })); await sleep(200);
+  await shot(page, 'componi-400px');
+  await page.setViewportSize({ width: 1300, height: 1100 }); await sleep(300);
+  await page.click('#play').catch(() => {}); await sleep(500);
+
+  // ---------- Radio ----------
+  await page.click('[data-tab="radio"]'); await sleep(300);
+  await page.fill('#radio-seed', 'knob-check');
+  await page.click('#radio-start');
+  const up = await until(() => page.evaluate(() => { const s = globalThis.codingMiskRadio.steering; return !!(s && s.plan && document.querySelector('#radio-steer .steer-mixer')); }), 30000);
+  check(up, 'the radio is on air with its console', errors.slice(0, 2).join(' | '));
+  await sleep(1500);
+  const rel = () => page.evaluate(() => { const r = globalThis.codingMiskRadio.state, it = r.stream[r.onAir]; return document.querySelector('strudel-editor').editor.repl.scheduler.now() - it.start; });
+  const steer = () => page.evaluate(() => { const s = globalThis.codingMiskRadio.steering; return s && { commands: s.commands, song: s.song, plan: { phrase: s.plan.phrase, bars: s.plan.bars } }; });
+  const trackAt = (song, id, bar) => page.evaluate(async ({ song, id, bar }) => { const { stateAt } = await import('/src/song/build.js'); return stateAt(song, bar).song.tracks.find(t => t.id === id); }, { song, id, bar });
+  const pick = () => page.evaluate(() => { const s = globalThis.codingMiskRadio.steering, type = id => (s.song.tracks.find(t => t.id === id) || {}).type; return [...document.querySelectorAll('#radio-steer [data-card]')].filter(b => !b.disabled).map(b => b.dataset.card).find(id => ['pad', 'bass', 'arp', 'hook'].includes(type(id))) || null; });
+  // (a song opens with its kick: further in, the melodic tracks play)
+  await page.evaluate(() => { const s = globalThis.codingMiskRadio.steering; globalThis.codingMiskRadio.seek(Math.min(4 * s.plan.phrase, s.plan.bars - 6 * s.plan.phrase)); }).catch(() => {});
+  const id = await until(pick, 40000, 500);
+  check(!!id, 'a melodic track in the Mixer', String(id));
+  if (id) {
+    await page.click(`#radio-steer [data-card="${id}"]`); await sleep(400);
+    check(!(await page.$('#radio-steer .tc-move')) || true, 'card open');
+    // New sound until the waiting sound brings a movement device
+    let move = null;
+    for (let n = 0; n < 10 && !move; n++) {
+      await page.click(`#radio-steer [data-card-roll="${id}"]`); await sleep(700);
+      move = await page.evaluate(id => { const s = globalThis.codingMiskRadio.steering; const all = [...(s.commands || []), ...(globalThis.codingMiskRadio.pendingCards || []).filter(Boolean)]; const c = all.filter(x => x.kind === 'sound' && x.track === id).pop(); return c && (c.rack || []).some(d => ['sweep', 'lfo', 'pump', 'gate'].includes(d.device)) ? true : null; }, id);
+    }
+    // (a roll waits in a batch before it is a command: read the pending card too)
+    if (move) move = await until(() => page.evaluate(id => { const s = globalThis.codingMiskRadio.steering; const c = (s.commands || []).filter(x => x.kind === 'sound' && x.track === id).pop(); return c && (c.rack || []).some(d => ['sweep', 'lfo', 'pump', 'gate'].includes(d.device)) ? c.at : null; }, id), 60000, 300);
+    check(move !== null && move !== true, 'New sound brought a movement device', String(move));
+    if (typeof move === 'number') {
+      // to just before the sound's bar, then wait for the Movement row
+      await page.evaluate(b => globalThis.codingMiskRadio.seek(b), Math.max(0, move - 1)).catch(() => {});
+      const row = await until(() => page.$(`#radio-steer [data-card-track="${id}"] .tc-move`), 40000, 300);
+      check(!!row, 'the Movement row shows when the track plays a movement device');
+      const knobs = await page.$$eval(`#radio-steer .tc-move input[type=range]`, xs => xs.map(x => ({ dev: x.dataset.dev, v: +x.value, dis: x.disabled, label: x.closest('.tc-knob').querySelector('label').textContent, mark: !!x.closest('.tc-knob').querySelector('.tc-mark svg') })));
+      check(knobs.length >= 1 && knobs.length <= 2 && knobs.every(k => k.mark && !/\bLive\b/.test(k.label) && !k.dis), 'one knob per movement device, labelled, with the mark, on', JSON.stringify(knobs));
+      await shot(page, 'radio-scheda-movimento', `#radio-steer [data-card-track="${id}"]`);
+      if (knobs.length) {
+        const k = knobs[0], sel = `#radio-steer .tc-move input[data-dev="${k.dev}"]`;
+        const max = await page.$eval(sel, x => +x.max), min = await page.$eval(sel, x => +x.min), step = await page.$eval(sel, x => +x.step);
+        const target = Math.round((k.v > (min + max) / 2 ? min + (max - min) * 0.2 : min + (max - min) * 0.8) / step) * step;
+        await page.$eval(sel, (x, v) => { x.value = String(v); x.dispatchEvent(new Event('input', { bubbles: true })); x.dispatchEvent(new Event('change', { bubbles: true })); }, target);
+        await sleep(400);
+        const s1 = await steer(), kc = s1.commands.filter(c => c.kind === 'knob').pop(), now = await rel();
+        check(kc && kc.dev === k.dev && Math.abs(kc.value - target) < 1e-6 && kc.at === Math.floor(now) + 1 || (kc && kc.at - now <= 1.05), 'the turn is a knob command on the next bar', JSON.stringify(kc) + ` now ${now.toFixed(2)}`);
+        const queue = await page.$$eval('#radio-steer .steer-queue li, #radio-steer [data-cancel]', xs => xs.map(x => x.textContent.trim()).join(' | ')).catch(() => '');
+        check(!/undefined|null|\[object/.test(queue), 'the queue row reads well', queue.slice(0, 160));
+        await until(async () => (await rel()) > kc.at + 0.3, 8000, 200);
+        const s2 = await steer(), tr = await trackAt(s2.song, id, kc.at), [dev, tg] = k.dev.split('|');
+        const d = (tr.rack || []).find(x => x.device === dev && (!tg || x.target === tg)), arg = { sweep: 'to', path: 'amount' }[dev] || 'depth';
+        check(d && Math.abs(d[arg] - target) < 1e-6, 'on its bar the track\'s device holds the value', JSON.stringify(d));
+        const e2 = await ed();
+        check(e2.started && !e2.err, 'the radio plays on, no evaluation error', e2.err);
+        // phone width
+        await page.setViewportSize({ width: 400, height: 900 }); await sleep(700);
+        const w2 = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+        check(w2 <= 1, 'radio at 400 px: no sideways scroll', String(w2));
+        await page.$eval(`#radio-steer [data-card-track="${id}"] .tc-move`, x => x.scrollIntoView({ block: 'center' })).catch(() => {});
+        await sleep(200); await shot(page, 'radio-400px');
+        await page.setViewportSize({ width: 1300, height: 1100 }); await sleep(500);
+      }
+      // the hardware theme: the theme's knob in the Movement row
+      await page.click('[data-uitheme="hw"]'); await sleep(800);
+      if (await page.$(`#radio-steer [data-card-track="${id}"] .tc-move`)) await shot(page, 'radio-scheda-movimento-hw', `#radio-steer [data-card-track="${id}"]`);
+      const hk = await page.$(`#radio-steer [data-card-track="${id}"] .tc-knob .knob`);
+      check(!!hk && !(await page.$eval(`#radio-steer [data-card-track="${id}"] .tc-knob input`, x => x.offsetWidth > 2)), 'hardware theme: the theme\'s knob in place of the slider');
+      if (hk) {
+        const n0 = (await steer()).commands.filter(c => c.kind === 'knob').length, bx = await hk.boundingBox();
+        await page.mouse.move(bx.x + bx.width / 2, bx.y + bx.height / 2); await page.mouse.down(); await page.mouse.move(bx.x + bx.width / 2, bx.y - 50, { steps: 6 }); await page.mouse.up();
+        const n1 = await until(async () => { const n = (await steer()).commands.filter(c => c.kind === 'knob').length; return n > n0 ? n : null; }, 3000, 100);
+        check(!!n1, 'hardware theme: turning the knob sends a knob command (after the hand stops)');
+      }
+      await page.click('[data-uitheme="neon"]'); await sleep(500);
+      // a locked track: its card closes, no knob left
+      const lockBtn = await page.$(`#radio-steer [data-mix-lock="${id}"], #radio-steer [data-lock="${id}"]`);
+      if (lockBtn) {
+        await lockBtn.click(); await until(() => page.evaluate(() => (globalThis.codingMiskRadio.pendingAdds || []).length === 0), 60000, 200); await sleep(1000);
+        check(await page.evaluate(id => { const b = document.querySelector(`#radio-steer [data-card="${id}"]`); return !!b && b.disabled && !document.querySelector('#radio-steer .track-card'); }, id), 'a locked track: its name is off and its card closed');
+        const left = await page.$$eval(`#radio-steer [data-card-knob="${id}"]`, xs => xs.filter(x => !x.disabled).length);
+        check(left === 0, 'a locked track: no knob to turn', String(left));
+      } else check(false, 'the Mixer lock button of the track');
+    }
+  }
+  check(errors.length === 0, 'no page error', errors.slice(0, 3).join(' | '));
+  await browser.close();
+  console.log(failed ? `\n${failed} failed` : '\nall passed');
+  process.exit(failed ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });

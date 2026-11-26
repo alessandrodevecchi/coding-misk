@@ -77,9 +77,11 @@ export const MOVE_DEVICES = {
       ['smooth', 'choice', 0.1, [0, 0.1, 0.25, 0.5], { 0: { en: 'Hard', it: 'Netta' }, 0.1: { en: 'Short', it: 'Breve' }, 0.25: { en: 'Medium', it: 'Media' }, 0.5: { en: 'Soft', it: 'Morbida' } }],
       PHASE_ARG] },
   // Path (D14): a value that follows [bar, value] points from the song's start, inside held notes, through a bus
-  path: { kind: 'move', label: { en: 'Path', it: 'Percorso' }, knob: null,
+  // amount (live knobs D16): how strongly the path moves around its centre, 1 as written
+  path: { kind: 'move', label: { en: 'Path', it: 'Percorso' }, knob: 'amount',
     args: [['target', 'choice', 'filter', PATH_TARGETS, PATH_LABELS], ['points', 'points', []],
-      ['smooth', 'choice', 'linear', ['linear', 'step'], { linear: { en: 'Lines', it: 'Linee' }, step: { en: 'Steps', it: 'Gradini' } }]] },
+      ['smooth', 'choice', 'linear', ['linear', 'step'], { linear: { en: 'Lines', it: 'Linee' }, step: { en: 'Steps', it: 'Gradini' } }],
+      ['amount', 'num', 1, 0, 2, 0.05]] },
 };
 export const isMove = d => !!(d && MOVE_DEVICES[d.device]);
 const argsOf = d => Object.fromEntries(MOVE_DEVICES[d.device].args.map(([k, , def]) => [k, d[k] ?? def]));
@@ -228,10 +230,43 @@ export const PATH_EDGE = 0.01;
 const PATH_GRID = 16;
 const q16 = b => Math.round(b * PATH_GRID) / PATH_GRID;
 const r4 = x => { const v = Math.round(x * 10000) / 10000; return String(v === 0 ? 0 : v).replace(/^0\./, '.').replace(/^-0\./, '-.'); };
-// the points of a path as numbers, bars on the sixteenth grid, sorted (the validator reports what is off)
-export const pathPoints = a => (Array.isArray(a && a.points) ? a.points : [])
+// the points of a path as numbers, bars on the sixteenth grid, sorted (the validator reports what is off), scaled by
+// its amount (pathAmount)
+export const pathPoints = a => pathAmount((Array.isArray(a && a.points) ? a.points : [])
   .filter(p => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1]))
-  .map(([b, v]) => [q16(Math.max(0, b)), v]).sort((x, y) => x[0] - y[0]);
+  .map(([b, v]) => [q16(Math.max(0, b)), v]).sort((x, y) => x[0] - y[0]), a && a.target, a && a.amount);
+// The Path's amount (live knobs D16): each value's distance from the centre times the amount, clamped to the target's
+// range; 1 (or none) leaves the points as written. The centre: the loudest point for volume (never louder than the
+// path), the geometric middle for the filters, the middle for pan, the lowest point for the sends.
+export function pathAmount(pts, target = 'filter', amount = 1) {
+  const k = Number(amount);
+  if (!pts.length || !Number.isFinite(k) || k === 1) return pts;
+  const [lo, hi] = pathSpan(pts), [rlo, rhi] = PATH_RANGE[target] || PATH_RANGE.filter, clamp = x => Math.max(rlo, Math.min(rhi, x));
+  if (FREQ(target || 'filter')) {
+    const c = Math.sqrt(Math.max(lo, 1) * Math.max(hi, 1));
+    return pts.map(([b, v]) => [b, Math.round(clamp(c * (Math.max(v, 1) / c) ** k))]);
+  }
+  const c = target === 'volume' ? hi : target === 'pan' ? 0.5 : lo;
+  return pts.map(([b, v]) => [b, Math.round(clamp(c + (v - c) * k) * 10000) / 10000]);
+}
+// The main knob of a movement device (live knobs D16): the argument it turns and its range, the Sweep's from its target
+export function knobOf(d) {
+  const spec = d && MOVE_DEVICES[d.device];
+  if (!spec || !spec.knob) return null;
+  const a = argsOf(d), arg = spec.args.find(x => x[0] === spec.knob);
+  const r = spec.argRange ? spec.argRange(spec.knob, a) : null;
+  const [min, max, step] = r || [arg[3], arg[4], arg[5]];
+  return { arg: spec.knob, min, max, step, value: Math.max(min, Math.min(max, Number(a[spec.knob]))) };
+}
+// A rack with one movement device's knob set (by its identity, moveKey): the value clamped to the knob's range and
+// rounded to its step; the same rack when nothing changes or the device is not there
+export function setKnob(rack, key, value) {
+  const list = Array.isArray(rack) ? rack : [], i = list.findIndex(d => isMove(d) && moveKey(d) === key), k = i >= 0 ? knobOf(list[i]) : null;
+  if (!k || !Number.isFinite(Number(value))) return list;
+  const dec = (String(k.step).split('.')[1] || '').length, v = Math.round(Math.max(k.min, Math.min(k.max, Math.round(Number(value) / k.step) * k.step)) * 10 ** dec) / 10 ** dec;
+  if (list[i][k.arg] === v) return list;
+  return list.map((d, j) => (j === i ? { ...d, [k.arg]: v } : d));
+}
 // the lowest and highest value of a path
 export const pathSpan = pts => { const v = pts.map(p => p[1]); return v.length ? [Math.min(...v), Math.max(...v)] : [0, 0]; };
 // the value of a path at bar t: the first point's before it, the last one's after it, straight lines (linear) or held

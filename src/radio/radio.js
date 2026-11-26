@@ -8,6 +8,7 @@ import { TRANSITION_KINDS, HARMONY_MODES } from '../endless/artist.js';
 import { overlapOf, extraOf } from '../endless/transitions.js';
 import { steerSong, sayAir, applyBar, whyNot, COMMANDS, VARY_TYPES, varyTracks, songCurves, densityMax, extendIndex, extendSeconds, INSTRUMENTS, RECOMMENDED, TRACK_CAP, RISER_BARS, RISER_SOUNDS, instrumentOf, lockedIds, moreWarning, partHas, fitsAir, unfitReason, patternPart, TREATMENTS, KEY_MOVES, keyTo, SESSION_KINDS, biasSong } from '../endless/steering.js';
 import { stateAt } from '../song/build.js';
+import { MOVE_DEVICES } from '../song/movement.js';
 import { windowSong } from '../endless/join.js';
 import { combosRecord } from '../voices/combos.js';
 import { withMine, withCombos, sessionItems, recipeOptionsAt, howOf, GROWTH_ON_AIR, growsOnAir, waypointsOnAir, airChooserOf, holdsGrown, extraStylesOf } from '../endless/items.js';
@@ -32,9 +33,10 @@ import { makeArtist, randomStyles, randomGenre, randomKnob, randomMix, KNOBS } f
 import { freshSeed } from '../endless/random.js';
 import { compilationOptions, segmentAt, PRESETS, SETUP_DEFAULT } from '../endless/compilation.js';
 import { SENSIBLE } from '../endless/artist-maker.js';
-import { DICE, INVENT, GEAR, LOCK, LOCK_OPEN, LOCK_HALF, VARY, SWAP, CHEVRON, SLIDERS, ROWS, CARDS, LISTEN, STOP, POWER, COMPOSE, SAVE, REVERT } from '../icons.js';
+import { DICE, INVENT, GEAR, LOCK, LOCK_OPEN, LOCK_HALF, VARY, SWAP, CHEVRON, SLIDERS, ROWS, CARDS, LISTEN, STOP, POWER, COMPOSE, SAVE, REVERT, KNOB_LIVE } from '../icons.js';
 import { previewOf, savedFromGenerated } from '../library/patterns.js';
-import { rollCard, soundOf, cardSeed, cardGroups, CARD_TYPES, newHistory, addEntry, entryOf, nextNumber, undoTarget, newCardPattern, libraryFor } from './track-card.js';
+import { setGraphArg } from '../widgets/device-graphs.js';
+import { rollCard, soundOf, cardSeed, cardGroups, CARD_TYPES, newHistory, addEntry, entryOf, nextNumber, undoTarget, newCardPattern, libraryFor, moveRowHtml, cardKnobs, knobText } from './track-card.js';
 import { PROGS } from '../music.js';
 import { paintPreview } from '../library/patterns-tab.js';
 import { savedView, cleanView, daysAgo, SAVED_GROUP } from './saved-view.js';
@@ -706,7 +708,7 @@ export function createRadio({ root, t, tx, esc, store, options, recipes, player,
     if (c.kind === 'extend') { cmd.ins = extendIndex(item.plan, Math.ceil((at - off) / item.plan.phrase) >> 1); cmd.s = Math.round(extendSeconds(item.plan)); }
     // a later command of the same kind on the same track (or curve part) replaces a pending one
     // (two Vary or two Swap of the same part for the same boundary count as one)
-    const same = x => x.at > rel && x.kind === cmd.kind && (x.track || '') === (cmd.track || '') && (x.curve || '') === (cmd.curve || '') && (x.d ?? -1) === (cmd.d ?? -1) && (['volume', 'curve', 'curve-reset', 'instrument', 'voice'].includes(x.kind) || (['vary', 'swap'].includes(x.kind) && x.type === cmd.type && (x.target || '') === (cmd.target || '') && (x.at0 ?? x.at) === (cmd.at0 ?? cmd.at)));
+    const same = x => x.at > rel && x.kind === cmd.kind && (x.track || '') === (cmd.track || '') && (x.curve || '') === (cmd.curve || '') && (x.d ?? -1) === (cmd.d ?? -1) && (['volume', 'curve', 'curve-reset', 'instrument', 'voice'].includes(x.kind) || (x.kind === 'knob' && x.dev === cmd.dev) || (['vary', 'swap'].includes(x.kind) && x.type === cmd.type && (x.target || '') === (cmd.target || '') && (x.at0 ?? x.at) === (cmd.at0 ?? cmd.at)));
     item.commands = item.commands.filter(x => !same(x));
     item.commands.push(cmd);
     S.recipe.steering = [...(S.recipe.steering || []).filter(x => !(x.song === item.n && same(x))), { song: item.n, ...cmd }];
@@ -1496,7 +1498,7 @@ export function createRadio({ root, t, tx, esc, store, options, recipes, player,
   // the riser row (D11): what the next press places, remembered while the page is open
   const riserForm = { bars: 'auto', dir: 'up', sound: 'noise' };
   const keyLabel = k => ({ ArrowUp: '↑', ArrowDown: '↓', V: 'Shift+V' }[k] || k.toUpperCase());
-  let steerKey = '', steerUseKey = '', dragging = null, pendingSession = null;
+  let steerKey = '', steerUseKey = '', dragging = null, pendingSession = null, knobHeld = 0;
   // the part Vary and Swap act on (radio-variation D5): the lead by default, remembered while the page is open
   let varyPart = 'lead';
   // the track Vary and Swap act on (radio-arrangement D7): Auto, or one playing track of the part by id; back to Auto
@@ -1535,6 +1537,12 @@ export function createRadio({ root, t, tx, esc, store, options, recipes, player,
     const tr = stateAt(song, bar).song.tracks.find(x => x.id === id) || item.song.tracks.find(x => x.id === id);
     const d = item.plan.plan[Math.min(item.plan.plan.length - 1, Math.floor(bar / (2 * item.plan.phrase)))] || {};
     return { song, bar, tr, energy: d.target ?? 0.5, opts: item.opts || (item.base && item.base.opts) || {} };
+  }
+  // the track as it plays on the next bar, where a knob acts (sound-modulation D16; a grown song: its director's song)
+  function knobTrack(item, id) {
+    const air = airSteer(item) && item.g0, off = air ? airOffset(item.g0) : 0, song = air ? item.plain || item.base.song : item.song;
+    const bar = Math.max(0, Math.min(barsOf(song) - 1, applyBar('knob', relNow() - off, item.plan)));
+    return stateAt(song, bar).song.tracks.find(x => x.id === id) || null;
   }
   const cardSend = (id, e) => pendCard(`cs.${id}`, { kind: 'sound', track: id, n: e.n, set: clone(e.set), rack: clone(e.rack) });
   // «New sound» (D3): the dice on the track's sound at the boundary, as the last sound sent left it
@@ -1586,8 +1594,14 @@ export function createRadio({ root, t, tx, esc, store, options, recipes, player,
   const cardUse = (id, it) => pendCard(`cp.${id}`, { kind: 'pattern', mode: 'replace', target: id, item: clone(it) });
   // what the open card shows, for the console's render key
   const cardView = item => { const k = cardKey(item, cardOpen), h = cardHist.get(k), p = cardPat.get(k); return [h ? h.rolls.map(r => r.n).join('.') : '', p ? `${p.n}${p.saved ? 's' : ''}` : '', JSON.stringify(cardLocks)].join('/'); };
-  // the card under a Mixer row (D1): the Sound row (D2, D3, D5) and, but for a texture, the Pattern row (D7); the
-  // Movement row comes with the live knobs (D6)
+  // a knob in the queue: "Pad · Pompa · Profondità: 80%"
+  const knobLabel = (c, item) => {
+    const [device, target] = String(c.dev || '').split('|'), spec = MOVE_DEVICES[device], arg = spec ? spec.knob : '';
+    const k = { arg, value: Number(c.value) || 0 };
+    return t('knobCmd', { track: trackName(item, c.track), name: spec ? `${tx(spec.label)} · ${t(device === 'path' ? 'arg_pathAmount' : `arg_${arg}`)}` : String(c.dev || ''), v: knobText(k, target) });
+  };
+  // the card under a Mixer row (D1): the Sound row (D2, D3, D5), the Movement row with the knobs of the track's
+  // movement devices (D6, sound-modulation D16) and, but for a texture, the Pattern row (D7)
   function cardHtml(x, item, whyOf, songNow) {
     const id = x.id, k = cardKey(item, id), h = cardHist.get(k), st = cardState(item, id), groups = cardGroups(x.type), locks = new Set(cardLocks[x.type] || []);
     const paused = S.paused !== undefined, why = paused ? 'paused' : whyOf({ kind: 'sound', track: id });
@@ -1599,6 +1613,9 @@ export function createRadio({ root, t, tx, esc, store, options, recipes, player,
       <div class="tc-acts"><button class="btn small primary tc-roll" data-card-roll="${esc(id)}"${off || ` title="${esc(t('cardNewSoundTip'))}"`}>${DICE}<span>${esc(t('diceRoll'))}</span></button>${chips ? `<span class="chips tc-chips" role="group" aria-label="${esc(t('diceHistory'))}">${chips}</span>` : ''}<button class="btn small tc-undo" data-card-undo="${esc(id)}" title="${esc(t('cardUndoTip'))}"${undoOff || paused ? ' disabled' : ''}>${REVERT}<span>${esc(t('cardUndo'))}</span></button></div>
       ${groups.length ? `<div class="tc-locks"><span class="lbl" title="${esc(t('cardLockTip'))}">${LOCK}<span>${esc(t('diceKeep'))}</span></span><span class="chips">${lockChips}</span></div>` : ''}
       <p class="muted small tc-help">${esc(t('cardSoundHelp'))}</p></div>`;
+    // the Movement row (sound-modulation D16): the knobs of the track's movement devices on the next bar
+    const kt = knobTrack(item, id), kn = kt ? cardKnobs(kt) : [];
+    const moveRow = kn.length ? moveRowHtml(kt, { t, tx, esc, mark: KNOB_LIVE, graph: { offset: item.start || 0, bars: item.bars || null, bpm: ((item.song && item.song.sections && item.song.sections[0]) || {}).bpm || 120 }, why: paused ? 'paused' : whyOf({ kind: 'knob', track: id, dev: kn[0].dev, value: kn[0].value }) }) : '';
     if (x.type === 'texture') return `<div class="track-card" id="tc-${esc(id)}" data-card-track="${esc(id)}" role="region" aria-label="${esc(t('cardAria', { track: x.name || id }))}">${soundRow}</div>`;
     const cand = cardPat.get(k), pvOn = player.preview ? player.preview.on : null, lib = libraryFor(x, userPatterns(), item.plan, songNow);
     const useWhy = paused ? 'paused' : whyOf({ kind: 'pattern', mode: 'replace', target: id, item: cand ? cand.item : (lib[0] || { type: x.type, pattern: {}, context: {} }) });
@@ -1610,7 +1627,7 @@ export function createRadio({ root, t, tx, esc, store, options, recipes, player,
     const patRow = `<div class="tc-row" role="group" aria-label="${esc(t('cardPattern'))}"><span class="lbl tc-lbl">${esc(t('cardPattern'))}</span>
       <div class="tc-acts"><button class="btn small primary" data-card-newpat="${esc(id)}" title="${esc(t('cardNewPatternTip'))}"${paused ? ' disabled' : ''}>${COMPOSE}<span>${esc(t('cardNewPattern'))}</span></button>${candHtml}</div>${libHtml}
       <p class="muted small tc-help">${esc(t('cardPatternHelp'))}</p></div>`;
-    return `<div class="track-card" id="tc-${esc(id)}" data-card-track="${esc(id)}" role="region" aria-label="${esc(t('cardAria', { track: x.name || id }))}">${soundRow}${patRow}</div>`;
+    return `<div class="track-card" id="tc-${esc(id)}" data-card-track="${esc(id)}" role="region" aria-label="${esc(t('cardAria', { track: x.name || id }))}">${soundRow}${moveRow}${patRow}</div>`;
   }
   // the card pattern's drawing (the saved patterns' preview drawing)
   function cardPaintPv(box) {
@@ -1685,7 +1702,7 @@ export function createRadio({ root, t, tx, esc, store, options, recipes, player,
     const h = item && item.plan && (item.plan.harmony || []).find(x => x.from === c.at && x.key);
     return t('steerQ:key', { to: t(`harmKey:${c.to}`), key: h ? h.key : '' });
   };
-  const cmdLabel = (c, item) => c.kind === 'sound' ? cardWhat(item, c) : c.kind === 'say-live' ? t('svCmdSay', { text: c.text }) : c.kind === 'voice' || c.kind === 'voice-sound' ? t('svCmdVoice', { what: [c.voice && c.voice.preset ? t(`vinstPreset:${c.voice.preset}`) : '', c.sound && c.sound.style ? t(`voiceStyle:${c.sound.style}`) : ''].filter(Boolean).join(', ') || t('vinstLbl') }) : c.kind === 'voicing' || (['progression', 'key'].includes(c.kind) && ((c.chords && c.chords !== 'auto') || (c.to && c.to !== 'auto'))) ? harmLabel(c, item) : ['more', 'less', 'lock-part', 'unlock-part', 'riser', 'pattern'].includes(c.kind) ? arrLabel(c, item) : ['vary', 'swap'].includes(c.kind) && c.target ? varyLabel(c, item) : c.kind === 'extend' ? t('steer:extend', { s: c.s ? `+${c.s} s` : '' }) : ['add', 'remove', 'vary', 'swap'].includes(c.kind) ? t(`steer:${c.kind}`, { type: t(`steerType:${c.type || 'lead'}`) }) : c.kind === 'curve' && c.curve ? t('curveCmd', { curve: t('curve:' + c.curve), n: c.d + 1, v: c.curve === 'density' ? c.value : Math.round(c.value * 100) }) : c.kind === 'curve-reset' ? t('curveResetCmd', { curve: t('curve:' + c.curve) }) : c.kind === 'curve' ? t('steerCurveCmd', { n: c.d + 1, v: Math.round(c.value * 100) }) : ['volume', 'mute', 'unmute', 'lock', 'unlock'].includes(c.kind) || (c.kind === 'instrument' && c.track) ? t(`steer:${c.kind}`, { track: (item && (item.song.tracks.find(x => x.id === c.track) || {}).name) || c.track, v: Math.round((c.value || 0) * 100) }) : t(`steer:${c.kind}`);
+  const cmdLabel = (c, item) => c.kind === 'sound' ? cardWhat(item, c) : c.kind === 'knob' ? knobLabel(c, item) : c.kind === 'say-live' ? t('svCmdSay', { text: c.text }) : c.kind === 'voice' || c.kind === 'voice-sound' ? t('svCmdVoice', { what: [c.voice && c.voice.preset ? t(`vinstPreset:${c.voice.preset}`) : '', c.sound && c.sound.style ? t(`voiceStyle:${c.sound.style}`) : ''].filter(Boolean).join(', ') || t('vinstLbl') }) : c.kind === 'voicing' || (['progression', 'key'].includes(c.kind) && ((c.chords && c.chords !== 'auto') || (c.to && c.to !== 'auto'))) ? harmLabel(c, item) : ['more', 'less', 'lock-part', 'unlock-part', 'riser', 'pattern'].includes(c.kind) ? arrLabel(c, item) : ['vary', 'swap'].includes(c.kind) && c.target ? varyLabel(c, item) : c.kind === 'extend' ? t('steer:extend', { s: c.s ? `+${c.s} s` : '' }) : ['add', 'remove', 'vary', 'swap'].includes(c.kind) ? t(`steer:${c.kind}`, { type: t(`steerType:${c.type || 'lead'}`) }) : c.kind === 'curve' && c.curve ? t('curveCmd', { curve: t('curve:' + c.curve), n: c.d + 1, v: c.curve === 'density' ? c.value : Math.round(c.value * 100) }) : c.kind === 'curve-reset' ? t('curveResetCmd', { curve: t('curve:' + c.curve) }) : c.kind === 'curve' ? t('steerCurveCmd', { n: c.d + 1, v: Math.round(c.value * 100) }) : ['volume', 'mute', 'unmute', 'lock', 'unlock'].includes(c.kind) || (c.kind === 'instrument' && c.track) ? t(`steer:${c.kind}`, { track: (item && (item.song.tracks.find(x => x.id === c.track) || {}).name) || c.track, v: Math.round((c.value || 0) * 100) }) : t(`steer:${c.kind}`);
   // ---------- the console's Voice group (voice-full-controls D10) ----------
   // the voice helper of the dev server (D8): a typed line needs it for its sample
   let voiceHelper = null;
@@ -1896,7 +1913,7 @@ export function createRadio({ root, t, tx, esc, store, options, recipes, player,
 
   function renderSteer(force = false) {
     const box = root.querySelector('#radio-steer');
-    if (!box || dragging) return;
+    if (!box || dragging || performance.now() - knobHeld < 1200) return;
     if (!S) { if (box.dataset.k !== 'off') { box.dataset.k = 'off'; box.innerHTML = `<div class="lbl">${esc(t('steerTitle'))}</div><p class="muted">${esc(t('steerIdle'))}</p>`; } return; }
     const item = S.stream[S.onAir], rel = relNow();
     // song 0 from Compose (#29) is not the director's: steering starts from song 1
@@ -2521,6 +2538,9 @@ export function createRadio({ root, t, tx, esc, store, options, recipes, player,
     if (!style || !keepStyle) return;
     keepStyle(style); toast(t('inventKept')); render();
   }
+  // (a hand on a knob of the Movement row holds the console's redraws until it lets go, sound-modulation D16)
+  root.addEventListener('pointerdown', e => { if (e.target.closest && e.target.closest('[data-card-knob]')) knobHeld = Infinity; });
+  window.addEventListener('pointerup', () => { if (knobHeld === Infinity) knobHeld = performance.now(); });
   root.addEventListener('pointerdown', e => {
     const kb = e.target.closest && e.target.closest('[data-comp-keep-style]');
     if (kb && e.button === 0) { e.preventDefault(); return keepCompStyle(); }
@@ -2613,6 +2633,8 @@ export function createRadio({ root, t, tx, esc, store, options, recipes, player,
     if (e.target.dataset.varyTarget !== undefined) { varyTarget = e.target.value; return renderSteer(true); }
     if (e.target.dataset.riser) { riserForm[e.target.dataset.riser] = e.target.value; return renderSteer(true); }
     if (e.target.dataset.mixVol) command({ kind: 'volume', track: e.target.dataset.mixVol, value: +e.target.value });
+    // a knob of the Movement row (sound-modulation D16): the value the hand left, on the next bar
+    if (e.target.dataset.cardKnob) knobSend(e.target);
     if (e.target.dataset.opt && opts.compilation !== 'off') render();
     if (e.target.id === 'radio-transition') { opts.transition = e.target.value; saveOpts(); }
     if (e.target.id === 'comp-preset') { const k = e.target.value, src = PRESETS[k] || userPresets()[k]; if (src) { opts.compSetup = JSON.parse(JSON.stringify(src)); opts.compPreset = k; saveOpts(); render(); } }
@@ -2624,7 +2646,16 @@ export function createRadio({ root, t, tx, esc, store, options, recipes, player,
     if (e.target.matches('[data-sv-preset]')) { sv.preset = e.target.value; renderSteer(true); }
     if (e.target.matches('[data-sv-style]')) { sv.style = e.target.value; renderSteer(true); }
   });
+  // a knob of the Movement row (sound-modulation D16): the value the hand left, on the next bar; sent when the range
+  // says change, or 400 ms after the last move (the hardware theme's knob sends input only)
+  let knobTimer = 0;
+  function knobSend(el) {
+    clearTimeout(knobTimer); if (knobHeld !== Infinity) knobHeld = 0;
+    if (el.isConnected) command({ kind: 'knob', track: el.dataset.cardKnob, dev: el.dataset.dev, value: +el.value });
+  }
   root.addEventListener('input', e => {
+    // (a knob being turned: its value shown, the console not drawn again until it is let go)
+    if (e.target.dataset.cardKnob) { if (knobHeld !== Infinity) knobHeld = performance.now(); const o = e.target.closest('.tc-knob').querySelector('.tc-knob-v'), [, target] = e.target.dataset.dev.split('|'), spec = MOVE_DEVICES[e.target.dataset.dev.split('|')[0]]; const v = knobText({ arg: spec ? spec.knob : '', value: +e.target.value }, target); if (o) o.textContent = v; e.target.setAttribute('aria-valuetext', v); if (spec) setGraphArg(e.target.closest('.tc-knob').querySelector('.dgraph'), spec.knob, +e.target.value); clearTimeout(knobTimer); const el = e.target; knobTimer = setTimeout(() => knobSend(el), 400); return; }
     const k = e.target.dataset.opt;
     if (k || (e.target.type === 'range' && e.target.dataset.vsound)) songControlEvent(ctl, e.target, 'input');
     if (e.target.id === 'radio-seed') seedField = e.target.value.trim();
@@ -2708,6 +2739,8 @@ export function createRadio({ root, t, tx, esc, store, options, recipes, player,
     // the assistant's row (ai-assistant; tools/check-ai.cjs): send a request, the last prompt sent
     get ask() { return askRow; },
     // the console changes pending (tools/check-add-lag.cjs): per batch its boundary, counts, state and pushes
+    // (the track card's commands waiting in a batch, for the checks: tools/check-live-knobs.cjs)
+    get pendingCards() { return batches.flatMap(b => (b.cards || []).map(x => JSON.parse(JSON.stringify(x.cmd || null)))); },
     get pendingAdds() { return batches.map(b => ({ id: b.id, at: b.at, at0: b.at0, parts: { ...b.parts }, pats: b.pats.map(x => x.part), locks: Object.fromEntries(Object.entries(b.locks).map(([k, L]) => [k, L.kind])), cards: (b.cards || []).map(x => x.key), state: b.state, pushes: b.pushes, t0: b.t0, q: b.q, times: { ...(b.times || {}) }, moves: b.moves.slice(), presses: b.presses.slice(), head: b.head || null })); },
     // the last batches that entered: boundary planned and taken, pushes, whether under load, ms from the first press
     get addCost() { return { ...addCost }; },

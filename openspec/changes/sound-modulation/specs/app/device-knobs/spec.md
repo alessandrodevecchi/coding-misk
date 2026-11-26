@@ -2,9 +2,25 @@
 
 ## Purpose
 
-Knobs of the movement devices (later phase of this change): every Sweep, LFO and Pump shows one main knob that acts at once, also on notes already sounding, with a recorded path that plays back and exports. The placement is to be revisited at the planned UI review.
+Knobs of the movement devices: every Sweep, LFO, Pump, Gate and Path shows one main knob. The first step (design D16) edits the device's set value while the song plays, heard from the next note in Compose and from the next bar in the radio. The second step adds the bus that moves a note already sounding and a recorded path that plays back and exports (the requirements "Knob acts at once", "Recorded path" and "Export of a path").
 
 ## ADDED Requirements
+
+### Requirement: Knobs edit the set value while the song plays
+Turning a movement device's main knob (Sweep `to`, LFO depth, Pump depth, Gate depth, Path `amount`) SHALL write the value into the song's device, so saving keeps it, the exports play it and copied code holds plain Strudel with no knob call. While the song plays, Compose SHALL be heard from the next note without Stop, Play or a click, and the radio from the next bar through a `knob` command the session replays. A Path's `amount` SHALL scale its distances from its centre (1 as written, 0 flat, at most 2, clamped to the target's range), and SHALL never make a volume path louder than its loudest point.
+
+#### Scenario: Compose while playing
+- **WHEN** a pad with Oscillazione plays and the user turns its depth knob from 0.4 to 0.9
+- **THEN** the pad sways deeper from its next note, the code shows the new depth, and Save keeps 0.9
+
+#### Scenario: Radio Movement row
+- **WHEN** a radio song plays a pad with a Pump and the user opens the pad's track card and turns the Pump knob
+- **THEN** the card's Movement row shows one knob labelled Pompa, the queue shows the change on the next bar, and the pad pumps at the new depth from that bar
+
+#### Scenario: Path amount
+- **WHEN** a Path on the volume fades from 0.2 to 1 and its amount is set to 0.5
+- **THEN** it fades from 0.6 to 1, and at amount 1 the code is the same as without the argument
+
 
 ### Requirement: One main knob per movement device
 Every movement device SHALL always show exactly one main knob on its card in the Compose rack: the Sweep's opening (its position from `from` to `to`), the LFO's depth, the Pump's depth. No mark or toggle SHALL be needed to show it. The knob SHALL start at the device's set value, and an untouched knob SHALL leave the device playing exactly as set. A track without a movement device SHALL show no knob, and its settings SHALL change from the next note as today.

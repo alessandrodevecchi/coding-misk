@@ -5,7 +5,7 @@ import { directSong, sectionsOf, candidateMoves, ENTRY, tracksOfKind, trackForPa
 import { stream } from './random.js';
 import { memoOn, baseId, contextVersion, caches, keep, work, timed } from './steer-memo.js';
 import { stateAt, buildSteps } from '../song/build.js';
-import { sameDevice, deviceRef } from '../song/movement.js';
+import { sameDevice, deviceRef, setKnob, isMove, moveKey } from '../song/movement.js';
 import { playing, curveParts, CURVES } from './energy.js';
 import { WAVES, TEXTURES, GUITAR_TYPES, KITS, KEYS, GROOVES, PROGS, meterSteps, fitSteps } from '../music.js';
 import { airIdea, airGroove, rowsKey, composesOnAir, sessionSource, readyParts, soundOf, toneFor, varyFor } from './material.js';
@@ -30,6 +30,9 @@ export const COMMANDS = {
   // a whole sound for one track from the console's track card (console-track-card D2): the settings and the rack the
   // page rolled with the sound dice, from the next phrase
   sound: { group: 'sound' },
+  // a movement device's main knob from the track card's Movement row (sound-modulation D16): { track, dev (moveKey),
+  // value }, the device's set value from the next bar, like the mixer
+  knob: { group: 'sound', bar: true },
   // how one part sits on the chords (D8): in thirds, an octave away, chord colour, another inversion, or Auto
   voicing: { group: 'arrangement' },
   // new notes for a part (radio-variation): a pattern step from the next phrase
@@ -165,6 +168,7 @@ export function whyNot(cmd, song, plan, now, tail = 0, opts = {}) {
   }
   if (cmd.kind === 'riser') return riserTarget(plan, at, cmd) ? null : 'late';
   if (cmd.kind === 'sound') return song.tracks.some(t => t.id === cmd.track) ? null : 'not-playing';
+  if (cmd.kind === 'knob') { const t = stateAt(song, at).song.tracks.find(x => x.id === cmd.track); return t && !t.mute && (t.rack || []).some(d => isMove(d) && d.on !== false && moveKey(d) === cmd.dev) ? null : 'not-playing'; }
   if (cmd.kind === 'pattern') {
     if (!cmd.item || !fitsAir(cmd.item, plan, song)) return 'no-fit';
     if (cmd.mode === 'replace') return on.some(t => t.id === cmd.target && t.type === cmd.item.type) ? null : 'not-playing';
@@ -438,6 +442,20 @@ function soundOnAir(song, P, O, cmd) {
   return { song: { ...song, build }, plan: P, opts: O };
 }
 
+// A knob of the track card's Movement row (sound-modulation D16): the device's set value from the command's bar, one
+// rack step by the listener (the device whole, as a sound command writes it); nothing when the track holds no such
+// device there or the value is already set
+function knobOnAir(song, P, O, cmd) {
+  const now = stateAt(song, cmd.at).song.tracks.find(t => t.id === cmd.track);
+  if (!now || !Array.isArray(now.rack)) return { song, plan: P, opts: O };
+  const rack = setKnob(now.rack, cmd.dev, cmd.value);
+  if (rack === now.rack) return { song, plan: P, opts: O };
+  const d = rack.find(x => isMove(x) && moveKey(x) === cmd.dev), step = { at: cmd.at, rack: { track: now.id, ...clone(d) }, by: 'listener' };
+  P.varied = [...(P.varied || []), step];
+  const build = [...(song.build || []), step].map((x, i) => [x, i]).sort((a, b) => a[0].at - b[0].at || a[1] - b[1]).map(([x]) => x);
+  return { song: { ...song, build }, plan: P, opts: O };
+}
+
 // ---------- per-instrument arrangement (radio-arrangement) ----------
 
 // a saved pattern on air (D9): the instrument it plays (a groove with the bd row only is a kick, else a beat)
@@ -677,6 +695,7 @@ function rewrite(song, plan, opts, cmd, rng) {
   const st = stateOf(song, P, at), on = playing(st);
   const ctx = { usual: P.usualHigh, weights: P.R.energy, hardMax: P.hardMax };
   if (cmd.kind === 'sound') return soundOnAir(song, P, O, cmd);
+  if (cmd.kind === 'knob') return knobOnAir(song, P, O, cmd);
   if (cmd.kind === 'vary' || cmd.kind === 'swap' || cmd.kind === 'voicing' || (cmd.kind === 'pattern' && cmd.mode === 'replace')) return vary(song, P, O, cmd, st, `${rng.seed}:${cmd.kind}:${rng.n}:${rng.i}`);
   // the voice instrument (voice-placement): kept in the plan, so later rewrites (which write the spoken track again
   // from the plan) apply it again in order; the song is not directed again

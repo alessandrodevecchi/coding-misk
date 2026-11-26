@@ -10,6 +10,18 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 - Decode: level B writes a held chord section with a Pump or a filter LFO whose rate, phase and depth are measured from the file, when the original's chords move that way.
 - Decode: level B writes a volume Path on the chords where a held pad fades in or out.
 - Decode: level B writes a gate over two bars on held chords that dip every two bars, and a Pump that climbs back faster when the original's dip does.
+
+- Compose: a live graph on every rack device card that follows the device's values; movement devices show a playhead that follows the song while it plays.
+- Compose: steps of the Rhythmic gate can be opened or closed by clicking its graph.
+- Compose: movement map behind an info button on the rack, with when to pick a Gate, a Path or a Pump.
+- Radio console: a mini graph beside each knob of the track card's Movement row.
+- Songs: `adsr` Envelope rack device (attack, decay, sustain, release) for bass, guitar, arp, lead, pad and code tracks.
+- `npm run check:device-graphs` and `tools/check-device-graphs.cjs`: the device graphs and the Envelope.
+- Compose: the main knob of every movement device (Sweep `to`, LFO, Pump and Rhythmic gate depth, Path strength) carries a drawn mark and changes the song while it plays, from the next note.
+- Songs: `amount` value of the `path` device (0 to 2, default 1) that scales the path around its centre.
+- Radio console: Movement row in the track card with one knob per movement device of the track, applied from the next bar.
+- Radio: `knob` steering command that sets a movement device's main value from the next bar.
+- `npm run check:live-knobs` and `tools/check-live-knobs.cjs`: the knobs in the song, the code, the radio command and the console.
 - Radio console: a track card that opens under a Mixer row from the track's name, with a new sound rolled by the sound dice in the song's style (movement devices too), the track's sounds as chips with Undo, a new pattern to listen to, use or save, and saved patterns of the same instrument from the library.
 - Radio: `sound` steering command for one track's whole sound from the next phrase.
 - `npm run check:track-card` and `tools/check-track-card.cjs`: the track card's roll, commands and console.
@@ -141,6 +153,7 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 
 ### Changed
 
+- Compose: the Path card draws its path as a graph, the written line dashed and the line after Strength solid.
 - Radio console: the saved patterns panel sits under the Mixer and is hidden at first.
 - Radio console: the I key rolls a new sound in the open track card, or opens the lead track's card.
 - `onnxruntime-web` 1.31.1 is an app dependency instead of a development dependency.
