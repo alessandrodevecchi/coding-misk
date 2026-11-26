@@ -15,6 +15,8 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 - Compose, Decode, Playlists, Radio and Patterns: one «Suona questo» / "Play this" button that puts the tab's object in the bar; while it plays the tab shows its name and state in the bar.
 - Keyboard: a "Skip to content" link as the first Tab stop, a main region and a page heading that names the open tab.
 - Keyboard: Left, Right, Home and End move along every row of tabs and between the two modes.
+- Radio console: the Mixer shows its tracks as a strip of vertical faders or as rows, with a small switch beside its title; the choice is remembered.
+- Radio console: each Mixer channel shows its level value under or beside its fader.
 - Compose: each rack device shows as one row with its switch, name, a small live graph, its main control and drawn icons; its details hold the large graph, the other values and the code.
 - Compose: the rack remembers which devices are open per song and track, opens a device just added and has Open all and Close all.
 - Compose: a main control for every rack device with values (for example Envelope sustain, filter cutoff, Echo count).
@@ -167,6 +169,7 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 
 ### Changed
 
+- Radio console: several track cards can be open at once; in the strip they go below the whole strip, each with «CH n · name» and a close button, and a marker under each open channel leads to its card.
 - Neon and light themes: the track panel shows its groups by meaning (Sound, Voice, Filter, Colour, Space) as named boxes on desktop, and on a phone each value is one row with its label, slider and value; section cards, rack details, the voices' sound parts, the New song panel and the Patterns tab use one line per value.
 - Hardware theme: a lone knob sits beside its label and amber display, with less space around it.
 - Hardware theme: knobs are 40 px on a phone, as in the compact rack row.
@@ -265,6 +268,7 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 
 ### Fixed
 
+- Hardware theme: the radio track card uses the visual's accent for its border, open name and marks, like its buttons, and the Movement knob's value is amber like the other displays.
 - Crescendo and Live coder growth: a track with two movement devices of the same kind on different targets (a path on the volume and one on the filter) ends the growth with both.
 - Radio console: the code comment of a new sound names the tone's instruments and the variation's targets instead of "[object Object]", and a cleared setting as "-tone" instead of "tone null".
 - Fast export: a bus modulator (`bmod`) connects at its note's start instead of up to a second later.
