@@ -64,7 +64,10 @@ export function createLiveBus({ controller = () => globalThis.getSuperdoughAudio
     // the hand's offset u (in the knob's bus unit), heard within a few ms
     set(n, u) {
       const k = knob(n), v = enabled && Number.isFinite(u) ? u : 0;
-      k.u = v; k.pending = null;
+      // (a hand back on a knob released but not evaluated yet: the notes sounding keep the released offset on its bus,
+      // the hand goes on the other one, which the next evaluation reads)
+      if (k.pending !== null) { k.pending = null; k.gen ^= 1; }
+      k.u = v;
       const src = node(k, k.gen);
       if (src) put(src, 0.3 * v);
     },
