@@ -2442,6 +2442,9 @@ summary .vt-cs-dot { margin-left: 0; }
 :root[data-ui="hw"] input[type=range][data-no-knob]:not(.pb-seek):not(.dual input)::-moz-range-thumb { width: 12px; height: 20px; border: 0; border-radius: 3px; background: linear-gradient(#f4f1e8, #f4f1e8) center / 8px 2px no-repeat, linear-gradient(#77777f, #2a2a2f 55%, #1b1b1f); box-shadow: 0 2px 4px rgba(0,0,0,.7); }
 :root[data-ui="hw"] input[type=range][data-no-knob]:not(.pb-seek):not(.dual input):focus-visible { outline: none; }
 :root[data-ui="hw"] input[type=range][data-no-knob]:not(.pb-seek):not(.dual input):focus-visible::-webkit-slider-thumb { outline: 2px solid var(--a2); outline-offset: 2px; }
+/* the Oscilloscope look's own controls (its stage panel and Settings card) light in amber, not in the visual's accent:
+   only the app-wide controls follow the accent */
+:root[data-ui="hw"] :is(.osc-panel, #set-oscilloscope) { --a1: var(--lcd-fg); --a2: var(--lcd-fg); }
 /* R3: the console mixer as a strip of vertical faders on desktop (the open track card takes the whole width under it) */
 /* (the slider keeps its 96 × 22 px box turned a quarter; the margins make its place 22 × 96 px) */
 @media (min-width: 561px) {
