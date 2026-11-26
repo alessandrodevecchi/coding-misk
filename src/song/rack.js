@@ -103,6 +103,8 @@ export function checkRack(rack, p, err, warn, type = null, settings = {}) {
     if (type && spec.types && !spec.types.includes(type)) err(dp, `${d.device} goes on ${spec.types.join(', ')} tracks only`);
     for (const [k, v] of Object.entries(d)) {
       if (k === 'device' || k === 'on') continue;
+      // a Sweep's or an LFO's recorded gesture (knobs-in-note K3): checked with the movement devices
+      if (k === 'path' && (d.device === 'sweep' || d.device === 'lfo')) { if (!v || typeof v !== 'object' || Array.isArray(v)) err(`${dp}.path`, '{ "points": [[bar, offset], …], "smooth": "linear" }'); continue; }
       if (k === 'steps' && d.device === 'fold') { if (!Array.isArray(v) || !v.length || v.length > 32 || v.some(x => typeof x !== 'number' || x < 0.1 || x > 3)) err(`${dp}.steps`, 'a list of 1 to 32 amounts, one per bar, each a number from 0.1 to 3'); continue; }
       if (k === 'rise' && d.device === 'fm') {
         const ok = v && typeof v === 'object' && !Array.isArray(v) && Number.isInteger(v.bars) && v.bars >= 1 && v.bars <= 16 && typeof v.to === 'number' && v.to >= 0 && v.to <= 4 && (v.from === undefined || (typeof v.from === 'number' && v.from >= 0 && v.from <= v.to)) && Object.keys(v).every(x => ['to', 'bars', 'from'].includes(x));

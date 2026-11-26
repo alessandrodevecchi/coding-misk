@@ -75,7 +75,7 @@ export function apart(code, tag) {
   const kept = code.split('\n').filter(l => !/^setcpm\(/.test(l) && !/^const (SECTIONS|TEMPO) =/.test(l)).join('\n');
   const names = [...new Set([...kept.matchAll(/^const (\w+) =/gm)].map(m => m[1]))];
   return localSolo(renameWords(kept, names, n => `${tag}${n}`).replace(/\.orbit\((\d+)\)/g, (_, o) => `.orbit(${+o + HIDDEN_ORBIT})`)
-    .replace(/\.bus\((\d+)\)/g, (_, b) => `.bus(${+b + HIDDEN_BUS})`).replace(/\.bmod\(\{ b: (\d+),/g, (_, b) => `.bmod({ b: ${+b + HIDDEN_BUS},`));
+    .replace(/\.bus\((\d+)\)/g, (_, b) => `.bus(${+b + HIDDEN_BUS})`).replace(/\.bmod\(\{ b: (\d+),/g, (_, b) => `.bmod({ b: ${+b + HIDDEN_BUS},`)).replace(/\.knob\((\d+)/g, (_, n) => `.knob(${+n + HIDDEN_BUS}`);
 }
 // a line played alone (S$:, a growth's opening) silences every other line of the code evaluated: in a song that is
 // not on air it is played alone within its own song only (its other lines muted, _$:), never against the song on air

@@ -92,7 +92,8 @@ export const sameDevice = (a, b) => !!a && !!b && a.device === b.device && (!isM
 // what an unrack step names to remove one device: its kind, with the target for a movement device that has one
 export const deviceRef = d => (isMove(d) && moveKey(d) !== d.device ? { device: d.device, target: argsOf(d).target } : { device: d.device });
 // the movement devices of a rack that play, in rack order, with their values
-export const movesOf = rack => (Array.isArray(rack) ? rack : []).filter(d => isMove(d) && d.on !== false).map(d => ({ device: d.device, ...argsOf(d) }));
+// (a Sweep's or an LFO's recorded gesture, knobs-in-note K3, rides along as `path`)
+export const movesOf = rack => (Array.isArray(rack) ? rack : []).filter(d => isMove(d) && d.on !== false).map(d => ({ device: d.device, ...argsOf(d), ...(d.device !== 'path' && d.path ? { path: d.path } : {}) }));
 
 // value of a Sweep at x bars from its start (0…bars)
 const sweepAt = (a, x) => {
@@ -401,10 +402,13 @@ export function pathMove(a, bus) {
 }
 // the paths of a song on buses 1 to 8 in track order and rack order, whether or not the track plays (so a track that
 // comes in later never moves another's bus): [{ track (index), device (index in the rack), bus }]
+// A recorded gesture (knobs-in-note K3) takes a bus among them, in the same order: { …, gesture: true }
 export function pathBuses(tracks) {
   const out = [];
   (tracks || []).forEach((tr, ti) => (Array.isArray(tr && tr.rack) ? tr.rack : []).forEach((d, di) => {
-    if (d && d.device === 'path' && d.on !== false && MOVE_TYPES.includes(tr.type) && out.length < PATH_MAX_SONG) out.push({ track: ti, device: di, bus: out.length + 1 });
+    if (!d || d.on === false || !MOVE_TYPES.includes(tr.type) || out.length >= PATH_MAX_SONG) return;
+    if (d.device === 'path') out.push({ track: ti, device: di, bus: out.length + 1 });
+    else if (hasGesture(d)) out.push({ track: ti, device: di, bus: out.length + 1, gesture: true });
   }));
   return out;
 }
@@ -428,11 +432,17 @@ export function moveFor(type, rack, ctx) {
       if (pm) { code += pm.code; replace.push(...pm.replace); keep.push(...pm.replace); post += pm.post || ''; }
       continue;
     }
-    if (m.device === 'sweep') { code += sweepCode(m, { ...ctx, held }); replace.push(MOVE_CONTROL[m.target] || 'lpf'); }
+    const cutoff = Math.min(Number.isFinite(ch.cutoff) ? ch.cutoff : 18000, 18000);
+    // knobs-in-note: a recorded gesture's bus and the page's live knob, right after the device's own calls
+    const lm = liveMap(m, cutoff), gb = lm && m.path && ctx.gestures ? ctx.gestures[moveKey(m)] : null, kn = lm && ctx.knobs ? ctx.knobs[moveKey(m)] : null;
+    const extra = (gb ? gestureCode(m, gb, lm, ctx.gesturePts && ctx.gesturePts[moveKey(m)]) : '') + (kn && LIVE ? knobCode(kn, lm) : '');
+    if (m.device === 'sweep') { code += sweepCode(m, { ...ctx, held }) + extra; replace.push(MOVE_CONTROL[m.target] || 'lpf'); }
     if (m.device === 'lfo') {
       const c = MOVE_CONTROL[m.target];
-      const cutoff = Math.min(Number.isFinite(ch.cutoff) ? ch.cutoff : 18000, 18000);
-      code += lfoCode(m, { barSec: ctx.barSec, cutoff });
+      // (superdough makes the filter's LFO only for a depth above 0: a bus on its depth needs one, so a knob or a
+      // gesture at depth 0 writes the smallest depth, a sway of a few hertz)
+      const lm0 = extra && m.target === 'filter' && !(m.depth > 0) ? { ...m, depth: 0.001 } : m;
+      code += lfoCode(lm0, { barSec: ctx.barSec, cutoff }) + extra;
       // volume and pitch need no base (the tremolo and the vibrato make their own nodes); an LFO on volume takes the
       // Tremolo device's calls out of the line before it
       if (m.target === 'volume') replace.push(...TREMOLO_CALLS);
@@ -471,14 +481,15 @@ const strip = (text, names) => {
 // Base values and replaced calls on the lines of one clip piece (D3, D4): on each layer that carries the movement code,
 // the calls of the controls a Sweep writes are taken out before it (a code track keeps its own code: the later call
 // wins there), and a base value goes before it for each control the layer does not write yet
-export function applyMove(lines, mv, { code = false } = {}) {
-  if (!mv || (!mv.code && !mv.post)) return lines;
+export function applyMove(lines, move, { code = false } = {}) {
+  if (!move || (!move.code && !move.post)) return lines;
   const out = lines.slice();
   // a volume path alone: its calls before the orbit of every layer
-  if (!mv.code) return out.map(l => { const o = l.indexOf('.orbit('); return o >= 0 ? l.slice(0, o) + mv.post + l.slice(o) : l; });
+  if (!move.code) return out.map(l => { const o = l.indexOf('.orbit('); return o >= 0 ? l.slice(0, o) + move.post + l.slice(o) : l; });
   for (let i = 0; i < out.length; i++) {
-    const at = out[i].indexOf(mv.code);
+    const at = out[i].indexOf(move.code);
     if (at < 0) continue;
+    let mv = move;
     let s = i;
     while (s > 0 && !/^[_S]?\$:/.test(out[s])) s--;
     if (!code && mv.replace.length) {
@@ -486,14 +497,23 @@ export function applyMove(lines, mv, { code = false } = {}) {
       const pos = out[i].indexOf(mv.code);
       out[i] = strip(out[i].slice(0, pos), mv.replace) + out[i].slice(pos);
     }
+    // (a gesture or a live knob on an LFO's depth names its LFO by its index on the line: the .lfo calls before it)
+    if (mv.code.includes(LFO_ID)) {
+      const p0 = out[i].indexOf(mv.code), head = out.slice(s, i).join('\n') + out[i].slice(0, p0);
+      let n = (head.match(/\.lfo\(/g) || []).length;
+      const own = mv.code.split(LFO_ID);
+      const body = own.map((part, k) => { if (k === own.length - 1) return part; n += (part.match(/\.lfo\(/g) || []).length; return `${part}${n - 1}`; }).join('');
+      out[i] = out[i].slice(0, p0) + body + out[i].slice(p0 + mv.code.length);
+      mv = { ...mv, code: body };
+    }
     const pos = out[i].indexOf(mv.code), before = out.slice(s, i).join('\n') + out[i].slice(0, pos);
     const add = Object.entries(mv.base).filter(([c]) => !before.includes(`.${c}(`)).map(([c, v]) => `.${c}(${v})`).join('');
     if (add) out[i] = out[i].slice(0, pos) + add + out[i].slice(pos);
     // a volume path's postgain goes before the line's orbit, after any postgain the line sets (a guitar's gate)
     if (mv.post) {
       const end = out[i].indexOf(mv.code) + mv.code.length, o = out[i].indexOf('.orbit(', end - 1);
-      const at = o >= 0 ? o : end;
-      out[i] = out[i].slice(0, at) + mv.post + out[i].slice(at);
+      const p1 = o >= 0 ? o : end;
+      out[i] = out[i].slice(0, p1) + mv.post + out[i].slice(p1);
     }
   }
   return out;
@@ -512,6 +532,7 @@ export function checkMoves(rack, p, err, warn, type = null, settings = {}) {
     if (seen.has(key)) err(`${p}[${i}]`, d.device === 'pump' || d.device === 'gate' ? `at most one ${d.device} on a track` : `at most one ${d.device} on ${a.target}`);
     if ((d.device === 'gate' && seen.has('pump')) || (d.device === 'pump' && seen.has('gate'))) err(`${p}[${i}]`, 'a gate and a pump both dip the gain: use one of them on a track');
     seen.add(key);
+    if (d.path && d.device !== 'path') checkGesture(d, `${p}[${i}]`, err, warn);
     if (d.device === 'gate') {
       const n = gateRuns(a.pattern).runs.length;
       if (n > GATE_MAX_RUNS) warn(`${p}[${i}].pattern`, `${n} closed runs that do not repeat: each is one or two LFOs on every note, heavy on the CPU (at most ${GATE_MAX_RUNS} advised)`);
@@ -536,8 +557,9 @@ export function checkMoves(rack, p, err, warn, type = null, settings = {}) {
 
 // A Path's points (D14): [bar, value] pairs, bars from the song's start increasing on the sixteenth grid, at most 16 a
 // bar and 256 in all, values in the target's range
-export function checkPath(d, p, err, warn) {
-  const pts = d.points, range = PATH_RANGE[d.target || 'filter'] || PATH_RANGE.filter;
+// (range: other bounds for the values, a gesture's offsets)
+export function checkPath(d, p, err, warn, own = null) {
+  const pts = d.points, range = own || PATH_RANGE[d.target || 'filter'] || PATH_RANGE.filter;
   if (!Array.isArray(pts) || !pts.length) { err(`${p}.points`, 'a list of [bar, value] points, for example [[0, 400], [8, 4000]]'); return; }
   if (pts.length > PATH_MAX_POINTS) err(`${p}.points`, `${pts.length} points: at most ${PATH_MAX_POINTS} on a path`);
   const perBar = new Map();
@@ -547,7 +569,7 @@ export function checkPath(d, p, err, warn) {
     const [b, v] = pt;
     if (b < 0) err(`${p}.points[${k}]`, 'a bar from 0 (the song\'s start)');
     else if (b <= prev) err(`${p}.points[${k}]`, 'bars must increase from one point to the next');
-    if (v < range[0] || v > range[1]) err(`${p}.points[${k}]`, `a value from ${range[0]} to ${range[1]} for target ${d.target || 'filter'}${d.target === 'volume' ? ' (a share of the track\'s gain)' : ''}`);
+    if (v < range[0] || v > range[1]) err(`${p}.points[${k}]`, own ? `an offset from ${range[0]} to ${range[1]} (the knob's range)` : `a value from ${range[0]} to ${range[1]} for target ${d.target || 'filter'}${d.target === 'volume' ? ' (a share of the track\'s gain)' : ''}`);
     if (Math.abs(b * PATH_GRID - Math.round(b * PATH_GRID)) > 1e-6) offGrid = true;
     const bar = Math.floor(b); perBar.set(bar, (perBar.get(bar) || 0) + 1);
     prev = Math.max(prev, b);
@@ -564,4 +586,152 @@ export function movePreview(d, type) {
   if (a.device === 'gate') return gateCode(a, 1);
   if (a.device === 'path') { const pm = pathMove(a, 1); return pm ? pm.code + (pm.post || '') : ''; }
   return `${duckCode([{ orbit: 'n', depth: a.depth, recover: a.recover }]).replace('.duck(n)', '.duck(…)')} · ${pumpDipCode(a, 1)}`;
+}
+
+// ---------- Knobs inside the note (knobs-in-note, step 6 of #95) ----------
+// A Sweep on a filter and an LFO on the filter or the pitch move a note already sounding: the moved line reads a bus
+// with .bmod over the device's own calls. Two kinds of bus:
+// - the live bus (K1): the page's ConstantSourceNode carries the hand's distance from the set value while the knob is
+//   held (src/sounds/live-bus.js). Only the page's code reads it, through `.knob(n, { … })` (K4); Node, the render page,
+//   exports and copied code never drive it (the method is a stub there, and copied code comments it out).
+// - a recorded gesture (K3): the device's `path` of offsets from the set value, played like a Path (D14) on its own bus
+//   (1 to 8, counted with the Paths), plain Strudel everywhere.
+// The other movement devices (Pump and Gate read their depth at each kick or step; an LFO on pan, a send or the volume:
+// Strudel clamps those LFOs to their set swing, so a turn up would be cut) act from the next note, as in step 5 (D16).
+export const KNOB_BUS = 8;
+// (a gesture or knob on an LFO's depth names its LFO, `lfo_<index on the line>`: applyMove writes the index here)
+const LFO_ID = '§lfo§';
+let LIVE = false;
+// the page writes `.knob(…)` on the lines of devices with a live bus; Node and the checks never do
+export const setLiveKnobs = on => { LIVE = !!on; };
+export const liveKnobsOn = () => LIVE;
+// How a device's knob moves a held note: the control the bus modulates (c, or the LFO's depth: sc), the change of
+// that control per unit of the knob (da), and for a Sweep `sweep: true` (its bus carries the control's own change,
+// computed by the page from the song's bar, divided by da). null: the knob acts from the next note.
+// cutoff: the line's base cutoff (an LFO on the filter sways a share of it)
+export function liveMap(m, cutoff = 2000) {
+  if (!m || m.on === false) return null;
+  const a = MOVE_DEVICES[m.device] ? { device: m.device, ...argsOf(m) } : m;
+  if (a.device === 'sweep' && FREQ(a.target)) { const [lo, hi] = SWEEP_RANGE[a.target]; return { c: MOVE_CONTROL[a.target], da: hi - lo, sweep: true }; }
+  if (a.device === 'lfo' && a.target === 'filter') return phaseOffset(a.phase) ? { c: `lfo_${LFO_ID}`, sc: 'depth', da: LPDEPTH_SCALE * cutoff } : { c: 'lpdepth', da: LPDEPTH_SCALE * cutoff };
+  if (a.device === 'lfo' && a.target === 'pitch') return { c: 'vibmod', da: VIB_SCALE * 100 };
+  return null;
+}
+export const hasLive = d => isMove(d) && d.on !== false && !!liveMap(d);
+const ctlText = lm => `c: '${lm.c}'${lm.sc ? `, sc: '${lm.sc}'` : ''}`;
+// the page's live knob n on a line (K4): bus KNOB_BUS + n, its depth per unit of the bus
+export const knobCode = (n, lm) => `.knob(${n}, { ${ctlText(lm)}, da: ${r3(lm.da)} })`;
+// the live knobs of a song, numbered from 1 in track order and rack order whether or not the track plays (a track that
+// comes in later never moves another's number): [{ track, device, n }]
+export function liveKnobs(tracks) {
+  const out = [];
+  (tracks || []).forEach((tr, ti) => (Array.isArray(tr && tr.rack) ? tr.rack : []).forEach((d, di) => {
+    if (MOVE_TYPES.includes(tr && tr.type) && hasLive(d)) out.push({ track: ti, device: di, n: out.length + 1, key: moveKey(d) });
+  }));
+  return out;
+}
+
+// A device's recorded gesture: `path: { points: [[bar, offset], …], smooth }`, offsets from the set value in the
+// knob's unit (Hz for a Sweep's `to`, the depth for an LFO)
+export const hasGesture = d => !!(d && d.device !== 'path' && isMove(d) && d.path && Array.isArray(d.path.points) && d.path.points.length && liveMap(d));
+export const gesturePoints = d => (d && d.path && Array.isArray(d.path.points) ? d.path.points : [])
+  .filter(p => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1])).map(([b, v]) => [q16(Math.max(0, b)), v]).sort((x, y) => x[0] - y[0]);
+// a Sweep's value at song bar t, with the sweep starting again at each clip start (starts) and `to` moved by `dto`
+function sweepSongAt(a, t, starts, dto = 0) {
+  const s = (starts || [0]).filter(x => x <= t + 1e-9), x = t - (s.length ? Math.max(...s) : 0);
+  const b = { ...a, to: a.to + dto }, xx = a.repeat === 'loop' ? x % a.bars : Math.min(x, a.bars);
+  return sweepAt(b, xx);
+}
+export const sweepOffsetAt = (a, t, starts, dto) => sweepSongAt(a, t, starts, dto) - sweepSongAt(a, t, starts, 0);
+// The points the gesture's bus plays (in the bus's unit: the control's change for a Sweep, the knob's for an LFO).
+// A Sweep's gesture moves `to`, so its change of the control depends on where the sweep is: sampled at each quarter
+// bar from the first point to the song's end, thinned and capped like a Path. total: the song's bars
+export function gestureBusPoints(a, { starts = [0], total = 0 } = {}) {
+  const pts = gesturePoints(a), smooth = a.path && a.path.smooth === 'step' ? 'step' : 'linear';
+  if (!pts.length) return [];
+  if (a.device !== 'sweep') return pts;
+  const end = Math.max(total, pts[pts.length - 1][0] + 1), raw = [];
+  for (let t = pts[0][0]; t <= end + 1e-9; t += 0.25) raw.push([t, sweepOffsetAt(a, t, starts, pathAt(pts, t, smooth))]);
+  const [lo, hi] = pathSpan(raw);
+  let tol = 0.01 * (hi - lo || 1), out = thinPath(raw, tol);
+  while (out.length > PATH_MAX_POINTS) { tol *= 2; out = thinPath(raw, tol); }
+  return out.map(([b, v]) => [b, Math.round(v)]);
+}
+// The gesture's line on bus `bus` (pathLine over its points) and the moved line's call: the bus's 0 to 1 is the span
+// of the offsets, its dc puts the lowest offset back (bmod adds dc before its depth: (0.3 v + dc) × da / 0.3)
+export function gestureLine(a, { bus, total, barSec, label = '', starts }) {
+  const pts = gestureBusPoints(a, { starts, total });
+  return pts.length ? pathLine({ points: pts, smooth: a.device === 'sweep' ? 'linear' : (a.path.smooth === 'step' ? 'step' : 'linear') }, { bus, total, barSec, label }) : null;
+}
+export function gestureCode(a, bus, lm, pts) {
+  const list = pts || gesturePoints(a);
+  if (!list.length) return '';
+  const [lo, hi] = pathSpan(list), span = hi - lo;
+  // (flat: a constant offset, written as the dc of a bus that carries nothing)
+  const unit = lm.sweep ? 1 : lm.da;
+  if (!(span > 0)) return `.bmod({ b: ${bus}, ${ctlText(lm)}, da: ${r4(unit)}, dc: ${r4(0.3 * lo)} })`;
+  return `.bmod({ b: ${bus}, ${ctlText(lm)}, da: ${r4(span * unit)}, dc: ${r4(0.3 * lo / span)} })`;
+}
+
+// A gesture recorded by the hand (K3): samples [bar, offset] at the sixteenth, from the knob's first move to its
+// release, merged with the device's earlier gesture (kept before the new one's first bar, replaced from there on),
+// thinned at 1 % of the span, at most 256 points (the tolerance doubles until it fits). null when nothing moved
+export function recordedPath(old, samples, smooth = 'linear') {
+  const pts = (samples || []).filter(p => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1])).map(([b, v]) => [q16(Math.max(0, b)), v]);
+  if (!pts.length) return old || null;
+  const seen = new Map();
+  for (const p of pts) seen.set(p[0], p[1]);
+  const fresh = [...seen.entries()].sort((x, y) => x[0] - y[0]);
+  const from = fresh[0][0], kept = (old && Array.isArray(old.points) ? old.points : []).filter(p => p[0] < from);
+  // (a first gesture starts from the set value: offset 0 until the hand moves)
+  // (the earlier gesture's value just before the new one, so its curve holds up to there)
+  const oldPts = old && Array.isArray(old.points) ? old.points : [], edge = Math.max(0, from - 1 / PATH_GRID);
+  const lead = oldPts.length ? (edge < from && !kept.some(p => p[0] === edge) ? [[edge, pathAt(oldPts, edge, old.smooth === 'step' ? 'step' : 'linear')]] : []) : from > 0 ? [[edge, 0]] : [];
+  const all = [...kept, ...lead, ...fresh];
+  const [lo, hi] = pathSpan(all);
+  if (!(hi - lo > 0) && !all.some(p => p[1])) return null;
+  let tol = 0.01 * (hi - lo || 1), out = thinPath(all, tol);
+  while (out.length > PATH_MAX_POINTS) { tol *= 2; out = thinPath(all, tol); }
+  // (at most 16 points a bar: the grid holds one per sixteenth already)
+  return { points: out.map(([b, v]) => [b, Math.round(v * 10000) / 10000]), smooth };
+}
+
+// The validator's rules for a gesture: a Sweep on a filter or an LFO on the filter or the pitch, a path in D14's
+// format whose offsets keep the knob inside its range
+export function checkGesture(d, p, err, warn) {
+  if (!d || !d.path || typeof d.path !== 'object' || d.device === 'path') return;
+  if (!liveMap(d)) { err(`${p}.path`, 'a recorded gesture plays on a sweep on the filter or the high-pass, or an lfo on the filter or the pitch'); return; }
+  const k = knobOf(d), span = k.max - k.min;
+  checkPath({ target: d.device === 'sweep' ? d.target : 'volume', points: d.path.points }, `${p}.path`, err, warn, [-span, span]);
+  if (d.path.smooth !== undefined && !['linear', 'step'].includes(d.path.smooth)) err(`${p}.path.smooth`, 'linear or step');
+}
+
+// Radio knob moves into a saved song (knobs-in-note K6, open question 1: yes). The radio keeps each `knob` command as
+// a listener's rack step (D16). When a radio song is saved or opened in Compose, the steps of a device with a live
+// knob that change only its knob become its gesture: a path of offsets from its set value in steps (`smooth: 'step'`),
+// one point per command (and 0 from the song's start), so the song plays as heard and Compose shows the moves on the
+// device. Other steps stay as they are (they already play as heard), and so does a device whose gesture would pass the
+// song's 8 path buses. Never while the song plays on air (D8): only on the copy saved or opened.
+export function knobMovesToPaths(song) {
+  if (!song || !Array.isArray(song.build) || !song.build.some(x => x && x.by === 'listener' && x.rack)) return song;
+  const out = JSON.parse(JSON.stringify(song)), owner = new Map();
+  const keyOf = (track, d) => `${track}|${moveKey(d)}`;
+  for (const tr of out.tracks || []) for (const d of tr.rack || []) if (isMove(d)) owner.set(keyOf(tr.id, d), d);
+  let buses = (out.tracks || []).reduce((n, tr) => n + (tr.rack || []).filter(d => d && d.on !== false && (d.device === 'path' || hasGesture(d))).length, 0);
+  const strip = (d, arg) => { const { track, path, [arg]: _, ...rest } = d; return JSON.stringify(rest); };
+  out.build = out.build.filter(step => {
+    const r = step && step.rack;
+    if (!r || !isMove(r)) return true;
+    const key = keyOf(r.track, r), own = owner.get(key), k = knobOf(r);
+    const fits = own && k && liveMap(r) && step.by === 'listener' && strip(own, k.arg) === strip(r, k.arg);
+    if (!fits) { owner.set(key, r); return true; }
+    if (!own.path) {
+      if (buses >= PATH_MAX_SONG) { owner.set(key, r); return true; }
+      buses++; own.path = { points: step.at > 0 ? [[0, 0]] : [], smooth: 'step' };
+    }
+    const pts = own.path.points, at = q16(Math.max(0, step.at)), off = Math.round((r[k.arg] - knobOf(own).value) * 10000) / 10000;
+    if (pts.length && pts[pts.length - 1][0] === at) pts[pts.length - 1][1] = off; else pts.push([at, off]);
+    return false;
+  });
+  return out;
 }

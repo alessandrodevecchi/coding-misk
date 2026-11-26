@@ -4,7 +4,7 @@ import { sceneLayers, sectionLane, uniqueNames, sectionInfo, songHeader, rle, OR
 import { t, tx } from '../i18n.js';
 import { normalizeSong, clipState } from './format.js';
 import { rackCode, DEVICES, deviceArgs } from './rack.js';
-import { movesOf, moveFor, applyMove, duckCode, MOVE_TYPES, MOVE_DEVICES, pathBuses, pathLine, pathPoints } from './movement.js';
+import { movesOf, moveFor, applyMove, duckCode, MOVE_TYPES, MOVE_DEVICES, pathBuses, pathLine, pathPoints, liveKnobs, moveKey, gestureLine, gestureBusPoints, gesturePoints } from './movement.js';
 import { meterSteps } from '../music.js';
 import { isSharedName } from './ideas.js';
 import { placeSpoken, spokenCode, SPOKEN_ORBIT } from './spoken.js';
@@ -104,6 +104,8 @@ export function compileSong(input) {
   const pumpsIn = secs.map((_, i) => pumped.filter(([tr]) => pieces(tr, i)).map(([tr, k]) => { const m = movesOf(tr.rack).find(x => x.device === 'pump'); return { orbit: orbits[k], depth: m.depth, recover: m.recover }; }));
   // paths (sound-modulation D14): buses 1 to 8 in track order, the seconds of each bar for their notes
   const buses = pathBuses(song.tracks);
+  // live knobs (knobs-in-note K1, K4): numbered over the whole song; written only in the page's code (setLiveKnobs)
+  const knobs = liveKnobs(song.tracks);
   const barSec = buses.length ? sectionTempo(v1secs).flatMap((tp, i) => Array.from({ length: secs[i].bars }, (_, b) => 240 / (Array.isArray(tp) ? tp[b][1] : tp))) : [];
   song.tracks.forEach((tr, ti) => {
     const orbit = orbits[ti];
@@ -118,9 +120,18 @@ export function compileSong(input) {
     }
     const rack = rackCode(tr.rack, tr.type), envCode = tr.type === 'code' ? '' : envCodeOf(tr.rack);
     // the track's path lines open its block, so a build that types its lines never plays the moved line before them
-    const paths = {};
+    const paths = {}, gestures = {}, gesturePts = {};
+    const knobOf = Object.fromEntries(knobs.filter(k => k.track === ti).map(k => [k.key, k.n]));
+    const starts = [...new Set(tr.clips.map(c => c.start))].sort((x, y) => x - y);
     for (const pb of buses.filter(x => x.track === ti)) {
       const d = tr.rack[pb.device], target = d.target || 'filter';
+      // a recorded gesture (knobs-in-note K3): its line like a Path's, on its bus
+      if (pb.gesture) {
+        const key = moveKey(d), label = t('cGesture', { name: tx(MOVE_DEVICES[d.device].label).toLowerCase(), n: gesturePoints(d).length });
+        const line = gestureLine(d, { bus: pb.bus, total, barSec, label, starts });
+        if (line) { gestures[key] = pb.bus; gesturePts[key] = gestureBusPoints(d, { starts, total }); L.push(line); }
+        continue;
+      }
       paths[target] = pb.bus;
       const label = t('cPath', { target: tx(MOVE_DEVICES.path.args[0][4][target]).toLowerCase(), n: pathPoints(d).length });
       const line = pathLine(d, { bus: pb.bus, total, barSec, label });
@@ -147,7 +158,7 @@ export function compileSong(input) {
         L.push(`// ${names[i]} · ${t('cBars', { from: a + 1, to: b })} · ${t('cPattern', { p: clip.pattern })}`);
         // movement devices (sound-modulation): their code after the other devices, base values and replaced calls after
         const st = clipState(sec, tr, clip);
-        const mv = moveFor(tr.type, tr.rack, { st, a, b, clipStart: clip.start, clipBars: clip.bars, barSec: 15 * meterSteps(sec.meter) / (sec.bpmEnd ? (sec.bpm + sec.bpmEnd) / 2 : sec.bpm), steps: meterSteps(sec.meter), kick: !!kickIn[i], paths, code: tr.type === 'code' ? ((tr.patterns || {})[clip.pattern] || {}).code : null });
+        const mv = moveFor(tr.type, tr.rack, { st, a, b, clipStart: clip.start, clipBars: clip.bars, barSec: 15 * meterSteps(sec.meter) / (sec.bpmEnd ? (sec.bpm + sec.bpmEnd) / 2 : sec.bpm), steps: meterSteps(sec.meter), kick: !!kickIn[i], paths, gestures, gesturePts, knobs: knobOf, code: tr.type === 'code' ? ((tr.patterns || {})[clip.pattern] || {}).code : null });
         const duck = tr.type === 'drums' && pumpsIn[i].length && kickIn[i] ? duckCode(pumpsIn[i]) : '';
         const opts = { start: a, bars: b - a, gate, crash: sec.crash && a === sec.start, breath: sec.breath && b === sec.start + sec.bars, fill: sec.fill && b === sec.start + sec.bars, only: tr.type, orbit, rack: mv ? rack + mv.code : rack, shared, variant: Number.isInteger(tr.variant) ? tr.variant : null, ...(duck ? { duck } : {}) };
         if (tr.type === 'code') L.push(...applyMove(codeLayer(tr, clip, gate, orbit, opts.rack), mv, { code: true }));

@@ -18,6 +18,10 @@ import { steerSong } from './steering.js';
 import { setSpokenContext, spokenContext } from '../song/spoken.js';
 import { liveCode } from '../live/live-code.js';
 import { setOwner, forget as forgetSteer, work } from './steer-memo.js';
+import { setLiveKnobs } from '../song/movement.js';
+
+// the page's code carries the live knobs (knobs-in-note K4), so a song grown here plays them like one compiled in the page
+setLiveKnobs(true);
 
 self.onmessage = e => {
   const { id, song, ctx, spoken, steer, classic, crescendo, duration, plan, warm, forget } = e.data || {};
