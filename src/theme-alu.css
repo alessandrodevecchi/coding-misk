@@ -96,7 +96,8 @@
 /* the orange key: what plays (Play, the radio's On air), one per screen */
 :root[data-ui="alu"] :is(.play, .pbar .play, .btn.radio-start) { background: var(--alu-fill); border-color: var(--alu-fill-edge); color: var(--alu-fill-ink); box-shadow: 0 2px 0 var(--alu-fill-edge) !important; }
 :root[data-ui="alu"] :is(.play, .btn.radio-start):hover:not(:disabled) { border-color: var(--alu-fill-ink); color: var(--alu-fill-ink); }
-:root[data-ui="alu"] :is(.play, .btn.radio-start):is(:active, [aria-pressed="true"]) { background: var(--alu-fill); color: var(--alu-fill-ink); border-color: var(--alu-fill-edge); }
+/* (:not(:disabled) so it outranks the pressed key above, which gave a pressed Play the grey key under the dark ink) */
+:root[data-ui="alu"] :is(.play, .btn.radio-start):is(:active, [aria-pressed="true"]):not(:disabled) { background: var(--alu-fill); color: var(--alu-fill-ink); border-color: var(--alu-fill-edge); }
 :root[data-ui="alu"] .btn.danger { color: var(--danger); border-color: var(--ctl-line); }
 :root[data-ui="alu"] .btn.rec { color: var(--ink); border-color: var(--ctl-line); }
 :root[data-ui="alu"] .btn.rec::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--rec); flex: none; }
