@@ -7,7 +7,7 @@ The owner tested the stage's Oscilloscope panel and the top bar on 26 November (
 
 ## What Changes
 
-- **Oscilloscope panel follows the theme.** Hardware: each slider becomes the hardware horizontal fader (the one of the voices' Sound parts) with its value in an amber readout, and the segmented buttons light amber like the other hardware keys. Light: the panel takes the light tokens (light ground, dark ink, the look's light accents) although it sits on the dark stage. Neon is unchanged. The Settings card keeps its plain sliders, like the rest of the Settings page.
+- **Oscilloscope panel follows the theme.** Hardware: each slider becomes the hardware horizontal fader (the one of the voices' Sound parts) with its value in an amber readout, and the segmented buttons light in the look's accent (--a1). Light: the panel takes the light tokens (light ground, dark ink, the look's light accents) although it sits on the dark stage. Neon is unchanged. The Settings card keeps its plain sliders, like the rest of the Settings page.
 - **One menu button for theme and language.** The two segments leave the top bar. A new button with a drawn three-line icon, next to the gear, opens a small panel built like the Oscilloscope panel (title, Close, Escape and a click outside close it) with two rows: Theme (NEON, HW, LIGHT) and Language (IT, EN). A choice is stored and applied at once, as today; a reload does not flash. The gear stays.
 - **Guide, strings and checks.** The Guide's Settings and Light theme cards say where theme and language are now, a new card describes the menu; new strings in both languages; every browser check that pressed the old segments opens the menu through one shared helper.
 

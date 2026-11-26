@@ -174,18 +174,19 @@ async function glassAndPanel(browser) {
     });
     const ok = r.inside && r.tools && !r.overflowX && (width <= 640 ? !r.label : r.label);
     check(ok, `${ui} at ${width} px: the panel and every toolbar button inside the stage, ${width <= 640 ? 'the button an icon' : 'the button with its label'}, no sideways scroll`, JSON.stringify(r));
-    // the panel follows the app theme (header-menu D3, D4): HW faders and amber keys, a light panel in LIGHT, neon as before
+    // the panel follows the app theme (header-menu D3, D4): HW faders and keys in the look's accent, a light panel in LIGHT, neon as before
     const th = await pg.evaluate(() => {
       const p = document.querySelector('#osc-panel'), lum = c => { const m = c.match(/[\d.]+/g).map(Number); const [r, g, b] = c.startsWith('color(') ? m.slice(0, 3).map(x => x * 255) : m; return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255; };
       const faders = [...p.querySelectorAll('.osc-param .fader')].filter(f => f.getBoundingClientRect().width > 40).length;
       const sliders = [...p.querySelectorAll('.osc-param input[type=range]')].filter(i => i.getBoundingClientRect().width > 40).length;
       const on = p.querySelector('[data-osc-mode][aria-pressed="true"]'), ink = getComputedStyle(p.querySelector('.set-row .lbl')).color;
-      return { faders, sliders, pressed: getComputedStyle(on).color, bg: lum(getComputedStyle(p).backgroundColor), ink: lum(ink) };
+      const pr = document.createElement('i'); pr.style.color = 'var(--a1)'; document.documentElement.appendChild(pr); const accent = getComputedStyle(pr).color; pr.remove();
+      return { faders, sliders, accent, pressed: getComputedStyle(on).color, bg: lum(getComputedStyle(p).backgroundColor), ink: lum(ink) };
     });
-    const thOk = ui === 'hw' ? th.faders === 14 && th.sliders === 0 && th.pressed === 'rgb(255, 179, 71)'
+    const thOk = ui === 'hw' ? th.faders === 14 && th.sliders === 0 && th.pressed === th.accent && th.pressed !== 'rgb(255, 179, 71)'
       : ui === 'light' ? th.faders === 0 && th.sliders === 14 && th.bg > 0.85 && th.ink < 0.5
       : th.faders === 0 && th.sliders === 14 && th.bg < 0.2;
-    check(thOk, `${ui} at ${width} px: the panel in the app theme (${ui === 'hw' ? 'faders, amber keys' : ui === 'light' ? 'light ground, dark text' : 'neon sliders, dark ground'})`, JSON.stringify(th));
+    check(thOk, `${ui} at ${width} px: the panel in the app theme (${ui === 'hw' ? 'faders, keys in the look accent' : ui === 'light' ? 'light ground, dark text' : 'neon sliders, dark ground'})`, JSON.stringify(th));
     if (ui === 'hw') {
       // a fader drags its value and keeps the keyboard of the hidden slider
       const f = pg.locator('#osc-panel [data-osc-val="intensity"] + .fader'); await f.scrollIntoViewIfNeeded(); const fb = await f.boundingBox();
