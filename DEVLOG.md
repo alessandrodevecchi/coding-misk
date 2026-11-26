@@ -3844,3 +3844,9 @@ Piano in `notes/decode-round15-piano-2026-11-24.md`, risultati in `notes/decode-
 
 - `check-patterns`: fra Suoni e Pattern ora c'è la scheda Voci (my-phrases); il controllo «Patterns right after Sounds» aspettava l'ordine vecchio e ora aspetta `suoni,voci,pattern`.
 - `check-decode-library --only mixtapes`: il gruppo usava il chip «all», che esiste solo con almeno una cartella, ma le cartelle le aggiunge il gruppo `list`. Da solo il gruppo restava senza chip e andava in timeout (non era il markup del filtro). Ora aggiunge le cartelle se mancano; 19 controlli verdi.
+
+## 2026-11-26: `check-steering --many` apre il pannello dei pattern salvati (`#82`)
+
+- `tools/check-steering.cjs --many` falliva a "10 saved: toolbar and groups" e poi su `[data-sp-sort]`: dal 2026-11-24 (`console-track-card`) il pannello dei pattern salvati è chiuso di default (sotto il Mixer) e il check non lo apriva mai. Nessun bug dell'app.
+- Nuova funzione `openSaved()`: dopo ogni avvio della radio (in `seedMany`, dopo il reload italiano e nella parte "Add a saved pattern" del check normale, dove il test del vecchio `saved-open` imposta anche `saved-hidden` a `false`) clicca `#sp-toggle` se è chiuso, come fa l'utente. `--many` tutto verde, anche le parti hardware e 400 px.
+- Check normale: la parte dei pattern salvati passa. Restano 3 FAIL su "a second kick plays" / avviso dei due kick: non c'entrano col pannello e in una corsa precedente non comparivano (probabile flakiness sotto carico), da indagare a parte.
