@@ -34,6 +34,7 @@ import { freshSeed } from '../endless/random.js';
 import { compilationOptions, segmentAt, PRESETS, SETUP_DEFAULT } from '../endless/compilation.js';
 import { SENSIBLE } from '../endless/artist-maker.js';
 import { DICE, INVENT, GEAR, LOCK, LOCK_OPEN, LOCK_HALF, VARY, SWAP, CHEVRON, SLIDERS, ROWS, CARDS, LISTEN, STOP, POWER, COMPOSE, SAVE, REVERT, KNOB_LIVE } from '../icons.js';
+import { iconLabel, PLAY, PAUSE, NEXT, EXPORT, RECORD, REPLAY } from '../icons.js'; // controls-polish (P1)
 import { previewOf, savedFromGenerated } from '../library/patterns.js';
 import { setGraphArg } from '../widgets/device-graphs.js';
 import { rollCard, soundOf, cardSeed, cardGroups, CARD_TYPES, newHistory, addEntry, entryOf, nextNumber, undoTarget, newCardPattern, libraryFor, moveRowHtml, cardKnobs, knobText } from './track-card.js';
@@ -594,7 +595,7 @@ export function createRadio({ root, t, tx, esc, store, options, recipes, player,
     if (!b) return;
     const on = !!(S && S.skipping);
     b.disabled = on || !S || S.paused !== undefined;
-    b.textContent = `⏭ ${t(on ? 'radioSkipping' : 'radioSkip')}`;
+    b.innerHTML = iconLabel(NEXT, t(on ? 'radioSkipping' : 'radioSkip'));
     if (on) b.setAttribute('aria-busy', 'true'); else b.removeAttribute('aria-busy');
   }
   // ---------- recording (#30) ----------
@@ -2306,14 +2307,14 @@ export function createRadio({ root, t, tx, esc, store, options, recipes, player,
       <div class="card radio-ctrls">
         <div class="onair-bar ${on && !paused ? 'on' : ''}" ${tip('tipOnAir')}><span>${esc(paused ? t('radioPaused') : on ? t('radioOnAir') : t('radioOffAir'))}</span></div>
         <div class="radio-onair">
-          <button class="btn primary radio-start" id="radio-start" aria-pressed="${on}" ${tip(on ? 'tipStop' : 'tipStart')}>${on ? '■ ' + esc(t('radioStop')) : '▶ ' + esc(t('radioStart'))}</button>
-          <button class="btn" id="radio-pause" ${on ? '' : 'disabled'} ${tip(paused ? 'tipResume' : 'tipPause')}>${paused ? '▶ ' + esc(t('radioResume')) : '❚❚ ' + esc(t('radioPause'))}</button>
-          <button class="btn" id="radio-skip" ${on && !paused && !S.skipping ? '' : 'disabled'}${on && S.skipping ? ' aria-busy="true"' : ''} ${tip('tipSkip')}>⏭ ${esc(t(on && S.skipping ? 'radioSkipping' : 'radioSkip'))}</button>
+          <button class="btn primary radio-start" id="radio-start" aria-pressed="${on}" ${tip(on ? 'tipStop' : 'tipStart')}>${on ? iconLabel(STOP, t('radioStop')) : iconLabel(PLAY, t('radioStart'))}</button>
+          <button class="btn" id="radio-pause" ${on ? '' : 'disabled'} ${tip(paused ? 'tipResume' : 'tipPause')}>${paused ? iconLabel(PLAY, t('radioResume')) : iconLabel(PAUSE, t('radioPause'))}</button>
+          <button class="btn" id="radio-skip" ${on && !paused && !S.skipping ? '' : 'disabled'}${on && S.skipping ? ' aria-busy="true"' : ''} ${tip('tipSkip')}>${iconLabel(NEXT, t(on && S.skipping ? 'radioSkipping' : 'radioSkip'))}</button>
           <button class="btn" id="radio-pl" ${on && !S.limit ? '' : 'disabled'} ${tip('tipSessionPl')}>${esc(t('addToPlaylist'))}</button>
           <span class="radio-vol" ${tip('volumeAll')}><button class="btn icon" id="radio-mute" aria-label="${esc(t('mute'))}"></button><input type="range" id="radio-volume" min="0" max="100" step="1" value="${player.volume().volume}" aria-label="${esc(t('volumeAll'))}"><output id="radio-volume-out"></output></span>
         </div>
         <div class="radio-out">
-          <span class="out-combo"><button class="btn" id="radio-export" data-export="radio" aria-expanded="false" ${tip('tipRadioExport')}>${esc(t('exportWav'))}</button><button class="btn rec-btn" id="radio-rec" aria-pressed="${!!recS}" ${tip(recS ? 'tipRecStop' : 'tipRec')}>${recS ? `■ ${esc(t('recStop'))} <span class="rec-time" id="radio-rec-time">${clockOf(recElapsed())}</span>` : `● ${esc(t('recStart'))}`}</button>${player.outKindButton()}<button class="combo-gear" id="radio-video-set" aria-label="${esc(t('tipVideoSettings'))}" ${tip('tipVideoSettings')}>${GEAR}</button></span>
+          <span class="out-combo"><button class="btn" id="radio-export" data-export="radio" aria-expanded="false" ${tip('tipRadioExport')}>${iconLabel(EXPORT, t('exportWav'))}</button><button class="btn rec-btn" id="radio-rec" aria-pressed="${!!recS}" ${tip(recS ? 'tipRecStop' : 'tipRec')}>${recS ? `${STOP}<span class="ico-l">${esc(t('recStop'))}</span> <span class="rec-time" id="radio-rec-time">${clockOf(recElapsed())}</span>` : iconLabel(RECORD, t('recStart'))}</button>${player.outKindButton()}<button class="combo-gear" id="radio-video-set" aria-label="${esc(t('tipVideoSettings'))}" ${tip('tipVideoSettings')}>${GEAR}</button></span>
 
         </div>
         <div class="comp-row"><span class="out-combo"><button class="btn comp-btn" id="radio-comp" aria-pressed="${opts.compilation !== 'off'}" title="${esc(t('compTip'))} · ${esc(opts.compilation === 'song' ? t('compEverySong') : opts.compilation === 'some' ? t('compEverySome') : t('compOff'))}">${esc(t('compBtn'))}<span class="comp-lamps" aria-hidden="true"><i class="${opts.compilation === 'song' ? 'on' : ''}"></i><b>1</b><i class="${opts.compilation === 'some' ? 'on' : ''}"></i><b>2–4</b></span></button>
@@ -2346,8 +2347,8 @@ export function createRadio({ root, t, tx, esc, store, options, recipes, player,
         <p class="hint muted">${esc(t('radioNextHint'))}</p>
         <div class="radio-seed">
           <div class="ctrl grow" ${tip('tipSeed')}><label class="lbl" for="radio-seed">${esc(t('radioSeed'))}</label><input id="radio-seed" type="text" maxlength="40" autocomplete="off" placeholder="${esc(t('radioSeedAuto'))}" value="${esc(on ? S.recipe.seed : seedField)}" ${on ? 'readonly' : ''}></div>
-          <button class="btn" id="radio-replay" ${on || history.length ? '' : 'disabled'} ${tip('tipReplay')}>↺ ${esc(t('radioReplay'))}</button>
-          <button class="btn" id="radio-rec-start" ${on || history.length ? '' : 'disabled'} ${tip('tipRecFromStart')}>● ${esc(t('recFromStart'))}</button>
+          <button class="btn" id="radio-replay" ${on || history.length ? '' : 'disabled'} ${tip('tipReplay')}>${iconLabel(REPLAY, t('radioReplay'))}</button>
+          <button class="btn" id="radio-rec-start" ${on || history.length ? '' : 'disabled'} ${tip('tipRecFromStart')}>${iconLabel(RECORD, t('recFromStart'))}</button>
         </div>
         <div class="actions">
           <button class="btn" id="radio-save" ${on ? '' : 'disabled'} ${tip('tipSave')}>${esc(t('radioSave'))}</button>
@@ -2391,7 +2392,7 @@ export function createRadio({ root, t, tx, esc, store, options, recipes, player,
         ${radioOpt('minutes', `${esc(t('rxLength'))} <input type="number" data-rx="minutes" min="1" max="600" value="${r.minutes}" aria-label="${esc(t('rxMinutes'))}"> ${esc(t('rxMin'))} <span class="rx-exact" title="${esc(t('rxExactTip'))}"><input type="checkbox" data-rx="exact"${r.exact !== false ? ' checked' : ''}> ${esc(t('rxExact'))}</span>`)}
         ${radioOpt('clip', `${esc(t('rxClip'))} <input type="number" data-rx="seconds" min="5" max="600" value="${r.seconds || 30}" aria-label="${esc(t('rxSeconds'))}"> ${esc(t('rxSec'))} ${[15, 30, 60].map(n => `<button class="chip small" type="button" data-rx-sec="${n}">${n}</button>`).join('')}`)}
         <p class="hint muted">${esc(on ? t('rxHintOn') : t('rxHintOff'))}</p>
-        <div class="actions"><button class="btn primary" data-rx-go>${esc(t('exportWav'))}</button></div></div>`);
+        <div class="actions"><button class="btn primary" data-rx-go>${iconLabel(EXPORT, t('exportWav'))}</button></div></div>`);
       b.setAttribute('aria-expanded', 'true');
       return;
     }

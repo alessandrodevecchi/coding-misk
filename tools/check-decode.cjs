@@ -350,8 +350,8 @@ const ff = args => execFileSync('ffmpeg', ['-v', 'error', '-y', ...args]);
     const exp = x => Math.cos(x * Math.PI / 2) * s.trim * 0.6;
 
     // the export card
-    const card = await page.evaluate(() => { const c = document.querySelector('#dc-export-card'); return c ? { lbl: c.querySelector('.lbl').textContent, ex: c.querySelector('#dc-export').textContent, fr: c.querySelector('#dc-frag').textContent, lcd: c.querySelector('[data-out-lcd]').textContent, note: c.querySelector('.note').textContent } : null; });
-    check(card && card.lbl === 'Export' && card.ex === '⬇ Export' && card.fr === '✂ Fragments' && /AUDIO · WAV/.test(card.lcd), 'the Export card: "Export", "⬇ Export", "✂ Fragments" and the audio display', JSON.stringify(card && { lbl: card.lbl, ex: card.ex, fr: card.fr, lcd: card.lcd }));
+    const card = await page.evaluate(() => { const c = document.querySelector('#dc-export-card'); return c ? { lbl: c.querySelector('.lbl').textContent, ex: c.querySelector('#dc-export').textContent, fr: c.querySelector('#dc-frag').textContent, icons: c.querySelectorAll('#dc-export > .ico, #dc-frag > .ico').length, lcd: c.querySelector('[data-out-lcd]').textContent, note: c.querySelector('.note').textContent } : null; });
+    check(card && card.lbl === 'Export' && card.ex === 'Export' && card.fr === 'Fragments' && card.icons === 2 && /AUDIO · WAV/.test(card.lcd), 'the Export card: "Export", "Export", "Fragments" with drawn icons and the audio display', JSON.stringify(card && { lbl: card.lbl, ex: card.ex, fr: card.fr, lcd: card.lcd }));
     await page.evaluate(() => document.querySelector('#dc-export-card').scrollIntoView({ block: 'center' }));
     await pic('fase3-export-neon');
     await theme('hw'); await pic('fase3-export-hardware');
@@ -365,7 +365,7 @@ const ff = args => execFileSync('ffmpeg', ['-v', 'error', '-y', ...args]);
     await page.setViewportSize({ width: 1400, height: 1000 }); await sleep(600);
     await lang('it'); await sleep(300);
     const it = await page.evaluate(() => ({ lbl: document.querySelector('#dc-export-card .lbl').textContent, ex: document.querySelector('#dc-export').textContent, fr: document.querySelector('#dc-frag').textContent }));
-    check(it.lbl === 'Esporta' && it.ex === '⬇ Esporta' && it.fr === '✂ Frammenti', 'the Export card in Italian', JSON.stringify(it));
+    check(it.lbl === 'Esporta' && it.ex === 'Esporta' && it.fr === 'Frammenti', 'the Export card in Italian', JSON.stringify(it));
     await lang('en');
 
     // 1. Export with Full missing: the analysis runs first, then the file; the slider in the middle, Attribution on

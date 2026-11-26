@@ -21,6 +21,7 @@ import { compileSong } from '../song/compile.js';
 import { FUNCTION_PRESETS } from '../song/writer.js';
 import { COMMENT_PRESETS } from '../song/comments.js';
 import { isLine, lineNamesOf, nameLines, LINE_NAME_MODES, LINE_NAME_STYLES } from '../song/line-names.js';
+import { iconLabel, PLAY, PAUSE, STOP, EXPORT, SCISSORS } from '../icons.js'; // controls-polish (P1)
 
 const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const VIEWS = ['now', 'compact', 'track', 'sections'];
@@ -744,7 +745,7 @@ export function createDecodeTab({ root, app }) {
     const eb = root.querySelector('#dc-export');
     if (!eb) return;
     const j = app.exportJob(), l = j ? (j.label || t(`fast:${j.phase}`, { p: Math.round(j.progress * 100) })) : t('exportWav');
-    if (eb.textContent !== l) eb.textContent = l;
+    if (eb.textContent !== l) eb.innerHTML = j ? esc(l) : iconLabel(EXPORT, l);
     eb.classList.toggle('rec', !!j);
   }
   // a real time export plays the Full code: the track switches to Full with the mix of its one code track given to every part
@@ -926,7 +927,7 @@ export function createDecodeTab({ root, app }) {
         <div class="dc-filerow"><span class="dc-fname">${ICON.file} <span>${esc(cur.name)} · ${esc(clock(cur.duration))}</span></span><button class="btn" id="dc-another" aria-expanded="${panelOpen}">${esc(t('dcAnother'))}</button></div>
         <div class="dc-lib-slot" id="dc-lib-slot"></div>
         ${stat}
-        <div class="dc-acts"><button class="btn primary" id="dc-play">${esc(playing ? t('pause') : t('dcPlay'))}</button><button class="btn" id="dc-stop">${esc(t('dcStop'))}</button><span class="dc-time" id="dc-time"></span></div>
+        <div class="dc-acts"><button class="btn primary" id="dc-play">${playing ? iconLabel(PAUSE, t('pause')) : iconLabel(PLAY, t('dcPlay'))}</button><button class="btn" id="dc-stop">${iconLabel(STOP, t('dcStop'))}</button><span class="dc-time" id="dc-time"></span></div>
       </div>`;
       if (panelOpen) panel.mount(root.querySelector('#dc-lib-slot'), true);
       renderLight(true);
@@ -949,7 +950,7 @@ export function createDecodeTab({ root, app }) {
         </div>
         ${enginesHtml()}
         ${optionsHtml(s.options)}
-        <div class="dc-acts"><button class="btn primary" id="dc-play">${esc(playing ? t('pause') : t('dcPlay'))}</button><button class="btn" id="dc-stop">${esc(t('dcStop'))}</button><span class="dc-time" id="dc-time"></span>
+        <div class="dc-acts"><button class="btn primary" id="dc-play">${playing ? iconLabel(PAUSE, t('pause')) : iconLabel(PLAY, t('dcPlay'))}</button><button class="btn" id="dc-stop">${iconLabel(STOP, t('dcStop'))}</button><span class="dc-time" id="dc-time"></span>
           <button class="btn" id="dc-compose" title="${esc(t(modelB ? 'dcComposeTip' : 'dcComposeRunTip'))}">${full && full.then === 'compose' ? '<span class="growing-mark dc-grow" aria-hidden="true"></span>' : ICON.open} ${esc(t('dcOpenCompose'))}</button></div>
         ${sectionsHtml()}
       </div>
@@ -959,7 +960,7 @@ export function createDecodeTab({ root, app }) {
           <p class="note" id="dc-xf-note">${esc(sliderNote(mix))}</p></div>
         <div class="dc-legend"><span class="mini by-slider" aria-pressed="true">M</span> ${esc(t('dcLegendSlider'))} <span class="mini" aria-pressed="true">M</span> ${esc(t('dcLegendUser'))}</div></div>
       <div class="card dc-panel dc-export" id="dc-export-card"><div class="lbl">${esc(t('dcExport'))}</div>
-        <div class="dc-acts">${app.outCombo(`<button class="btn" id="dc-export" title="${esc(t('dcExportTip'))}">${esc(t('exportWav'))}</button>`)}<button class="btn" id="dc-frag" title="${esc(t('dcFragTip'))}">${esc(t('fragBtn'))}</button></div>
+        <div class="dc-acts">${app.outCombo(`<button class="btn" id="dc-export" title="${esc(t('dcExportTip'))}">${iconLabel(EXPORT, t('exportWav'))}</button>`)}<button class="btn" id="dc-frag" title="${esc(t('dcFragTip'))}">${iconLabel(SCISSORS, t('fragBtn'))}</button></div>
         <p class="note">${esc(t('dcExportNote'))}</p></div>`;
     if (panelOpen) panel.mount(root.querySelector('#dc-lib-slot'), true);
     renderLight(true);
@@ -970,7 +971,7 @@ export function createDecodeTab({ root, app }) {
     const tb = root.querySelector('#dc-tempo-box');
     if (tb) { const h = tempoHtml(); if (force || tb.dataset.h !== h) { tb.innerHTML = h; tb.dataset.h = h; } }
     exportLabel();
-    const pb = root.querySelector('#dc-play'); if (pb) { const l = playing ? t('pause') : t('dcPlay'); if (pb.textContent !== l) pb.textContent = l; }
+    const pb = root.querySelector('#dc-play'); if (pb) { const l = playing ? t('pause') : t('dcPlay'); if (pb.textContent !== l) pb.innerHTML = iconLabel(playing ? PAUSE : PLAY, l); }
     const tm = root.querySelector('#dc-time');
     const M = shownModel();
     if (tm) { const f = fileNow(), bar = M && M.barSeconds ? Math.floor(cycleOfFile(M, f)) + 1 : 0; const txt = `${clock(f)} / ${clock(cur.duration)}${bar > 0 ? ` · ${t('pbBar', { n: bar, total: decodeMeta(M).bars })}` : ''}`; if (tm.textContent !== txt) tm.textContent = txt; }

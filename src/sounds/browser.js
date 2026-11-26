@@ -7,6 +7,8 @@ import { PHOTOS } from './photos.js';
 import { FM_CARDS, LAB_MODES, LAB_ANALYZER, cardOf, cardMax, drawAmounts, litAmount, cardHaystack, favKey, fmWave, cardLine } from './fm-lab.js';
 import { drawWave, drawScope, themeColors } from './fm-draw.js';
 import { LISTEN, STOP } from '../icons.js';
+import { iconLabel, PLAY, PADS, LIST, CARDS, ARROW_LEFT, ARROW_RIGHT } from '../icons.js'; // controls-polish (P1)
+const VIEW_ICON = { cards: CARDS, list: LIST, pads: PADS };
 
 const PAD_KEYS = '1234qwerasdfzxcv';
 const PAGE = { cards: 48, list: 150 };
@@ -75,12 +77,12 @@ export function createSoundBrowser({ root, store, t, tx, esc, getCustom, play, s
     root.innerHTML = `
       <div class="sb-top">
         <input class="sb-search" type="search" value="${esc(st.qRaw)}" placeholder="${esc(t('sbSearch', { n: items.length.toLocaleString() }))}" aria-label="${esc(t('sbSearchAria'))}">
-        <div class="chips" role="group" aria-label="${esc(t('sbView'))}">${['cards', 'list', 'pads'].map(v => `<button class="chip" data-sb-view="${v}" aria-pressed="${st.view === v}">${t('sbView_' + v)}</button>`).join('')}</div>
+        <div class="chips" role="group" aria-label="${esc(t('sbView'))}">${['cards', 'list', 'pads'].map(v => `<button class="chip" data-sb-view="${v}" aria-pressed="${st.view === v}">${iconLabel(VIEW_ICON[v], t('sbView_' + v))}</button>`).join('')}</div>
       </div>
       ${st.q ? `<p class="lbl sb-found">${t('sbFound', { n: list.length + fmList.length, q: esc(st.q) })}</p>` : ''}
       <div class="chips sb-cats">${CATEGORIES.map(c => `<button class="chip" data-sb-cat="${c}" aria-pressed="${!st.q && st.cat === c}">${t('sbCat_' + c)} <small>${counts[c]}</small></button>`).join('')}<button class="chip" data-sb-cat="fm" aria-pressed="${!st.q && st.cat === 'fm'}">${t('sbCat_fm')} <small>${FM_CARDS.length}</small></button><button class="chip" data-sb-cat="favs" aria-pressed="${!st.q && st.cat === 'favs'}">★ ${t('sbFavs')} <small>${st.favs.size}</small></button></div>
       <div class="sb-body${gs.length ? '' : ' nogroups'}">
-        ${gs.length ? `<div class="sb-groups" role="list"><button class="sb-group lib" data-sb-group="${LIB}" aria-current="${st.group === LIB}"><span>▦</span>${esc(libLabel)}<small>${gs.length}</small></button>${gs.map(([g, n]) => `<button class="sb-group" data-sb-group="${esc(g)}" aria-current="${st.group === g}"><span>${groupPx(st.cat, g, 24)}</span>${esc(groupLabel(st.cat, g))}<small>${n}</small></button>`).join('')}</div>` : ''}
+        ${gs.length ? `<div class="sb-groups" role="list"><button class="sb-group lib" data-sb-group="${LIB}" aria-current="${st.group === LIB}">${PADS}${esc(libLabel)}<small>${gs.length}</small></button>${gs.map(([g, n]) => `<button class="sb-group" data-sb-group="${esc(g)}" aria-current="${st.group === g}"><span>${groupPx(st.cat, g, 24)}</span>${esc(groupLabel(st.cat, g))}<small>${n}</small></button>`).join('')}</div>` : ''}
         <div class="sb-results">${st.cat === 'fm' && !st.q ? fmResults(fmList) : `${fmList.length ? fmResults(fmList) : ''}${lib ? library(gs) : fmList.length && !list.length ? '' : results(list)}`}</div>
       </div>
       ${inspector()}`;
@@ -165,11 +167,11 @@ export function createSoundBrowser({ root, store, t, tx, esc, getCustom, play, s
     if (st.view === 'pads') {
       const page = list.slice(st.page * 16, st.page * 16 + 16), pages = Math.ceil(list.length / 16);
       return `<div class="sb-pads">${page.map((it, i) => `<button class="sb-pad" data-sb-pad="${esc(it.key)}" aria-current="${st.sel === it.key}"><b>${esc(label(it))}</b><small>${PAD_KEYS[i].toUpperCase()}</small></button>`).join('')}</div>
-        <div class="sb-padnav"><button class="btn small" data-sb-page="-1" ${st.page ? '' : 'disabled'}>◀</button><span class="lbl">${t('sbPage', { a: st.page + 1, b: pages })} · ${t('sbPadKeys')}</span><button class="btn small" data-sb-page="1" ${st.page < pages - 1 ? '' : 'disabled'}>▶</button></div>`;
+        <div class="sb-padnav"><button class="btn small" data-sb-page="-1" ${st.page ? '' : 'disabled'} aria-label="${esc(t('sbPrevPage'))}">${ARROW_LEFT}</button><span class="lbl">${t('sbPage', { a: st.page + 1, b: pages })} · ${t('sbPadKeys')}</span><button class="btn small" data-sb-page="1" ${st.page < pages - 1 ? '' : 'disabled'} aria-label="${esc(t('sbNextPage'))}">${ARROW_RIGHT}</button></div>`;
     }
     const n = PAGE[st.view] + st.limit, shown = list.slice(0, n);
     const more = list.length > n ? `<button class="btn small sb-more" data-sb-more>${t('sbMore', { n: list.length - n })}</button>` : '';
-    if (st.view === 'list') return `<div class="sb-list">${shown.map(it => `<button class="sb-row" data-sb-item="${esc(it.key)}" aria-current="${st.sel === it.key}"><span class="sb-play">▶</span><span class="sb-ico">${px(it, 24)}</span><span class="sb-name">${esc(label(it))}</span><span class="sb-meta">${st.q ? esc(t('sbCat_' + it.cat)) + ' · ' : ''}${esc(groupLabel(it.cat, it.group))}</span><span class="sb-meta">${it.n > 1 ? t('sbVariants', { n: it.n }) : ''}</span><span class="sb-fav">${st.favs.has(it.key) ? '★' : ''}</span></button>`).join('')}</div>${more}`;
+    if (st.view === 'list') return `<div class="sb-list">${shown.map(it => `<button class="sb-row" data-sb-item="${esc(it.key)}" aria-current="${st.sel === it.key}"><span class="sb-play">${PLAY}</span><span class="sb-ico">${px(it, 24)}</span><span class="sb-name">${esc(label(it))}</span><span class="sb-meta">${st.q ? esc(t('sbCat_' + it.cat)) + ' · ' : ''}${esc(groupLabel(it.cat, it.group))}</span><span class="sb-meta">${it.n > 1 ? t('sbVariants', { n: it.n }) : ''}</span><span class="sb-fav">${st.favs.has(it.key) ? '★' : ''}</span></button>`).join('')}</div>${more}`;
     return `<div class="sb-cards">${shown.map(it => `<button class="sb-card" data-sb-item="${esc(it.key)}" aria-current="${st.sel === it.key}"><span class="sb-art">${px(it, 40)}</span><span class="sb-cname"><b>${esc(label(it))}</b><small>${it.n > 1 ? t('sbVariants', { n: it.n }) : esc(groupLabel(it.cat, it.group))}</small></span>${st.favs.has(it.key) ? '<span class="sb-star">★</span>' : ''}</button>`).join('')}</div>${more}`;
   }
   // picture block of the inspector: the whole photo (click to enlarge) or the pixel art, credit below
@@ -196,7 +198,7 @@ export function createSoundBrowser({ root, store, t, tx, esc, getCustom, play, s
       <div class="sb-info"><b>${esc(groupLabel(cat, g))}</b><span class="lbl">${esc(t('sbCat_' + cat))} · ${t('sbSounds', { n: list.length })}</span>
         <code>${esc(code)}</code>
         <div class="chips sb-snds">${list.slice(0, 40).map(x => `<button class="chip small" data-sb-shot="${esc(x.key)}">${esc(label(x))}</button>`).join('')}</div>
-        <div class="sb-actions">${cat === 'drums' ? `<button class="btn primary" data-sb-groove="${esc(g)}">${t('sbGroove')}</button><button class="btn" data-sb-stop>${t('stop')}</button><button class="btn" data-sb-usekit="${esc(g)}">${t('sbUseKit')}</button>` : `<button class="btn" data-sb-stop>${t('stop')}</button>`}</div>
+        <div class="sb-actions">${cat === 'drums' ? `<button class="btn primary" data-sb-groove="${esc(g)}">${t('sbGroove')}</button><button class="btn" data-sb-stop>${iconLabel(STOP, t('stop'))}</button><button class="btn" data-sb-usekit="${esc(g)}">${t('sbUseKit')}</button>` : `<button class="btn" data-sb-stop>${t('stop')}</button>`}</div>
       </div>
       ${credit(cat, g)}
     </div>`;
@@ -211,7 +213,7 @@ export function createSoundBrowser({ root, store, t, tx, esc, getCustom, play, s
         <code>${esc(code)}</code>
         ${modes.length ? `<div class="chips">${modes.map(m => `<button class="chip" data-sb-mode="${m}" aria-pressed="${st.mode === m}">${t('sbMode_' + (m === 'auto' ? (it.cat === 'instruments' || it.cat === 'synths' ? 'chords' : 'rhythm') : m))}</button>`).join('')}${it.cat === 'drums' ? `<button class="chip" data-sb-groove="${esc(it.group)}">${t('sbGroove')}</button>` : ''}</div>` : ''}
         ${it.n > 1 ? `<div class="sb-vars"><span class="lbl">${t('sbVariantPick')}</span><div class="chips">${Array.from({ length: Math.min(it.n, 32) }, (_, i) => `<button class="chip small" data-sb-var="${i}" aria-pressed="${(st.variant || 0) === i}">${i}</button>`).join('')}</div><p class="note">${t('sbVariantHint')}</p></div>` : ''}
-        <div class="sb-actions"><button class="btn primary" data-sb-play>${t('sbPlay')}</button><button class="btn" data-sb-stop>${t('stop')}</button><button class="btn" data-sb-use>${t(use)}</button>${tryPattern && (it.cat === 'instruments' || it.cat === 'synths') && it.group !== 'Noise' ? `<button class="btn" data-sb-trypat>${t('sbTryPattern')}</button>` : ''}<button class="btn" data-sb-copy>${t('copy')}</button><button class="btn" data-sb-fav aria-pressed="${st.favs.has(it.key)}">${st.favs.has(it.key) ? '★' : '☆'} ${t('sbFav')}</button></div>
+        <div class="sb-actions"><button class="btn primary" data-sb-play>${iconLabel(PLAY, t('sbPlay'))}</button><button class="btn" data-sb-stop>${iconLabel(STOP, t('stop'))}</button><button class="btn" data-sb-use>${t(use)}</button>${tryPattern && (it.cat === 'instruments' || it.cat === 'synths') && it.group !== 'Noise' ? `<button class="btn" data-sb-trypat>${t('sbTryPattern')}</button>` : ''}<button class="btn" data-sb-copy>${t('copy')}</button><button class="btn" data-sb-fav aria-pressed="${st.favs.has(it.key)}">${st.favs.has(it.key) ? '★' : '☆'} ${t('sbFav')}</button></div>
       </div>
       ${credit(it.cat, it.group)}
     </div>`;
