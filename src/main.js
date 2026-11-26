@@ -3960,7 +3960,9 @@ function ctrlGroupsHtml(type) {
     const g = CTRL_GROUP[c[1]] || 'sound', menu = c[0] === 'select' || c[0] === 'vstyle';
     (groups[g] = groups[g] || []).push({ html, menu: menu && g === 'sound' });
   });
-  return GROUP_ORDER.filter(g => groups[g]).map(g => `<div class="cgrp" data-grp="${g}">${[...groups[g].filter(x => x.menu), ...groups[g].filter(x => !x.menu)].map(x => x.html).join('')}</div>`).join('');
+  // --g: the control's place in the grouped order, which neon and light use on desktop (neon-compact N1)
+  let k = 0;
+  return GROUP_ORDER.filter(g => groups[g]).map(g => `<div class="cgrp" data-grp="${g}">${[...groups[g].filter(x => x.menu), ...groups[g].filter(x => !x.menu)].map(x => x.html.replace(/style="--o:(\d+)"/, (m, o) => `style="--o:${o};--g:${k++}"`)).join('')}</div>`).join('');
 }
 // the voice style picker of a voice track's panel (voice-full-controls D3): the same list as the Voices group, the
 // style the settings match, else Custom
