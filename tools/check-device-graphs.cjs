@@ -215,6 +215,8 @@ const shot = async (page, name, el = null) => {
         const n = await page.$$eval(`#radio-steer [data-card-track="${id}"] .tc-knob`, xs => xs.map(x => !!x.querySelector('.dgraph svg')));
         check(n.length >= 1 && n.every(Boolean), 'every knob of the row has its mini graph', JSON.stringify(n));
         const sel = `#radio-steer [data-card-track="${id}"] .tc-knob .dgraph`;
+        // (a graph out of view keeps its playhead still while playing, by design: bring the row into view first)
+        await page.$eval(sel, x => x.scrollIntoView({ block: 'center' })); await sleep(400);
         const hx = [];
         for (let k = 0; k < 6; k++) { hx.push(await page.$eval(`${sel} .dg-head`, x => `${x.getAttribute('visibility')}:${(+x.getAttribute('x1')).toFixed(1)}`).catch(() => 'none')); await sleep(300); }
         check(hx.every(x => x.startsWith('visible')) && new Set(hx).size >= 2, 'the mini graph\'s playhead moves', hx.join(' '));

@@ -103,6 +103,8 @@ export const LIST = line16('M3 4h10M3 8h10M3 12h10', 'ico-list', 1.6);
 // a 3 x 3 grid of pads
 export const PADS = svg('0 0 16 16', '<g fill="currentColor">' + [2, 6.5, 11].flatMap(y => [2, 6.5, 11].map(x => `<rect x="${x}" y="${y}" width="3.2" height="3.2" rx=".7"/>`)).join('') + '</g>', 'ico-pads');
 // a star outline (favourites)
+// a filled star (a favourite)
+export const STAR_FULL = svg('0 0 16 16', '<path d="M8 1.8l1.9 4 4.3.5-3.2 2.9.9 4.3L8 11.3l-3.9 2.2.9-4.3-3.2-2.9 4.3-.5z" fill="currentColor" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/>', 'ico-star');
 export const STAR = svg('0 0 16 16', '<path d="M8 1.8l1.9 4 4.3.5-3.2 2.9.9 4.3L8 11.3l-3.9 2.2.9-4.3-3.2-2.9 4.3-.5z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>', 'ico-star');
 // a target (Guide: show me where it is)
 export const TARGET = svg('0 0 16 16', '<circle cx="8" cy="8" r="5.8" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="8" cy="8" r="2.2" fill="currentColor"/>', 'ico-target');

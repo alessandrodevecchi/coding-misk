@@ -24,6 +24,8 @@
   * { box-sizing: border-box; }
   /* drawn icons are as big as the text around them unless a rule says otherwise (controls-polish) */
   .ico { width: 1em; height: 1em; flex: none; vertical-align: -0.125em; }
+  /* no interface text under 11 px: a count in a chip is small, not tiny (controls-polish) */
+  small { font-size: max(11px, .83em); }
   /* focus and scrollIntoView keep the element above the fixed player bar (.pbar) */
   html { scroll-padding-bottom: calc(72px + env(safe-area-inset-bottom, 0px)); }
   [hidden] { display: none !important; }
@@ -294,7 +296,7 @@
   .cfg-trial[hidden] { display: none; }
   .cfg-changed { border-color: var(--a2, var(--a1)); color: var(--a2, var(--a1)); }
   .cfg-reset { display: inline-flex; align-items: center; gap: 5px; }
-  .cfg-reset[aria-disabled="true"] { opacity: .4; cursor: default; }
+  .cfg-reset[aria-disabled="true"] { opacity: 1; cursor: default; color: var(--muted); background: transparent; border-color: var(--line); }
   .cfg-reset .ico { width: 14px; height: 14px; flex: none; }
   .live-panel legend { padding: 0 6px; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--a1); }
   .live-panel .ctrl { min-width: 0; }
@@ -2350,12 +2352,12 @@ summary .vt-cs-dot { margin-left: 0; }
 .skip:focus { top: 8px; }
 main#main:focus { outline: none; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
-@media (max-width: 640px) {
-  .pb-btn { min-width: var(--ctl-l); height: var(--ctl-l); }
-  .pb-btn > .ico { width: var(--ico-l); height: var(--ico-l); }
-}
+/* phones: the player bar keeps its 30 px round keys (44 px needs the phone bar of P7); the counter drops its word
+   ("battuta" is longer than "bar") as the hardware bar already did, and Play is a little tighter */
 @media (max-width: 480px) {
-  .pb-btn { min-width: 40px; height: var(--ctl-l); padding: 0 2px; }
+  .pb-bar-w { display: none; }
+  .pbar .play { gap: 5px; padding: 0 8px; min-width: 0; letter-spacing: .08em; }
+  .pbar .play > .ico { width: var(--ico-s); height: var(--ico-s); }
 }
 /* an icon before a heading or a name in a row (the Favourites star) */
 strong > .ico:first-child, h3 > .ico:first-child { margin-right: .35em; }

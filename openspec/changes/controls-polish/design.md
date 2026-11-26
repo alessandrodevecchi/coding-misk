@@ -41,3 +41,10 @@ The specific "on" fills that mean something else (mute in orange, solo in yellow
 ## D6. Checks
 
 Browser checks that look a button up by a symbol (`▶`, `⬇`, `■`) are changed to its id or data attribute. `check:guide` keeps passing; Guide cards that name a symbol name the icon instead.
+
+## D7. Notes from the implementation
+
+- The static hook is `data-ico`, not `data-icon`: the mute key already keeps its own icon in `data-icon`.
+- On a phone (under 480 px) the player bar keeps its 30 px round keys: Play, five keys, the counter and the mute key do not fit 390 px at 44 px; that is the phone bar of P7. The counter drops its word there in every theme ("battuta" is longer than "bar").
+- `<small>` is at least 11 px; disabled `.cfg-reset` follows the disabled rule; favourites use a drawn star, filled or outline.
+- The guitar track mark ⚡ (drawn as an emoji on macOS) is ϟ. The other track marks stay text: they also appear inside `<select>` options, where an SVG cannot go.

@@ -2,7 +2,7 @@
 // remove, play from a song, export and import. The store and the queue live in playlists.js.
 import { FAV_ID, exportPlaylist, importPlaylist } from './playlists.js';
 import { downloadJson, pickJsonFiles } from './library.js';
-import { iconLabel, PLAY, STAR, EXPORT } from '../icons.js'; // controls-polish (P1)
+import { iconLabel, PLAY, STAR_FULL as STAR, EXPORT } from '../icons.js'; // controls-polish (P1)
 
 // songs(): the library as [{ id, title, kind, seconds }]; play(listId, ids, startId): start a playlist;
 // userSong(id): the user's song with that id or null; addSongs(list): add imported user songs to the library, returns a map old → new id
