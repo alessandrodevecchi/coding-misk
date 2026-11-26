@@ -19,7 +19,7 @@ import { loadArtists } from './artists-dir.mjs';
 import { windowSong } from '../src/endless/join.js';
 import { planTransition, layout, overlapOf, extraOf, TRANSITION_KINDS, MAX_RAMP } from '../src/endless/transitions.js';
 import { KEYS } from '../src/music.js';
-import { steerSong, applyBar, COMMANDS, canApply, whyNot, songCurves, extendIndex, extendSeconds, VARY_TYPES, varyTracks, densityMax, INSTRUMENTS as ARR_PARTS, RECOMMENDED, TRACK_CAP, instrumentOf, lockedIds, moreWarning, riserTarget, partHas, fitsAir, keyTo, sessionBias } from '../src/endless/steering.js';
+import { steerSong, applyBar, COMMANDS, canApply, whyNot, songCurves, extendIndex, extendSeconds, VARY_TYPES, varyTracks, densityMax, INSTRUMENTS as ARR_PARTS, RECOMMENDED, TRACK_CAP, countsToCap, instrumentOf, lockedIds, moreWarning, riserTarget, partHas, fitsAir, keyTo, sessionBias } from '../src/endless/steering.js';
 import { sessionItems } from '../src/endless/items.js';
 import { expandIdea } from '../src/song/ideas.js';
 import { compileSong } from '../src/song/compile.js';
@@ -191,7 +191,7 @@ const bdSteps = (p, N) => rowsSteps(p, N).bd || '';
 function stack12(g, at) {
   const cmds = [], parts = ARR_PARTS.filter(p => partHas(g.plan.R, p));
   let r = { song: g.song, plan: g.plan, opts: g.opts };
-  for (let j = 0; j < 40 && onAt(r.song, at).filter(t => t.type !== 'riser').length < TRACK_CAP; j++) {
+  for (let j = 0; j < 40 && onAt(r.song, at).filter(countsToCap).length < TRACK_CAP; j++) {
     const part = parts[j % parts.length];
     if (whyNot({ kind: 'more', part }, r.song, r.plan, at - 1)) break;
     cmds.push({ kind: 'more', part, at });
@@ -1309,7 +1309,7 @@ const CHECKS = {
       }
       // the cap: 12 tracks, then every + is disabled; the song's maximum follows the listener (on 15 songs)
       if (k > 15) continue;
-      const { r } = stack12(g, at), n = onAt(r.song, at).filter(t => t.type !== 'riser').length;
+      const { r } = stack12(g, at), n = onAt(r.song, at).filter(countsToCap).length;
       if (n === TRACK_CAP) {
         capped++;
         assert(ARR_PARTS.every(p => whyNot({ kind: 'more', part: p }, r.song, r.plan, at - 1) === (r.song.tracks.some(t => instrumentOf(t) === p) || partHas(g.plan.R, p) ? 'cap' : 'no-type')), `${g.style}: + at 12 tracks`);
@@ -1761,8 +1761,21 @@ const CHECKS = {
   }
   assert(n >= 6, `${n} typed lines checked`);
 },
+'arrangement: the cap leaves the riser and the voices out (radio-arrangement D4): 12 instruments plus the Narrator and the voice track still play, "+" says cap only at 12 instruments'() {
+  assert(['voice', 'spoken', 'riser'].every(type => !countsToCap({ type })) && ['drums', 'bass', 'arp', 'hook', 'pad', 'guitar', 'texture'].every(type => countsToCap({ type })), 'countsToCap by type');
+  let voiced = 0;
+  for (const id of ['berlin-techno', 'synthwave']) for (let k = 0; k < 3; k++) {
+    const g = createSession(STYLES, `cap-voices-${id}-${k}`).next({ styles: [id], complexity: 0.5 }), at = 4 * g.plan.phrase;
+    const { r } = stack12(g, at), on = onAt(r.song, at), n = on.filter(countsToCap).length;
+    // (the voice tracks the song holds, playing or not: with them the song plays more than 12 tracks, never more than 12 instruments)
+    if (r.song.tracks.some(t => t.type === 'voice' || t.type === 'spoken')) voiced++;
+    assert(n <= TRACK_CAP, `${id} #${k}: ${n} instruments at bar ${at}`);
+    if (n < TRACK_CAP) assert(ARR_PARTS.some(p => whyNot({ kind: 'more', part: p }, r.song, r.plan, at - 1) !== 'cap'), `${id} #${k}: cap at ${n} instruments (the voices counted?)`);
+  }
+  assert(voiced > 0, 'no song with a voice track');
+},
 'arrangement: twelve tracks at every bar (after-tests-oct28 D8): "+" on every instrument in turn every two bars never takes a song past 12'() {
-  const shown = (song, bar) => playing(stateAt(song, bar).song).filter(t => t.type !== 'riser');
+  const shown = (song, bar) => playing(stateAt(song, bar).song).filter(countsToCap);
   let worst = 0, presses = 0, songs = 0;
   for (const id of ['berlin-techno', 'pure-trance', 'synthwave', 'dark-cyberpunk', 'drum-and-bass']) for (let k = 0; k < 3; k++) {
     const g = createSession(STYLES, `ar4-${id}-${k}`).next({ styles: [id], complexity: 0.5 });

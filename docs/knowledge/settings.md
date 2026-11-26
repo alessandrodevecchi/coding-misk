@@ -19,7 +19,7 @@ Every value is saved in the browser and goes into the backup.
 - An option is one stored value set by one control (154 today). `settingOptions()` lists each with its section, its control's selector and a test against the default from the module's own normaliser; the page marks the control's row (`data-opt`, `data-mod`, a "changed" tag drawn by CSS so the label's text stays as it is) and counts per section. The language is never "changed".
 - Search matches a row's label, help text, folded part and the choices of its control, ignoring case and accents, across every section; "Only changed" shows the changed options of every section. Folded parts opened by the search do not change what is remembered as open.
 - "Reset this section" (two presses, `resetSection()`) puts the section's options back to their defaults through the app's setters; never the language, never data (songs, stage video folders, direction presets, the fragment counter, model files).
-- `settingsPage.reveal(selector)` opens the section of a card or control: the AI row of the console, the radio's video gear, "Texts on stage" links and the Guide's "Show me" use it.
+- `settingsPage.reveal(selector)` opens the section of a card or control: the AI row of the console, the export gear after the audio/video display on every export row (Compose, Songs, Decode, Radio: Audio card for AUDIO, Video card for VIDEO, `export-gear-playlist`), "Texts on stage" links and the Guide's "Show me" use it.
 
 ## How it connects
 

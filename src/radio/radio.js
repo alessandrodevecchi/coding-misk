@@ -7,7 +7,7 @@ import { phSlot } from '../player/play-here.js';
 import { createSession, OPTION_DEFAULTS, leadEntry, stylesNear, DIRECTOR_VERSION } from '../endless/director.js';
 import { TRANSITION_KINDS, HARMONY_MODES } from '../endless/artist.js';
 import { overlapOf, extraOf } from '../endless/transitions.js';
-import { steerSong, sayAir, applyBar, whyNot, COMMANDS, VARY_TYPES, varyTracks, songCurves, densityMax, extendIndex, extendSeconds, INSTRUMENTS, RECOMMENDED, TRACK_CAP, RISER_BARS, RISER_SOUNDS, instrumentOf, lockedIds, moreWarning, partHas, fitsAir, unfitReason, patternPart, TREATMENTS, KEY_MOVES, keyTo, SESSION_KINDS, biasSong } from '../endless/steering.js';
+import { steerSong, sayAir, applyBar, whyNot, COMMANDS, VARY_TYPES, varyTracks, songCurves, densityMax, extendIndex, extendSeconds, INSTRUMENTS, RECOMMENDED, TRACK_CAP, countsToCap, RISER_BARS, RISER_SOUNDS, instrumentOf, lockedIds, moreWarning, partHas, fitsAir, unfitReason, patternPart, TREATMENTS, KEY_MOVES, keyTo, SESSION_KINDS, biasSong } from '../endless/steering.js';
 import { stateAt } from '../song/build.js';
 import { MOVE_DEVICES, liveKnobs, liveMap, knobOf, isMove, moveKey, movesOf, sweepOffsetAt, knobMovesToPaths } from '../song/movement.js';
 import { windowSong } from '../endless/join.js';
@@ -854,7 +854,7 @@ export function createRadio({ liveBus = null, root, t, tx, esc, store, options, 
   function playingAt(item, at) {
     const air = airSteer(item) && item.g0, song = air ? item.plain || item.base.song : item.song, bar = Math.min(barsOf(song) - 1, at - (air ? airOffset(item.g0) : 0));
     if (!playMemo || playMemo.song !== song || playMemo.bar !== bar) playMemo = { song, bar, on: stateAt(song, bar).song.tracks.filter(x => !x.mute && x.clips.some(c => c.start <= bar && c.start + c.bars > bar)) };
-    return playMemo.on.filter(x => !['voice', 'spoken', 'riser'].includes(x.type));
+    return playMemo.on.filter(countsToCap);
   }
   // why a press cannot join its batch (D3: the rules of "+" and "−" on the song with the pending changes), or null
   function pendWhy(item, b, kind, part) {
@@ -2048,7 +2048,7 @@ export function createRadio({ liveBus = null, root, t, tx, esc, store, options, 
     const pendViews = pendView(item), pendOf = {};
     for (const v of pendViews) if (!v.lock && !v.card && !pendOf[v.part]) pendOf[v.part] = v;
     const instBox = p => { const n = countOf(p), over = n > RECOMMENDED[p]; return `<span class="arr-inst${over ? ' over' : ''}" data-arr="${p}">${instBtn('less', p)}<span class="arr-name">${esc(instName(p))}${n > 1 ? `<span class="arr-count${over ? ' warn' : ''}">×${n}</span>` : ''}</span>${pendOf[p] ? badgeHtml(pendOf[p]) : ''}${instBtn('more', p)}${lockBtn(p)}</span>`; };
-    const total = onNext.filter(x => x.type !== 'riser' && x.type !== 'spoken').length;
+    const total = onNext.filter(countsToCap).length;
     const over = order.filter(p => countOf(p) > RECOMMENDED[p]);
     const sel = (k, list, lab) => `<label class="arr-sel"><span>${esc(t(lab))}</span><select data-riser="${k}" data-no-knob>${list.map(([v, l]) => `<option value="${v}"${String(riserForm[k]) === String(v) ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>`;
     const riserRow = `<div class="arr-riser" title="${esc(t('steerTip:riser'))}">${btn({ kind: 'riser', bars: riserForm.bars, dir: riserForm.dir, sound: riserForm.sound }, t('steer:riser'))}${sel('bars', RISER_BARS.map(b => [b, b === 'auto' ? t('riserAuto') : t('riserBarsN', { n: b })]), 'riserBars')}${sel('dir', [['up', t('riserDir:up')], ['down', t('riserDir:down')]], 'riserDir')}${sel('sound', RISER_SOUNDS.map(x => [x, t(`riserSound:${x}`)]), 'riserSound')}${lockBtn('riser')}</div>`;
@@ -2366,7 +2366,7 @@ export function createRadio({ liveBus = null, root, t, tx, esc, store, options, 
           <span class="radio-vol" ${tip('volumeAll')}><button class="btn icon" id="radio-mute" aria-label="${esc(t('mute'))}"></button><input type="range" id="radio-volume" min="0" max="100" step="1" value="${player.volume().volume}" aria-label="${esc(t('volumeAll'))}"><output id="radio-volume-out"></output></span>
         </div>
         <div class="radio-out">
-          <span class="out-combo"><button class="btn" id="radio-export" data-export="radio" aria-expanded="false" ${tip('tipRadioExport')}>${iconLabel(EXPORT, t('exportWav'))}</button><button class="btn rec-btn" id="radio-rec" aria-pressed="${!!recS}" ${tip(recS ? 'tipRecStop' : 'tipRec')}>${recS ? `${STOP}<span class="ico-l">${esc(t('recStop'))}</span> <span class="rec-time" id="radio-rec-time">${clockOf(recElapsed())}</span>` : iconLabel(RECORD, t('recStart'))}</button>${player.outKindButton()}<button class="combo-gear" id="radio-video-set" aria-label="${esc(t('tipVideoSettings'))}" ${tip('tipVideoSettings')}>${GEAR}</button></span>
+          <span class="out-combo"><button class="btn" id="radio-export" data-export="radio" aria-expanded="false" ${tip('tipRadioExport')}>${iconLabel(EXPORT, t('exportWav'))}</button><button class="btn rec-btn" id="radio-rec" aria-pressed="${!!recS}" ${tip(recS ? 'tipRecStop' : 'tipRec')}>${recS ? `${STOP}<span class="ico-l">${esc(t('recStop'))}</span> <span class="rec-time" id="radio-rec-time">${clockOf(recElapsed())}</span>` : iconLabel(RECORD, t('recStart'))}</button>${player.outKindButton()}<button class="combo-gear" id="radio-video-set" data-export-gear aria-label="${esc(t('tipVideoSettings'))}" ${tip('tipVideoSettings')}>${GEAR}</button></span>
 
         </div>
         <div class="comp-row"><span class="out-combo"><button class="btn comp-btn" id="radio-comp" aria-pressed="${opts.compilation !== 'off'}" title="${esc(t('compTip'))} · ${esc(opts.compilation === 'song' ? t('compEverySong') : opts.compilation === 'some' ? t('compEverySome') : t('compOff'))}">${esc(t('compBtn'))}<span class="comp-lamps" aria-hidden="true"><i class="${opts.compilation === 'song' ? 'on' : ''}"></i><b>1</b><i class="${opts.compilation === 'some' ? 'on' : ''}"></i><b>2–4</b></span></button>
@@ -2426,7 +2426,8 @@ export function createRadio({ liveBus = null, root, t, tx, esc, store, options, 
   root.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.id === 'radio-rec') return recS ? stopRec() : startRec(player.outKind() === 'video');
-    if (b.id === 'radio-video-set') return player.openVideoSettings();
+    // (#radio-video-set: the app's export gear opens Settings, export-gear-playlist D1)
+    if (b.id === 'radio-video-set') return;
     if (b.id === 'radio-export') {
       // a second tap cancels an export running; otherwise the range panel opens and closes
       if (player.exporting()) return player.exportRadio(null);
