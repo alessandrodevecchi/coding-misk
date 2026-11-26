@@ -2436,11 +2436,13 @@ export function createRadio({ liveBus = null, root, t, tx, esc, store, options, 
       const radioOpt = (k, label) => `<label class="rx-opt"><input type="radio" name="rx-kind" value="${k}"${r.kind === k ? ' checked' : ''}${k === 'now' && !on ? ' disabled' : ''}> ${label}</label>`;
       b.closest('.out-combo').insertAdjacentHTML('afterend', `<div class="radio-export-menu card" role="dialog" aria-label="${esc(t('radioExportTitle'))}">
         <span class="lbl">${esc(t('radioExportTitle'))}</span>
+        <div class="rx-group" role="radiogroup" aria-label="${esc(t('radioExportTitle'))}">
         ${radioOpt('now', esc(on ? t('rxNow', { n: S.stream[S.onAir].n + 1 }) : t('rxNowOff')))}
         ${radioOpt('this', esc(on ? t('rxThis', { title: S.stream[S.onAir].song.title }) : t('rxThisOff')))}
         ${radioOpt('songs', `${esc(t('rxNext'))} <input type="number" data-rx="n" min="1" max="200" value="${r.n}" aria-label="${esc(t('rxNextN'))}"> ${esc(t('rxSongs'))}`)}
         ${radioOpt('minutes', `${esc(t('rxLength'))} <input type="number" data-rx="minutes" min="1" max="600" value="${r.minutes}" aria-label="${esc(t('rxMinutes'))}"> ${esc(t('rxMin'))} <span class="rx-exact" title="${esc(t('rxExactTip'))}"><input type="checkbox" data-rx="exact"${r.exact !== false ? ' checked' : ''}> ${esc(t('rxExact'))}</span>`)}
         ${radioOpt('clip', `${esc(t('rxClip'))} <input type="number" data-rx="seconds" min="5" max="600" value="${r.seconds || 30}" aria-label="${esc(t('rxSeconds'))}"> ${esc(t('rxSec'))} ${[15, 30, 60].map(n => `<button class="chip small" type="button" data-rx-sec="${n}">${n}</button>`).join('')}`)}
+        </div>
         <p class="hint muted">${esc(on ? t('rxHintOn') : t('rxHintOff'))}</p>
         <div class="actions"><button class="btn primary" data-rx-go>${iconLabel(EXPORT, t('exportWav'))}</button></div></div>`);
       b.setAttribute('aria-expanded', 'true');

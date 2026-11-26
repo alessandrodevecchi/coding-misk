@@ -7,6 +7,7 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 
 ### Added
 
+- Settings → Appearance (hardware theme): «Spunte» / "Checks" as keys or levers, and «Tutto ambra» / "All amber" for every accent of the page in amber.
 - Decode: level B writes a held chord section with a Pump or a filter LFO whose rate, phase and depth are measured from the file, when the original's chords move that way.
 - Decode: level B writes a volume Path on the chords where a held pad fades in or out.
 - Decode: level B writes a gate over two bars on held chords that dip every two bars, and a Pump that climbs back faster when the original's dip does.
@@ -169,6 +170,8 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 
 ### Changed
 
+- Hardware theme: a check box is a key that sinks and lights amber when on; radio buttons are round dots in one strip per group, amber when chosen.
+- ALU theme: check boxes are keys that sink and fill orange, radio buttons dots in one groove per group.
 - Radio console: several track cards can be open at once; in the strip they go below the whole strip, each with «CH n · name» and a close button, and a marker under each open channel leads to its card.
 - Neon and light themes: the track panel shows its groups by meaning (Sound, Voice, Filter, Colour, Space) as named boxes on desktop, and on a phone each value is one row with its label, slider and value; section cards, rack details, the voices' sound parts, the New song panel and the Patterns tab use one line per value.
 - Hardware theme: a lone knob sits beside its label and amber display, with less space around it.

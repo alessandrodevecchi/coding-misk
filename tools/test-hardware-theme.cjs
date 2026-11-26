@@ -82,6 +82,34 @@ const OUT = process.argv[2];
   await page.setViewportSize({ width: 1440, height: 900 }); await sleep(500);
   const pbar = await page.evaluate(() => Math.round(document.querySelector('#pbar').getBoundingClientRect().height));
   ok(pbar === 52, 'the player bar is 52 px', String(pbar));
+  // hw-checks: a check box is a key, lit amber with a dark tick when on; the radio export's dots sit in one strip that
+  // starts on the first dot and ends on the last, centred on them, each dot on its row's first line (1300 and 390 px);
+  // levers; the Decode list's .dcl-sel untouched
+  {
+    const key = await page.evaluate(() => {
+      const c = document.createElement('input'); c.type = 'checkbox'; c.checked = true; document.querySelector('#componi, main, body').appendChild(c);
+      const cs = getComputedStyle(c), r = { w: c.getBoundingClientRect().width, bg: cs.backgroundImage, tick: getComputedStyle(c, '::after').borderBottomColor };
+      document.documentElement.dataset.hwChecks = 'levers'; r.lever = c.getBoundingClientRect().width; delete document.documentElement.dataset.hwChecks;
+      c.classList.add('dcl-sel'); r.dcl = c.getBoundingClientRect().width; c.remove(); return r;
+    });
+    ok(key.w === 18 && /255, 179, 71/.test(key.bg) && key.tick === 'rgb(27, 19, 6)', 'a check box on is an 18 px key lit amber with a dark tick', JSON.stringify(key));
+    ok(key.lever === 30 && key.dcl === 15, 'levers are 30 px wide; the Decode list keeps its 15 px box', `${key.lever} ${key.dcl}`);
+    for (const w of [1300, 390]) {
+      await page.setViewportSize({ width: w, height: 900 }); await sleep(400);
+      await page.click('[data-tab="radio"]'); await sleep(800);
+      const ex = await page.$('#radio-export'); await ex.scrollIntoViewIfNeeded(); await ex.click(); await sleep(400);
+      const g = await page.evaluate(() => {
+        const g = document.querySelector('.radio-export-menu .rx-group'), s = getComputedStyle(g, '::before'), gr = g.getBoundingClientRect();
+        const top = gr.top + parseFloat(s.top), h = parseFloat(s.height), cx = gr.left + parseFloat(s.left) + parseFloat(s.width) / 2, half = parseFloat(s.width) / 2;
+        const dots = [...g.querySelectorAll('input[type=radio]')].map(r => { const b = r.getBoundingClientRect(), t = r.nextElementSibling ? r.nextElementSibling.getBoundingClientRect() : null; return { dx: b.left + b.width / 2 - cx, cy: b.top + b.height / 2, line: t && t.height && t.height < 40 ? t.top + t.height / 2 : null }; });
+        return { role: g.getAttribute('role'), n: dots.length, dx: Math.max(...dots.map(d => Math.abs(d.dx))), first: dots[0].cy - top, last: top + h - dots[dots.length - 1].cy, half, line: Math.max(...dots.filter(d => d.line !== null).map(d => Math.abs(d.cy - d.line)), 0) };
+      });
+      ok(g.role === 'radiogroup' && g.n === 5 && g.dx < 0.6 && Math.abs(g.first - g.half) < 1.5 && Math.abs(g.last - g.half) < 1.5 && g.line < 2.5, `${w} px: the radio export's dots in one strip, centred, from the first dot to the last`, JSON.stringify(g));
+      await ex.click(); await sleep(200);
+    }
+    await page.setViewportSize({ width: 1440, height: 900 }); await sleep(400);
+    await page.click('[data-tab="componi"]'); await sleep(800);
+  }
   await page.click('#play'); await sleep(2000);
   await page.click('[data-scene-i="3"]').catch(() => {}); await sleep(3000);
   if (OUT) await page.screenshot({ path: OUT + '-top.png' });

@@ -58,6 +58,9 @@ export function settingOptions({ store, app }) {
   add('look', 'theme', '[data-set-ui]', () => app.ui() !== 'neon');
   add('look', 'follow', '[data-set-ui-follow]', () => !!app.uiFollow());
   add('look', 'lang', '[data-set-lang]', () => false);
+  // hw-checks D5: shown only in the hardware theme
+  add('look', 'hw-checks', '[data-set-hw-checks]', () => !!app.hwChecks && app.hwChecks() !== 'keys', true);
+  add('look', 'hw-amber', '[data-set-hw-amber]', () => !!app.hwAmber && app.hwAmber(), true);
 
   // Code: the code panel, its typing, the code widgets and the app widgets
   const ct = k => () => !!app.codeTheme && app.codeTheme.settings()[k] !== CT_DEFAULTS[k];
@@ -136,7 +139,7 @@ export function settingOptions({ store, app }) {
 // every option of a section back to its default, through the paths the controls use (D6): never the language, never data
 export function resetSection(sec, { store, app }) {
   const rm = (...keys) => keys.forEach(k => store.remove(k));
-  if (sec === 'look') { if (app.uiFollow()) app.setUiFollow(false); if (app.ui() !== 'neon') app.setUi('neon'); }
+  if (sec === 'look') { if (app.uiFollow()) app.setUiFollow(false); if (app.ui() !== 'neon') app.setUi('neon'); if (app.setHwChecks && app.hwChecks() !== 'keys') app.setHwChecks('keys'); if (app.setHwAmber && app.hwAmber()) app.setHwAmber(false); }
   if (sec === 'code') {
     if (app.codeTheme) app.codeTheme.set({ ...CT_DEFAULTS });
     rm('coding-misk-typing', CW_KEY, AW_KEY);

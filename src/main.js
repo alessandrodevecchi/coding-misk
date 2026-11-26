@@ -2390,11 +2390,13 @@ function openFragMenu(source, anchor) {
   const chk = (id, on, label) => `<label class="rx-opt"><input type="checkbox" id="${id}"${on ? ' checked' : ''}> <span>${esc(label)}</span></label>`;
   el.innerHTML = `<div class="tp-head"><b>${esc(t('fragTitle'))}</b><button class="chip" data-fm="close" aria-label="${esc(t('close'))}">✕</button></div>
     <div class="fm-body"><div class="fm-form">
+    <div class="rx-group" role="radiogroup" aria-label="${esc(t('fragTitle'))}">
     <label class="rx-opt"><input type="radio" name="fm-kind" value="random" checked> <span>${esc(t('fragRandom'))}</span>
       <input type="number" id="fm-n" min="1" max="20" value="3" aria-label="${esc(t('fragCount'))}" data-no-knob> × <input type="number" id="fm-len" min="5" max="180" value="${o.vLength}" aria-label="${esc(t('fragLength'))}" data-no-knob> s
       ${[15, 30, 60].map(x => `<button class="chip" data-fm-len="${x}">${x}</button>`).join('')}</label>
     <label class="rx-opt"><input type="radio" name="fm-kind" value="between"> <span>${esc(t('fragBetween'))}</span>
       <input id="fm-from" placeholder="1:20" aria-label="${esc(t('fragFrom'))}" data-no-knob size="6"> – <input id="fm-to" placeholder="1:50" aria-label="${esc(t('fragTo'))}" data-no-knob size="6"></label>
+    </div>
     <label class="rx-opt"><span>${esc(t('fragFormat'))}</span>${sel('fm-format', Object.keys(F_FORMATS), o.format, k => t(`fragFormat:${k}`))}</label>
     <label class="rx-opt"><span>${esc(t('fragShow'))}</span>${sel('fm-show', F_SHOWS, o.show, k => t(`fragShow:${k}`))}</label>
     <label class="rx-opt"><span>${esc(t('fragAspect'))}</span>${sel('fm-aspect', F_ASPECTS, o.aspect, k => t(`fragAspect:${k}`))}</label>
@@ -5096,6 +5098,12 @@ let ui = resolveUi();
 const applyUi = () => { ui = resolveUi(); syncAll(); if (globalThis.codingMiskSoulDisplay) globalThis.codingMiskSoulDisplay.themeChanged(); };
 const setUi = v => { uiPick = UIS.includes(v) ? v : 'neon'; store.set('coding-misk-ui', uiPick); if (uiFollow) { uiFollow = false; store.set('coding-misk-ui-follow', false); } applyUi(); };
 const setUiFollow = on => { uiFollow = !!on; store.set('coding-misk-ui-follow', uiFollow); applyUi(); };
+// hw-checks D5: HW only, stored apart from the theme: check boxes as keys or levers, and «Tutto ambra»
+const HW_CHECKS = ['keys', 'levers'];
+let hwChecks = store.get('coding-misk-hw-checks', 'keys'); if (!HW_CHECKS.includes(hwChecks)) hwChecks = 'keys';
+let hwAmber = store.get('coding-misk-hw-amber', false) === true;
+const setHwChecks = v => { hwChecks = HW_CHECKS.includes(v) ? v : 'keys'; store.set('coding-misk-hw-checks', hwChecks); syncAll(); };
+const setHwAmber = on => { hwAmber = !!on; store.set('coding-misk-hw-amber', hwAmber); syncAll(); };
 const setAluTone = v => { aluTone = ALU_TONES.includes(v) ? v : 'light'; store.set('coding-misk-ui-alu', aluTone); applyUi(); };
 if (sysLight.addEventListener) sysLight.addEventListener('change', () => { if (uiFollow || (ui === 'alu' && aluTone === 'system')) applyUi(); });
 $$('[data-alu-tone]').forEach(b => b.addEventListener('click', () => setAluTone(b.dataset.aluTone)));
@@ -5240,6 +5248,7 @@ function syncAll() {
   { const o = $('#looks option[value="soul"]'); if (o) { o.disabled = !soulOverride; o.innerHTML = soulOverride ? esc(t('soulLook')) : `${esc(t('soulLook'))} ${LOCK}`; o.title = soulOverride ? '' : t('soulLockedHint'); } }
   document.documentElement.dataset.ui = ui;
   if (ui === 'alu' && aluDark()) document.documentElement.dataset.alu = 'dark'; else delete document.documentElement.dataset.alu;
+  { const d = document.documentElement.dataset; if (hwChecks === 'levers') d.hwChecks = 'levers'; else delete d.hwChecks; if (hwAmber) d.hwAmber = ''; else delete d.hwAmber; }
   $$('[data-uitheme]').forEach(b => b.setAttribute('aria-pressed', ui === b.dataset.uitheme));
   $$('[data-alu-tone]').forEach(b => b.setAttribute('aria-pressed', aluTone === b.dataset.aluTone));
   { const r = $('#ui-menu-alu'); if (r) r.hidden = ui !== 'alu'; }
@@ -6615,7 +6624,7 @@ settingsPage = createSettings({ root: $('#tab-impostazioni'), t, tx, esc, store,
     },
     // texts on stage (spoken-text-on-stage D7)
     setCaptions: f => setCaptions(f), capsSkipNext: v => (v === undefined ? capsSkipNext : (capsSkipNext = !!v)),
-    ui: () => ui, setUi: v => setUi(v), uiFollow: () => uiFollow, setUiFollow: on => setUiFollow(on), aluTone: () => aluTone, setAluTone: v => setAluTone(v), lang: () => getLang(), setLang: l => changeLang(l),
+    ui: () => ui, setUi: v => setUi(v), uiFollow: () => uiFollow, setUiFollow: on => setUiFollow(on), aluTone: () => aluTone, setAluTone: v => setAluTone(v), hwChecks: () => hwChecks, setHwChecks: v => setHwChecks(v), hwAmber: () => hwAmber, setHwAmber: on => setHwAmber(on), lang: () => getLang(), setLang: l => changeLang(l),
     // code themes (code-themes D6): the settings, a change, and the theme Automatic uses now
     codeTheme: { settings: () => codeThemes.settings(), set: patch => codeThemes.set(patch), autoName: l => codeThemes.autoName(l), get current() { return codeThemes.current; } },
     volume: () => volume, setVolume: v => setVolume(v),
