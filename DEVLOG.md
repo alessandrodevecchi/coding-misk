@@ -3841,3 +3841,5 @@ Piano in `notes/decode-round15-piano-2026-11-24.md`, risultati in `notes/decode-
 - Scelto la differenza dalla sfocatura e non il gradiente: il gradiente disegna due linee lungo un'onda sottile e un alone.
 - Controlli: `check:render-styles` (lista, regole dei pixel, colori, nessun alone, accento, dimensioni di lavoro, forma leggera, lettore) e `tools/check-render-styles.cjs` (Linee su tutti gli aspetti, 9:16, budget, telefono, menu).
 
+- Budget a 1080p non confermato: la macchina era a carico 10-22 (altri Chrome e node non miei). Misure per parti nella pagina a carico ~5: lettura 0,9 ms, pixel ~1,6 ms, ingrandimento 0,7 ms, lettore copiato ~0,1 ms, quindi ~3,3 ms contro 4. Nella stessa corsa sotto carico Linee costa come 1-bit (Tramonto 19,3 contro 21,2 ms; Monitor 5,1 contro 8,9 ms), e falliscono anche i render esistenti. Da rifare con la macchina scarica: `PORT=5257 node tools/check-render-styles.cjs --no-video`.
+- Il lettore a punti si sposta di 9 punti dal bordo destro: la vite del display Anima sta nell'angolo del palco.
