@@ -102,7 +102,7 @@ export function createPatternsTab({ root, t, tx, esc, store, recipes, loop, code
     const riff = k === 'riffs' ? `<div class="chips pn-riffas" role="group" aria-label="${esc(t('pnRiffAs'))}">${RIFF_AS.map(r => `<button class="chip small" data-pn-riff="${r}" aria-pressed="${st.riffAs === r}">${esc(t(`pnRiff_${r}`))}</button>`).join('')}</div>` : '';
     return `<div class="pn-gen"><div class="pn-gen-head"><span class="lbl">${esc(t('pnNewHead'))}</span><span class="muted small">${esc(t('pnNewHint'))}</span></div>${riff}<button class="btn small" data-pn-new title="${esc(t('plNewTip'))}">${COMPOSE}<span>${esc(t('plNew', { kind: kindName(k) }))}</span></button>
       <label class="tp-cnum"><span class="lbl">#</span><input type="number" data-pn-num min="1" max="9999" step="1" value="${numOf(k)}" aria-label="${esc(t('composeNum'))}"></label>
-      <div class="ctrl tp-cen"><div class="row"><label class="lbl" for="pn-energy">${esc(t('composeEnergy'))}</label><output>${Math.round(st.energy * 100)}%</output></div><input type="range" id="pn-energy" data-pn-energy min="0" max="1" step="0.05" value="${st.energy}"></div>
+      <div class="ctrl tp-cen"><div class="row"><label class="lbl" for="pn-energy">${esc(t('composeEnergy'))}</label><output>${Math.round(st.energy * 100)}%</output></div><input type="range" id="pn-energy" data-pn-energy data-fader="h" min="0" max="1" step="0.05" value="${st.energy}"></div>
       <div class="ctrl"><label class="lbl" for="pn-style">${esc(t('plStyle'))}</label><select id="pn-style" data-pn-style>${opt([['', t('plAnyStyle')], ...recipes().map(r => [r.id, tx(r.name || { en: r.id })])], st.style)}</select></div></div>`;
   }
   function detail() {
@@ -130,7 +130,7 @@ export function createPatternsTab({ root, t, tx, esc, store, recipes, loop, code
         ${it.type === 'drums' ? '' : `<div class="ctrl"><label class="lbl" for="pn-key">${esc(t('key'))}</label><select id="pn-key" data-pn-cfg="key">${opt(KEYS.map(k => [k[0], tx(k[2])]), c.key)}</select></div>
         <div class="ctrl"><label class="lbl" for="pn-chords">${esc(t('plChords'))}</label><select id="pn-chords" data-pn-cfg="chords">${opt(Object.entries(PROGS).map(([k, v]) => [k, tx(v[0])]), c.chords)}</select></div>`}
         ${it.type === 'hook' ? `<div class="ctrl"><label class="lbl" for="pn-mode">${esc(t('plMode'))}</label><select id="pn-mode" data-pn-cfg="mode">${opt(MODES.map(([k, v]) => [k, tx(v)]), c.mode)}</select></div>` : ''}
-        <div class="ctrl"><div class="row"><label class="lbl" for="pn-bpm">${esc(t('plTempo'))}</label><output>${c.bpm} BPM</output></div><input type="range" id="pn-bpm" data-pn-cfg="bpm" min="60" max="200" step="1" value="${c.bpm}"></div>
+        <div class="ctrl"><div class="row"><label class="lbl" for="pn-bpm">${esc(t('plTempo'))}</label><output>${c.bpm} BPM</output></div><input type="range" id="pn-bpm" data-pn-cfg="bpm" min="60" max="200" step="1" value="${c.bpm}" data-fader="h"></div>
         <label class="pn-beat"><input type="checkbox" data-pn-cfg="beat"${c.beat ? ' checked' : ''}> ${esc(t('plBeat'))}</label>
       </div>
       ${it.why && it.why.length ? `<p class="note pn-why">${esc(t('plWhy', { seed: it.seed || '', why: it.why.join(' · ') }))}</p>` : ''}

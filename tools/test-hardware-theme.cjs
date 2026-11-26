@@ -34,19 +34,61 @@ const OUT = process.argv[2];
     ok(panel === null || Math.abs(panel - p2) < 1e-9, 'the track panel knob shows the same value', `${panel} / ${p2}`);
     if (OUT) await (await page.$('#live-voices')).screenshot({ path: OUT + '-voices-faders.png' });
   }
-  await page.locator('#track-pick').selectOption('luci-rosse'); await page.click('#play'); await sleep(2000);
-  await page.click('[data-scene-i="3"]'); await sleep(3000);
-  await page.screenshot({ path: OUT + '-top.png' });
-  // gira la manopola del volume del basso trascinandola verso l'alto
-  const knob = page.locator('#bass-gain + .knob'); await knob.scrollIntoViewIfNeeded();
-  const before = await page.inputValue('#bass-gain');
+  // hardware-compact: the Volume fader and a knob beside its label in the track panel, the player bar at 52 px
+  const ok = (c, name, extra = '') => console.log(`${c ? 'ok  ' : 'FAIL'}  ${name}${extra ? ` (${extra})` : ''}`);
+  await page.locator('#track-pick').selectOption('luci-rosse'); await sleep(1500);
+  // the first open track panel with a Volume (the full view shows the tracks of the selected section)
+  const ti = await page.evaluate(() => { const h = [...document.querySelectorAll('#track-panel [data-ptrk]')].find(x => x.querySelector('[data-ctl="gain"]') && x.querySelector('[data-ctl] > .knob')); return h ? +h.dataset.ptrk : -1; });
+  const host = `#track-panel [data-ptrk="${ti}"]`;
+  const gainOf = () => page.evaluate(h => { const i = document.querySelector(`${h} input[data-set="gain"]`), o = document.querySelector(`${h} [data-ctl="gain"] output`); return { v: +i.value, out: o ? o.textContent.trim() : '', song: globalThis.codingMiskPatterns.compose().T.tracks[+document.querySelector(h).dataset.ptrk].settings.gain }; }, host);
+  // hardware-compact D8: controls grouped by meaning, Volume a knob like its neighbours on desktop
+  const grp = await page.evaluate(h => { const p = document.querySelector(h), g = k => { const c = p.querySelector(`[data-ctl="${k}"]`); return c && c.parentElement.classList.contains('cgrp') ? c.parentElement.dataset.grp : null; }; const m = p.querySelector('[data-ctl="move"]'); return { gain: g('gain'), cutoff: g('cutoff'), move: m ? g('move') : 'filter', moveNext: !m || m.previousElementSibling === p.querySelector('[data-ctl="cutoff"]') }; }, host);
+  ok(grp.gain === 'sound' && grp.cutoff === 'filter' && grp.move === 'filter' && grp.moveNext, 'the controls are grouped by meaning, the filter movement next to the filter', JSON.stringify(grp));
+  ok(await page.locator(`${host} [data-ctl="gain"] > .knob`).isVisible() && !(await page.locator(`${host} [data-ctl="gain"] > .fader`).isVisible()), 'on desktop the Volume is a knob, not a fader');
+  // a knob of the cluster: label above, the 42 px knob, the display under it; a drag up raises the value
+  const kc = await page.evaluate(h => { const c = [...document.querySelectorAll(`${h} [data-ctl]`)].find(c => c.querySelector(':scope > .knob') && c.dataset.ctl !== 'cutoff'); return `${h} [data-ctl="${c.dataset.ctl}"]`; }, host);
+  const lay = await page.evaluate(kc => { const c = document.querySelector(kc), k = c.querySelector(':scope > .knob'), l = c.querySelector('.lbl'), o = c.querySelector('output'); const r = e => e.getBoundingClientRect(); return { order: r(l).bottom <= r(k).top + 1 && r(k).bottom <= r(o).top + 1, h: Math.round(r(c).height), knob: Math.round(r(k).width) }; }, kc);
+  ok(lay.order && lay.knob === 42 && lay.h <= 100, 'the knob cluster: label above, 42 px knob, display under', JSON.stringify(lay));
+  const knob = page.locator(`${kc} > .knob`); await knob.scrollIntoViewIfNeeded();
+  const before = await page.inputValue(`${kc} input`), outBefore = await page.evaluate(kc => document.querySelector(`${kc} output`).textContent.trim(), kc);
   const b = await knob.boundingBox();
-  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down(); await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2 - 40, { steps: 8 }); await page.mouse.up();
-  const after = await page.inputValue('#bass-gain');
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down(); await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2 - 40, { steps: 8 }); await page.mouse.up(); await sleep(300);
+  const after = await page.inputValue(`${kc} input`);
+  const outR = await page.evaluate(kc => document.querySelector(`${kc} output`).textContent.trim(), kc);
+  ok(+after > +before && outR !== outBefore, 'dragging a knob up raises its value and the display', `${kc}: ${before} → ${after}, ${outBefore} → ${outR}`);
+  await page.focus(`${kc} input`); await page.keyboard.press('ArrowLeft'); await sleep(300);
+  ok(+(await page.inputValue(`${kc} input`)) < +after, 'the keyboard moves the knob', await page.inputValue(`${kc} input`));
+  // the rack (D8, R4): the row's main value and the Details' values are horizontal faders with the display
+  await page.selectOption(`${host} #p${ti}_rk-type`, 'lpf'); await page.click(`${host} #p${ti}_rk-add`); await sleep(800);
+  const rk = await page.evaluate(h => { const d = [...document.querySelectorAll(`${h} .tp-rack [data-dev]`)].pop(); const vis = e => !!e && getComputedStyle(e).display !== 'none' && e.getBoundingClientRect().width > 0; return { row: vis(d.querySelector('.dev-main > .fader')) && !vis(d.querySelector('.dev-main > .knob')), out: !!d.querySelector('.dev-main > output'), args: [...d.querySelectorAll('.dev-args > .ctrl > input[type=range]')].every(i => vis(i.nextElementSibling) && i.nextElementSibling.classList.contains('fader')) }; }, host);
+  ok(rk.row && rk.out && rk.args, 'rack: horizontal faders with the display in the row and in the Details', JSON.stringify(rk));
+  // phone (R5): the same Volume is a fader row (label, fader, display); drag and keyboard move it
+  await page.setViewportSize({ width: 390, height: 844 }); await sleep(600);
+  const pf = page.locator(`${host} [data-ctl="gain"] > .fader.alt`);
+  ok(await pf.isVisible() && !(await page.locator(`${host} [data-ctl="gain"] > .knob`).isVisible()), 'on a phone the Volume is a fader, not a knob');
+  const prow = await page.evaluate(h => { const c = document.querySelector(`${h} [data-ctl="gain"]`), r = e => e.getBoundingClientRect(); const l = r(c.querySelector('.lbl')), f = r(c.querySelector('.fader.alt')), o = r(c.querySelector('output')); return { line: Math.abs((l.top + l.bottom) / 2 - (f.top + f.bottom) / 2) < 8 && l.right <= f.left && f.right <= o.left, h: Math.round(r(c).height) }; }, host);
+  ok(prow.line && prow.h <= 40, 'the phone row: label, fader, display on one line', JSON.stringify(prow));
+  await pf.scrollIntoViewIfNeeded(); const fb = await pf.boundingBox();
+  await page.mouse.move(fb.x + fb.width * .8, fb.y + fb.height / 2); await page.mouse.down(); await page.mouse.move(fb.x + fb.width * .25, fb.y + fb.height / 2, { steps: 6 }); await page.mouse.up(); await sleep(400);
+  const g1 = await gainOf();
+  ok(Math.abs(g1.v - .25) < .03 && Math.abs(g1.song - g1.v) < 1e-9, 'dragging the phone fader sets the track volume', JSON.stringify(g1));
+  ok(g1.out.includes(String(Math.round(g1.v * 100))), 'the display shows the dragged volume', g1.out);
+  await page.focus(`${host} input[data-set="gain"]`); await page.keyboard.press('ArrowRight'); await sleep(300);
+  const g2 = await gainOf();
+  ok(g2.v > g1.v && Math.abs(g2.song - g2.v) < 1e-9, 'the keyboard moves the Volume', `${g1.v} → ${g2.v}`);
+  const pkn = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  ok(pkn <= 1, 'no sideways scroll at 390 px', String(pkn));
+  await page.setViewportSize({ width: 1440, height: 900 }); await sleep(500);
+  const pbar = await page.evaluate(() => Math.round(document.querySelector('#pbar').getBoundingClientRect().height));
+  ok(pbar === 52, 'the player bar is 52 px', String(pbar));
+  await page.click('#play'); await sleep(2000);
+  await page.click('[data-scene-i="3"]').catch(() => {}); await sleep(3000);
+  if (OUT) await page.screenshot({ path: OUT + '-top.png' });
   const code = await page.evaluate(() => document.querySelector('strudel-editor').editor.code.includes('analyze("bass")'));
   const leds = await page.evaluate(() => [...document.querySelectorAll('.act')].map(l => l.style.getPropertyValue('--lv')).join(','));
-  await page.evaluate(() => document.getElementById('drums').scrollIntoView({ block: 'start' })); await sleep(800);
-  await page.screenshot({ path: OUT + '-panel.png' });
+  ok(code, 'the song plays with the bass analysed');
+  ok(leds.split(',').some(v => +v > 0), 'an activity LED is lit while playing');
+  if (OUT) { await page.evaluate(h => document.querySelector(h).scrollIntoView({ block: 'start' }), host); await sleep(800); await page.screenshot({ path: OUT + '-panel.png' }); }
   console.log(JSON.stringify({ before, after, code, leds, errs, ui: await page.evaluate(() => document.documentElement.dataset.ui) }));
   await browser.close();
 })();

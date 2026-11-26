@@ -228,6 +228,7 @@ Important choices, and attempts that were tried and dropped. Each line has its r
 | The path engine (a Path device on Strudel's bus fed by the constant sound `one`) comes before the knobs and needs none (sound-modulation D14, D15; spec only) | Decode will write measured fades and filter openings that neither a Sweep nor an LFO can hold; plain Strudel plays the same in the page, both exports and copied code. The knobs later save their gesture as a path | `openspec/changes/sound-modulation` |
 | Every generic modulator the app writes uses an absolute depth `da`, with a base value on the line (D3) | `.lfo()` and `.env()` scale a relative depth by the target's onset value and count 0 as 1; `.bmod()` also divides by 0.3 | `openspec/changes/sound-modulation` |
 | The devices' main knob is the first, larger slider of the card, heard from the next note; the knob that moves a note already sounding (`bmod` bus, record dot, radio knob, `knob()`) is a later phase (D7, D8) | Tonight's scope: the devices first, the live part after the owner's review | `openspec/changes/sound-modulation` |
+| In the hardware theme the knob sits beside its label and display, and faders replace knobs only for levels and long ranges (the track panel's Volume, the Patterns tab's Tempo) (hardware-compact D1, D6) | A knob control was 90 px against 41-57 px for a slider, one per row on a phone; knobs are the theme's identity, so they stay the main control and only values read at a glance become faders | `openspec/changes/hardware-compact/`, `#95` |
 
 ## Rejected attempts
 
