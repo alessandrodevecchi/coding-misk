@@ -6,6 +6,8 @@
 // track's device holds the value), the knob off while paused, a locked track's card closed. Pictures at 1300 and 400 px.
 // Usage: PLAYWRIGHT_CORE=... [PORT=5173] node tools/check-live-knobs.cjs [shots-dir] [--lang it|en]
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+// (the theme and language buttons live in the top bar's menu, header-menu D5)
+const { pickUi } = require('./ui-menu.cjs');
 const fs = require('node:fs'), path = require('node:path');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let failed = 0;
@@ -146,7 +148,7 @@ const shot = async (page, name, el = null) => { if (!shots) return; if (el) awai
         await page.setViewportSize({ width: 1300, height: 1100 }); await sleep(500);
       }
       // the hardware theme: the theme's knob in the Movement row
-      await page.click('[data-uitheme="hw"]'); await sleep(800);
+      await pickUi(page, 'hw'); await sleep(800);
       if (await page.$(`#radio-steer [data-card-track="${id}"] .tc-move`)) await shot(page, 'radio-scheda-movimento-hw', `#radio-steer [data-card-track="${id}"]`);
       const hk = await page.$(`#radio-steer [data-card-track="${id}"] .tc-knob .knob`);
       check(!!hk && !(await page.$eval(`#radio-steer [data-card-track="${id}"] .tc-knob input`, x => x.offsetWidth > 2)), 'hardware theme: the theme\'s knob in place of the slider');
@@ -156,7 +158,7 @@ const shot = async (page, name, el = null) => { if (!shots) return; if (el) awai
         const n1 = await until(async () => { const n = (await steer()).commands.filter(c => c.kind === 'knob').length; return n > n0 ? n : null; }, 3000, 100);
         check(!!n1, 'hardware theme: turning the knob sends a knob command (after the hand stops)');
       }
-      await page.click('[data-uitheme="neon"]'); await sleep(500);
+      await pickUi(page, 'neon'); await sleep(500);
       // a locked track: its card closes, no knob left
       const lockBtn = await page.$(`#radio-steer [data-mix-lock="${id}"], #radio-steer [data-lock="${id}"]`);
       if (lockBtn) {

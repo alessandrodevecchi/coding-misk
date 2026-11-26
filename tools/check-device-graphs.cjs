@@ -10,6 +10,8 @@
 // No page error, no console error.
 // Usage: PLAYWRIGHT_CORE=... [PORT=5173] node tools/check-device-graphs.cjs [shots-dir] [--lang it|en] [--no-radio]
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+// (the theme and language buttons live in the top bar's menu, header-menu D5)
+const { pickUi } = require('./ui-menu.cjs');
 const fs = require('node:fs'), path = require('node:path');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let failed = 0;
@@ -162,7 +164,7 @@ const shot = async (page, name, el = null) => {
   await clear(); for (const k of ['pump', 'path', 'lpf', 'delay', 'adsr', 'echo']) await add(k);
   await sleep(600);
   for (const theme of ['neon', 'light', 'hw']) {
-    await page.click(`[data-uitheme="${theme}"]`); await sleep(500);
+    await pickUi(page, theme); await sleep(500);
     for (const w of [1300, 400]) {
       await page.setViewportSize({ width: w, height: 1100 }); await sleep(400);
       if (w === 400) {
@@ -174,7 +176,7 @@ const shot = async (page, name, el = null) => {
       await shot(page, `componi-${theme}-${w}`, `${P} .tp-rack`);
     }
   }
-  await page.click('[data-uitheme="neon"]'); await page.setViewportSize({ width: 1300, height: 1100 }); await sleep(300);
+  await pickUi(page, 'neon'); await page.setViewportSize({ width: 1300, height: 1100 }); await sleep(300);
   const e1 = await ed();
   check(e1.started && !e1.err, 'Compose plays on with the devices, no evaluation error', e1.err);
   await page.click('#play').catch(() => {});
@@ -227,8 +229,8 @@ const shot = async (page, name, el = null) => {
         const g1 = await page.$eval(`${sel} .dg-curve`, x => x.getAttribute('d'));
         check(g0 !== g1, 'turning the knob redraws the mini graph');
         await shot(page, 'radio-scheda-grafici', `#radio-steer [data-card-track="${id}"]`);
-        for (const theme of ['light', 'hw']) { await page.click(`[data-uitheme="${theme}"]`); await sleep(500); await shot(page, `radio-scheda-grafici-${theme}`, `#radio-steer [data-card-track="${id}"]`); }
-        await page.click('[data-uitheme="neon"]'); await sleep(300);
+        for (const theme of ['light', 'hw']) { await pickUi(page, theme); await sleep(500); await shot(page, `radio-scheda-grafici-${theme}`, `#radio-steer [data-card-track="${id}"]`); }
+        await pickUi(page, 'neon'); await sleep(300);
         await page.setViewportSize({ width: 400, height: 900 }); await sleep(700);
         const w2 = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
         check(w2 <= 1, 'radio at 400 px: no sideways scroll', String(w2));

@@ -74,6 +74,8 @@ const r2 = x => Math.round(x * 100) / 100;
   await page.click(`[data-cell="${ti}:0"]`).catch(() => {}); await page.click('#track-panel [data-view="one"]').catch(() => {}); await sleep(400);
   const P = `#track-panel [data-ptrk="${ti}"]`, card = `${P} [data-dev="${li}"]`, knob = `${card} .dev-knob input[type=range]`;
   const turn = (v, change = false) => page.$eval(knob, (x, [v, change]) => { x.value = String(v); x.dispatchEvent(new Event('input', { bubbles: true })); if (change) x.dispatchEvent(new Event('change', { bubbles: true })); }, [v, change]);
+  // (rack-compact: the rate, the gesture's curve and its clear button are in the device's Details, opened once and kept open)
+  if (await page.$eval(`${card} [data-dev-open]`, x => x.getAttribute('aria-expanded')).catch(() => 'true') !== 'true') { await page.click(`${card} [data-dev-open]`); await sleep(300); }
   // stopped: the knob writes its value (step 5); the rate at 1/8 bar for a quick sway, the depth at 0
   await page.locator(`${card} select[data-dev-arg="${li}:rate"]`).selectOption('0.125'); await sleep(300);
   await turn(0, true); await sleep(400);

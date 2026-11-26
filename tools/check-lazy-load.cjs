@@ -7,6 +7,8 @@
 // On the production build (npm run build && npx vite preview --port 5430 --strictPort); with --dev on the dev server,
 // where the chunks are the modules themselves (src/guide.js, src/decode/tab.js, ...).
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+// (the theme and language buttons live in the top bar's menu, header-menu D5)
+const { pickLang } = require('./ui-menu.cjs');
 const PORT = process.env.PORT || 5430, APP = `http://localhost:${PORT}/`, DEV = process.argv.includes('--dev');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let failed = 0;
@@ -69,9 +71,9 @@ const MODES = { ascolta: ['componi', 'brani', 'decode', 'playlist', 'radio'], la
   check(g.shown && g.flash && g.cards > 30, '"?" of the Radio opens the Guide on the Radio card', JSON.stringify(g));
   // a language change rebuilds the Guide already built
   const label = () => page.$eval('#g-radio dt', el => el.textContent);
-  await page.click('[data-lang="it"]'); await sleep(400);
+  await pickLang(page, 'it'); await sleep(400);
   const it = await label();
-  await page.click('[data-lang="en"]'); await sleep(400);
+  await pickLang(page, 'en'); await sleep(400);
   const en = await label();
   check(it !== en, 'a language change rebuilds the Guide', `${it} / ${en}`);
   check(!errors.length, 'no page errors', errors.join(' | '));
