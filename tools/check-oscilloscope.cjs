@@ -182,7 +182,8 @@ async function glassAndPanel(browser) {
       const faders = [...p.querySelectorAll('.osc-param .fader')].filter(f => f.getBoundingClientRect().width > 40).length;
       const sliders = [...p.querySelectorAll('.osc-param input[type=range]')].filter(i => i.getBoundingClientRect().width > 40).length;
       const on = p.querySelector('[data-osc-mode][aria-pressed="true"]'), ink = getComputedStyle(p.querySelector('.set-row .lbl')).color;
-      return { faders, sliders, pressed: getComputedStyle(on).color, bg: lum(getComputedStyle(p).backgroundColor), ink: lum(ink) };
+      const pr = document.createElement('i'); pr.style.color = 'var(--a1)'; document.documentElement.appendChild(pr); const accent = getComputedStyle(pr).color; pr.remove();
+      return { faders, sliders, accent, pressed: getComputedStyle(on).color, bg: lum(getComputedStyle(p).backgroundColor), ink: lum(ink) };
     });
     const thOk = ui === 'hw' ? th.faders === 14 && th.sliders === 0 && th.pressed === 'rgb(255, 179, 71)'
       : ui === 'light' ? th.faders === 0 && th.sliders === 14 && th.bg > 0.85 && th.ink < 0.5
