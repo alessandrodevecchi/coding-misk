@@ -20,7 +20,10 @@ Amber menus get `white-space: nowrap; overflow: hidden; text-overflow: ellipsis`
 
 The bar goes back to 52 px. The amber display keeps 2 px vertical padding and the middle column a 2 px gap, so the title line, the seek bar and the display's border fit inside 52 px without touching the bar's top edge.
 
-## D6. Knobs that become faders
+## D6. Knobs that become faders (replaced by D8)
+
+Round 1. The owner's feedback of 2026-11-26 replaced it with D8: the track panel's Volume is a knob again (a lone fader among knobs read badly); the Patterns tab's Tempo stays a fader under D8's R4.
+
 
 The hardware fader (`data-fader="h"`, `attachFader` in `src/hardware.js`) drives the hidden input the same way a knob does. It is used where a value is a level or a long range read at a glance, never as the default:
 
@@ -39,8 +42,52 @@ A fader control (`.ctrl:has(> .fader)`) keeps the row on top (label, ↗, displa
 
 The compact row's knob (`.dev-main .knob`, 40 px, no vertical margin) is unchanged; D3 uses the same size and pointer, so the row and the details look alike on a phone.
 
+## D8. One form per section (round 2)
+
+The owner saw two options for the Pad's track panel (A: menus on top and one cluster of knobs; B: menus on top and vertical faders) and the compact rack with horizontal faders. Both were tidier, but grouping all menus together and all values together split controls that belong together (Filter and Filter movement). The rule is per section: each place is understood on its own and gets the form that fits what it holds.
+
+### The criterion
+
+- **R1, meaning first.** Controls that act on the same thing form one group: *Sound* (the source menus and the Volume), *Filter* (Filter, its Movement, Reso, Low cut), *Voice* (Pitch, Tempo), *Colour* (Drive, Grit, FM, Vowel), *Space* (Reverb, Delay, Width). A menu sits next to the value it modifies. Inside a group the form comes second.
+- **R2, knob cluster.** One to four continuous values of different kinds, mixed with menus, are knobs: 42 px, label above, amber display under (option A). Knobs stay the theme's identity. A lone knob among setting menus keeps the side form (knob, then label and display).
+- **R3, vertical faders.** Three or more values of the same kind side by side, read against each other (track levels), are vertical faders: a mixer strip. Desktop only.
+- **R4, horizontal fader with display.** A single value in a row of buttons, or a list of rows each holding a value, is a horizontal fader with the amber display: label, fader, display on one line. It costs little height.
+- **R5, phone.** Under 560 px a knob cluster becomes one horizontal fader row per value (label, fader, display) inside its group, a menu becomes one row (label, menu), and a vertical strip goes back to rows. Two knob columns leave half the width empty; a fader uses it and is easier to drag with a thumb.
+- **R6, kept as they are.** A value in a dense bar (player bar and radio volume) keeps its small knob; a knob next to its own graph (radio track card Movement row) stays.
+
+### Per section
+
+| Section | Controls | Desktop | Phone | Why |
+| --- | --- | --- | --- | --- |
+| Compose track panel: drums, bass, arp, hook, pad, guitar, texture | source menus, 2-6 values | groups by meaning, knob clusters (A) | groups, fader rows and menu rows | R1, R2, R5 |
+| Compose track panel: voice and spoken | speaker, style, 8 values | groups Sound, Voice, Filter, Colour, Space, knobs | fader rows | R1, R2, R5 |
+| Compose track panel: riser | Volume, two menus | Sound group, knob | fader row | R1, R2, R5 |
+| Rack, compact row | one main value per device, a list of rows | horizontal fader + display | the same, the fader takes the free width | R4 |
+| Rack, Details | a device's other values | rows (label, fader, display), two columns when they fit | one column | R4 |
+| Section view cards | up to three values per track, a list of cards | horizontal faders with display, three on a line | one per line | R4 |
+| Song settings (BPM, key, chords, meter, Swing) | menus and one value | Swing knob, side form (unchanged) | unchanged | R2 |
+| Make row (Compose a part) and the Patterns tab's New row | buttons and Energy | horizontal fader + display | the same | R4 |
+| Patterns tab, pattern settings | menus and Tempo | Tempo fader (unchanged) | unchanged | R4 |
+| New song panel | rows with one value each | faders (unchanged) | unchanged | R4 |
+| Voices, Sound parts | rows | faders (unchanged) | unchanged | R4 |
+| FM lab | the FM amount | fader (unchanged) | unchanged | R4 |
+| Radio: Chaos, Energy, Complexity | three values of different kinds | knobs (unchanged, D1) | unchanged | R2, identity |
+| Radio: voice blocks | presence and a menu | knob (unchanged) | unchanged | R2 |
+| Radio track card, Movement row | a knob beside its graph | knob (unchanged) | unchanged | R6 |
+| Radio console mixer | one level per playing track | vertical faders, a strip | rows with horizontal faders | R3, R5 |
+| Settings, oscilloscope panel, Decode crossfader | lists of plain sliders | the slider drawn as the theme's fader, layout unchanged | the same | R4 |
+| Player bar and radio volume | one value in a bar | small knob (unchanged) | unchanged | R6 |
+
+### How
+
+- **Groups:** the track panel's controls are wrapped in `.cgrp[data-grp]` boxes. Outside the hardware theme a group is `display: contents` and each control keeps its old place with `order: var(--o)`, so neon and light look as before.
+- **Forms:** a range input with `data-fader="h"` is a horizontal fader everywhere; `data-fader="phone"` (track panel values) gets both a knob and a fader, and the theme's CSS shows the knob above 560 px and the fader under it. Both drive the same hidden input, so drag, wheel (knob), keyboard and the display stay the same.
+- **Plain sliders** (`data-no-knob`): the hardware theme draws the native slider's track and thumb as the fader's slot and cap; the console mixer's sliders stand vertical (`writing-mode: vertical-lr`, `direction: rtl`) on desktop. Their events do not change.
+
 ## Rejected
 
 - Faders for every knob: the owner wants knobs to stay the main control.
+- Only knobs (option A) or only vertical faders (option B) everywhere: grouping by form split related controls (round 2).
+- A Volume fader among knobs in the track panel (round 1, D6): the one fader in a knob cluster read as a mistake.
 - A fader for the Radio's Chaos, Energy and Complexity: they are the Radio's signature knobs and H1 already removes their 132 px column.
-- The Radio console's mixer volumes: they are plain sliders (`data-no-knob`) in both themes and belong to the console's own layout; out of scope here.
+- The Radio console's mixer as hardware faders driven by `attachFader`: its volume is queued on `change`, a plain slider skinned by CSS keeps the console's events as they are (D8).

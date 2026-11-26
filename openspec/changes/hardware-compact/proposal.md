@@ -12,6 +12,7 @@ The hardware theme costs hundreds of pixels where neon does not: a knob control 
 - **H4, player bar back to 52 px:** the amber display gets thinner padding so it still clears the bar's edges.
 - **Less empty space around knobs:** no auto margin above and below the disc, smaller gaps between the knob, the label and the display.
 - **Some knobs become faders:** the track panel's Volume (and its end value) and the Patterns tab's Tempo use the hardware fader. Knobs stay the main control everywhere else.
+- **Round 2, one form per section (D8):** controls grouped by meaning (Filter next to its movement), knob clusters in the track panel with Volume a knob again, fader rows on a phone, horizontal faders with an amber display in the rack, the section cards and the Make rows, vertical faders for the console mixer, plain sliders drawn as the theme's fader.
 - **Unchanged:** discs, coloured rings, amber displays, LEDs, panels and screws; neon and light themes; the hidden range inputs keep state and keyboard.
 
 ## Capabilities
@@ -26,6 +27,6 @@ None.
 
 ## Impact
 
-- `src/style.css` (rules under `:root[data-ui="hw"]` only), `src/main.js` and `src/library/patterns-tab.js` (one `data-fader` attribute each).
+- `src/style.css` (rules under `:root[data-ui="hw"]` only, plus `display: contents` for the groups), `src/hardware.js` (a knob and a fader on one input), `src/main.js` and `src/library/patterns-tab.js` (`data-fader` attributes, the track panel's groups).
 - Checks: `tools/test-hardware-theme.cjs` (the Volume fader, a knob drag in the new layout).
 - Docs: `docs/DESIGN-SYSTEM.md` (hardware theme), DEVLOG, CHANGELOG.
