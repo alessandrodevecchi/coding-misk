@@ -84,6 +84,10 @@ The owner saw two options for the Pad's track panel (A: menus on top and one clu
 - **Forms:** a range input with `data-fader="h"` is a horizontal fader everywhere; `data-fader="phone"` (track panel values) gets both a knob and a fader, and the theme's CSS shows the knob above 560 px and the fader under it. Both drive the same hidden input, so drag, wheel (knob), keyboard and the display stay the same.
 - **Plain sliders** (`data-no-knob`): the hardware theme draws the native slider's track and thumb as the fader's slot and cap; the console mixer's sliders are turned a quarter (`transform: rotate(-90deg)`) on desktop, since `writing-mode` does not turn a slider drawn with `appearance: none`. Their events do not change.
 
+## D9. One height per make row
+
+The owner's feedback of 2026-11-26 on the Patterns tab's New row: the New key was as short as the fader, the number as tall as the style menu, and the menu alone had its label above. In the hardware theme the make rows (the Patterns tab's New row, Compose's Compose a part and sound dice rows, the New song quick row) now share one height, `--row-h`: keys, the number's amber display, the Energy display and the menus are 30 px tall on desktop and 34 px under 560 px (36 px in the New song row, whose keys are full size); the fader's cap sits centred on the same line. Labels are inline in the compact rows (`#`, Energy and Style as label then control); in the New song row they stay above, left aligned, and the keys line up with the controls' bottom edge. Under 560 px Energy and Style each take a full line with a 64 px label column.
+
 ## Rejected
 
 - Faders for every knob: the owner wants knobs to stay the main control.

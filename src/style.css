@@ -2514,6 +2514,27 @@ summary .vt-cs-dot { margin-left: 0; }
 :root[data-ui="hw"] .scard .ctrl:has(> .fader) > .fader, :root[data-ui="hw"] .tp-cen:has(> .fader) > .fader { grid-column: 2; grid-row: 1; min-width: 0; margin: 0; }
 :root[data-ui="hw"] .tp-compose .tp-cen:has(> .fader), :root[data-ui="hw"] .pn-gen .tp-cen:has(> .fader) { flex: 0 1 260px; min-width: 200px; }
 @media (max-width: 560px) { :root[data-ui="hw"] .pn-gen .tp-cen:has(> .fader) { flex: 1 1 150px; min-width: 150px; grid-template-columns: auto minmax(40px, 1fr) 52px; } }
+/* hardware-compact D9: one height per make row (the Patterns tab's New row, Compose's Compose a part and sound dice, the New song
+   quick row): buttons, the number, menus and displays share --row-h, labels inline (above in the New song row), all centred */
+:root[data-ui="hw"] :is(.pn-gen, .tp-compose, .tp-dice) { --row-h: 30px; align-items: center; }
+:root[data-ui="hw"] .ns-quick { --row-h: 36px; }
+@media (max-width: 560px) { :root[data-ui="hw"] :is(.pn-gen, .tp-compose, .tp-dice) { --row-h: 34px; } }
+:root[data-ui="hw"] :is(.pn-gen, .tp-compose, .tp-dice, .ns-quick) :is(.btn, .tp-dlocks .chip, select, input[type=number], input[type=text], .tp-cen > .row > output) { box-sizing: border-box; height: var(--row-h); min-height: 0; padding-block: 0; }
+:root[data-ui="hw"] :is(.pn-gen, .tp-compose, .tp-dice) .tp-cnum input { width: 56px; padding-inline: 4px; font-size: 19px; line-height: 1; border-radius: 3px; border: 1px solid #000; background: var(--lcd-bg); color: var(--lcd-fg); }
+:root[data-ui="hw"] :is(.pn-gen, .tp-compose) .tp-cen > .row > output { display: inline-flex; align-items: center; justify-content: center; }
+/* labels inline in the compact rows: the style menu as label then menu, like Energy's fader */
+:root[data-ui="hw"] .pn-gen .ctrl:has(> select) { display: flex; flex-direction: row; align-items: center; gap: 8px; text-align: left; }
+:root[data-ui="hw"] .pn-gen .ctrl:has(> select) select { flex: 1 1 auto; min-width: 0; }
+:root[data-ui="hw"] .ns-quick { align-items: end; }
+:root[data-ui="hw"] .ns-quick .ctrl { text-align: left; justify-items: start; }
+:root[data-ui="hw"] .ns-quick .ns-inline { align-items: stretch; }
+:root[data-ui="hw"] .ns-quick .btn.icon { width: var(--row-h); justify-content: center; display: inline-flex; align-items: center; padding: 0; }
+:root[data-ui="hw"] .ns-quick .ns-inline .dice { height: var(--row-h); }
+@media (max-width: 560px) {
+  :root[data-ui="hw"] :is(.pn-gen, .tp-compose) .tp-cen:has(> .fader), :root[data-ui="hw"] .pn-gen .ctrl:has(> select) { flex: 1 1 100%; }
+  :root[data-ui="hw"] .pn-gen .tp-cen:has(> .fader), :root[data-ui="hw"] .tp-compose .tp-cen:has(> .fader) { grid-template-columns: 64px minmax(40px, 1fr) 58px; }
+  :root[data-ui="hw"] .pn-gen .ctrl:has(> select) > .lbl { flex: 0 0 64px; }
+}
 /* R4 for plain sliders (Settings, the oscilloscope panel, Decode, the console mixer): the theme's slot and cap drawn on
    the native slider, so its events stay as they are; --p comes from src/hardware.js. The mixer's sliders are turned a
    quarter (writing-mode does not turn a slider drawn with appearance: none) */
@@ -2524,6 +2545,9 @@ summary .vt-cs-dot { margin-left: 0; }
 :root[data-ui="hw"] input[type=range][data-no-knob]:not(.pb-seek):not(.dual input)::-moz-range-thumb { width: 12px; height: 20px; border: 0; border-radius: 3px; background: linear-gradient(#f4f1e8, #f4f1e8) center / 8px 2px no-repeat, linear-gradient(#77777f, #2a2a2f 55%, #1b1b1f); box-shadow: 0 2px 4px rgba(0,0,0,.7); }
 :root[data-ui="hw"] input[type=range][data-no-knob]:not(.pb-seek):not(.dual input):focus-visible { outline: none; }
 :root[data-ui="hw"] input[type=range][data-no-knob]:not(.pb-seek):not(.dual input):focus-visible::-webkit-slider-thumb { outline: 2px solid var(--a2); outline-offset: 2px; }
+/* the Oscilloscope look's own controls (its stage panel and Settings card) light in amber, not in the visual's accent:
+   only the app-wide controls follow the accent */
+:root[data-ui="hw"] :is(.osc-panel, #set-oscilloscope) { --a1: var(--lcd-fg); --a2: var(--lcd-fg); }
 /* R3: the console mixer as a strip of vertical faders on desktop (the open track card takes the whole width under it) */
 /* (the slider keeps its 96 × 22 px box turned a quarter; the margins make its place 22 × 96 px) */
 @media (min-width: 561px) {
