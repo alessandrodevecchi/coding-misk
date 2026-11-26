@@ -9,7 +9,7 @@ checks: [node --no-warnings tools/check-backup.mjs, node --no-warnings tools/che
 
 ## What it is
 
-The settings page holds the options used less often. It opens from the gear in the top bar. Theme and language stay in the top bar too, for quick tests.
+The settings page holds the options used less often. It opens from the gear in the top bar. Theme and language are also in the top bar's menu (the three-line button next to the gear), for quick tests.
 
 Every value is saved in the browser and goes into the backup.
 

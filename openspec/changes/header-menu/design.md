@@ -22,7 +22,7 @@ Alternative: a native `<dialog>` element. Rejected: the Oscilloscope panel is a 
 
 ### D3. The Oscilloscope panel in hardware
 
-The shared rows give every slider `data-fader="h"` instead of `data-no-knob`, so hardware shows the fader and neon and light keep the slider. The value is read from the row's `output` rather than the input's next element (the fader now sits between them). Inside `.pop-panel` in hardware: pressed segment buttons amber with the amber glow and pushed in, like `.mode-btn`; the fader fill amber; the value in an amber readout on a dark well; the fader cap outlined on keyboard focus.
+`oscRows` takes a `fader` option: the stage panel passes it, so its sliders carry `data-fader="h"` and hardware shows the fader while neon and light keep the slider. The Settings card keeps plain sliders, like every other slider of the Settings page. The value is read from the row's `output` rather than the input's next element (the fader now sits between them). Inside `.pop-panel` in hardware: pressed segment buttons amber with the amber glow and pushed in, like `.mode-btn`; the fader fill amber; the value in an amber readout on a dark well; the fader cap outlined on keyboard focus.
 
 ### D4. The panels in the light theme
 
