@@ -54,7 +54,7 @@ for (const lane of ['density', 'brightness', 'tension', 'voice']) {
 const DK = { bg: 'bg', panel: 'panel', panel2: 'panel2', line: 'line', ink: 'ink', muted: 'muted', a1: 'a1', a2: 'a2', s3: 's3' };
 for (const [k, n] of Object.entries(DK)) check(base[`dk-${k}`] === neonBase[n], `base: --dk-${k} equals neon's --${n}`, `${base[`dk-${k}`]} vs ${neonBase[n]}`);
 for (const look of LOOKS) {
-  const L = vars(light, `:root[data-ui="light"][data-look="${look}"]`), N = { ...neonBase, ...vars(style, `:root[data-look="${look}"]`) };
+  const L = vars(light, `:root:is([data-ui="light"], [data-ui="alu"])[data-look="${look}"]`), N = { ...neonBase, ...vars(style, `:root[data-look="${look}"]`) };
   check(isHex(L.a1) && isHex(L.a2), `${look}: a light accent pair`);
   pairs({ ...base, ...L }, look);
   for (const k of ['bg', 'panel', 'panel2', 'line', 'muted', 'a1', 'a2']) check((L[`dk-${k}`] || base[`dk-${k}`]) === N[k], `${look}: --dk-${k} equals neon's`, `${L[`dk-${k}`]} vs ${N[k]}`);

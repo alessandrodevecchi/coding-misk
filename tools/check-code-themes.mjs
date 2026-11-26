@@ -109,6 +109,7 @@ if (fs.existsSync(dir)) {
 // ---------- Automatic, the light hook, settings, fonts ----------
 if (autoTheme('neon') !== 'neon' || autoTheme('hw') !== 'amber') fail('Automatic: neon → Neon and hw → Amber');
 if (AUTO.light !== 'contrast-light' || resolveTheme(CT_DEFAULTS, 'light').id !== 'contrast-light') fail('Automatic: the light app theme (data-ui="light") must give Light high contrast');
+if (AUTO.alu !== 'alu' || resolveTheme(CT_DEFAULTS, 'alu').id !== 'alu') fail('Automatic: the ALU app theme (data-ui="alu") must give Alu (theme-alu D6)');
 if (autoTheme('unknown') !== 'neon') fail('Automatic: an unknown app theme falls back to Neon');
 if (resolveTheme({ ...CT_DEFAULTS, theme: 'terminal' }, 'hw').id !== 'terminal') fail('a chosen theme must not follow the app theme');
 for (const id of Object.keys(AUTO).map(k => AUTO[k])) if (!THEMES[id]) fail(`Automatic maps to an unknown theme ${id}`);

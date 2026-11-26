@@ -2,7 +2,8 @@
 // (Opus export of a short song), the growth shapes tried and available (shape-search), the chooser on air
 // (radio-chooser-versions), backup export and import, reset; the index of sections (settings-index): sections and
 // counts, one section at a time, changed marks, search, Only changed, Reset this section, the section remembered, the
-// phone list, the keyboard, a Guide link, every option's control found and every control row an option or an action.
+// phone list, the keyboard, a Guide link, every option's control found and every control row an option or an action;
+// the ALU theme and its variant (theme-alu).
 // Usage: PLAYWRIGHT_CORE=... PORT=5173 node tools/check-settings.cjs [shots-dir]   (dev server on PORT, default 5173)
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
 const { pickUi } = require('./ui-menu.cjs');
@@ -107,6 +108,39 @@ const NOT_OPTIONS = ['set-phrases/Space of the samples', 'set-video/Texts on sta
   await page.addInitScript(() => { document.addEventListener('readystatechange', () => { if (document.readyState === 'interactive') globalThis.__uiAtParse = document.documentElement.dataset.ui || 'none'; }); });
   await page.reload(); await sleep(2500);
   check((await page.evaluate(() => globalThis.__uiAtParse)) === 'light', 'a reload starts light before the app runs (no flash)', await page.evaluate(() => globalThis.__uiAtParse));
+  // the ALU theme (theme-alu): the fourth button, its variant row only with ALU, Dark and System, a reload with no flash,
+  // the Alu code theme with Automatic, the variant row in Settings
+  const alu = () => page.evaluate(() => ({ ui: document.documentElement.dataset.ui, alu: document.documentElement.dataset.alu || '', saved: JSON.parse(localStorage.getItem('coding-misk-ui')), tone: JSON.parse(localStorage.getItem('coding-misk-ui-alu')),
+    bg: getComputedStyle(document.body).backgroundColor, font: getComputedStyle(document.body).fontFamily, code: getComputedStyle(document.querySelector('.edhost')).backgroundColor }));
+  await page.click('#open-menu'); await sleep(150);
+  check(await page.isHidden('#ui-menu-alu'), 'the ALU variant row is hidden while another theme is on');
+  await page.click('#ui-menu [data-uitheme="alu"]'); await sleep(700);   // the body's background fades in .4 s
+  let a = await alu();
+  check(a.ui === 'alu' && a.alu === '' && a.saved === 'alu' && a.bg === 'rgb(230, 230, 226)' && /DM Sans/.test(a.font) && a.code === 'rgb(10, 10, 10)' && await page.isVisible('#ui-menu-alu'),
+    'ALU from the menu: light grey body, DM Sans, the black Alu code theme, the variant row shown', JSON.stringify(a));
+  await page.click('#ui-menu [data-alu-tone="dark"]'); await sleep(700);
+  a = await alu();
+  check(a.ui === 'alu' && a.alu === 'dark' && a.tone === 'dark' && a.bg === 'rgb(20, 20, 20)' && (await page.getAttribute('#ui-menu [data-alu-tone="dark"]', 'aria-pressed')) === 'true', 'ALU dark: stored, dark body', JSON.stringify(a));
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.click('#ui-menu [data-alu-tone="system"]'); await sleep(250);
+  check((await alu()).alu === '', 'ALU System with a light system: light');
+  await page.emulateMedia({ colorScheme: 'dark' }); await sleep(250);
+  check((await alu()).alu === 'dark', 'ALU System: the system turns dark, ALU follows');
+  await page.emulateMedia({ colorScheme: null });
+  await page.click('#ui-menu [data-alu-tone="dark"]'); await sleep(150);
+  await page.addInitScript(() => { document.addEventListener('readystatechange', () => { if (document.readyState === 'interactive') globalThis.__aluAtParse = document.documentElement.dataset.alu || 'none'; }); });
+  await page.reload(); await sleep(2500);
+  check((await page.evaluate(() => globalThis.__uiAtParse)) === 'alu' && (await page.evaluate(() => globalThis.__aluAtParse)) === 'dark', 'a reload starts in ALU dark before the app runs (no flash)', await page.evaluate(() => `${globalThis.__uiAtParse} ${globalThis.__aluAtParse}`));
+  if (!(await page.isVisible('#tab-impostazioni'))) { await page.click('#open-settings'); await sleep(300); }
+  check((await page.$$('#tab-impostazioni [data-set-alu-tone]')).length === 3, 'Settings shows the ALU variant row while ALU is on');
+  await page.click('#tab-impostazioni [data-set-alu-tone="light"]'); await sleep(250);
+  a = await alu();
+  check(a.alu === '' && a.tone === 'light', 'ALU light from the Settings row', JSON.stringify(a));
+  await page.click('#tab-impostazioni [data-set-ui="light"]'); await sleep(250);
+  check((await page.$$('#tab-impostazioni [data-set-alu-tone]')).length === 0 && (await alu()).alu === '', 'another theme hides the variant row and drops data-alu');
+  await pickUi(page, 'alu'); await sleep(200);
+  if (shots) await page.screenshot({ path: path.join(shots, 'alu-settings.png') });
+  await pickUi(page, 'light'); await sleep(200);
   // 390 px: the panel across the bar, inside the window
   await page.setViewportSize({ width: 390, height: 844 }); await sleep(300);
   await page.click('#open-menu'); await sleep(200);

@@ -13,6 +13,7 @@
     "check:code-themes": "node --no-warnings tools/check-code-themes.mjs",
     "check:code-over": "node --no-warnings tools/check-code-over.mjs",
     "check:light-theme": "node --no-warnings tools/check-light-theme.mjs",
+    "check:alu-theme": "node --no-warnings tools/check-alu-theme.mjs",
     "snapshot:code": "node --no-warnings tools/snapshot-code.mjs write",
     "check:songs": "node --no-warnings tools/song.mjs validate songs && node --no-warnings tools/check-idea-errors.mjs",
     "voices": "node --no-warnings tools/voice.mjs",

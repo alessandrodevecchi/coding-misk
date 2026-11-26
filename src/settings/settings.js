@@ -94,7 +94,8 @@ export function createSettings({ root, t, tx, esc, store, looks, app, toast, con
     // the cards in the sections' order (D2); a card's section comes from its id
     const cards = [
       `<div class="card set-card" id="set-look"><h3>${esc(t('setLook'))}</h3>
-          ${row(t('setTheme'), seg('data-set-ui', [['neon', 'NEON'], ['hw', 'HW'], ['light', t('uiLight')]], app.ui()), t('setThemeHint'))}
+          ${row(t('setTheme'), seg('data-set-ui', [['neon', 'NEON'], ['hw', 'HW'], ['light', t('uiLight')], ['alu', 'ALU']], app.ui()), t('setThemeHint'))}
+          ${app.ui() === 'alu' ? row(t('uiAluTone'), seg('data-set-alu-tone', [['light', t('uiAluLight')], ['dark', t('uiAluDark')], ['system', t('uiAluSystem')]], app.aluTone()), t('uiAluToneHint')) : ''}
           ${row(t('setUiFollow'), seg('data-set-ui-follow', [['1', t('cwYes')], ['0', t('cwNo')]], app.uiFollow() ? '1' : '0'), t('setUiFollowHint'))}
           ${row(t('setLang'), seg('data-set-lang', [['it', 'IT'], ['en', 'EN']], app.lang()), t('helpLang'))}
         </div>`,
@@ -598,6 +599,7 @@ export function createSettings({ root, t, tx, esc, store, looks, app, toast, con
     if (b.dataset.setUi) { app.setUi(b.dataset.setUi); return render(); }
     // the built-in model's download starts from this click (the API needs a user activation)
     if (b.id === 'set-ai-download') { const en = engineFor(store, 'radio'); if (!en) return; const off = en.onProgress(() => aiStatus()); b.disabled = true; en.download(initialPrompts()).catch(() => {}).then(() => { off(); aiStatus(); }); return; }
+    if (b.dataset.setAluTone) { app.setAluTone(b.dataset.setAluTone); return render(); }
     if (b.dataset.setUiFollow) { app.setUiFollow(b.dataset.setUiFollow === '1'); return render(); }
     if (b.dataset.setLang) { app.setLang(b.dataset.setLang); return render(); }
     // the "Stage videos" card: the picker and the permission only inside this click
