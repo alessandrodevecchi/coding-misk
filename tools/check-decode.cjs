@@ -329,7 +329,12 @@ const ff = args => execFileSync('ffmpeg', ['-v', 'error', '-y', ...args]);
     const align = (A, B) => { const ea = env(A, 480), eb = env(B, 480); let best = 0, bc = -2; for (let o = 0; o <= 200; o++) { const c = corr(ea, eb.slice(o)); if (c > bc) { bc = c; best = o; } } return best * 480; };
     // x = a·o + residual over [from, to) seconds
     const weigh = (x, o, from, to) => { const i0 = Math.round(from * 48000), i1 = Math.min(Math.round(to * 48000), x.length, o.length); let xo = 0, oo = 0; for (let i = i0; i < i1; i++) { xo += x[i] * o[i]; oo += o[i] * o[i]; } const a = xo / oo; let r = 0; for (let i = i0; i < i1; i++) r += (x[i] - a * o[i]) ** 2; return { a, res: Math.sqrt(r / (i1 - i0)), res0: rms(x, i0, i1) }; };
+    // x = a·o + b·c + residual over [from, to) seconds, c the code alone (the slider fully on Code): the decoded code of
+    // this test song plays its own samples on its own grid, so the code alone weighs about 0.8 on the original by itself
+    // (0.045 when these checks were written); the original's share is told apart from the code's by fitting both
+    const weigh2 = (x, o, c, from, to) => { if (!c) return { ...weigh(x, o, from, to), b: NaN }; const i0 = Math.round(from * 48000), i1 = Math.min(Math.round(to * 48000), x.length, o.length, c.length); let oo = 0, cc = 0, oc = 0, xo = 0, xc = 0; for (let i = i0; i < i1; i++) { oo += o[i] * o[i]; cc += c[i] * c[i]; oc += o[i] * c[i]; xo += x[i] * o[i]; xc += x[i] * c[i]; } const det = oo * cc - oc * oc, a = (xo * cc - xc * oc) / det, b = (xc * oo - xo * oc) / det; let r = 0; for (let i = i0; i < i1; i++) r += (x[i] - a * o[i] - b * c[i]) ** 2; return { a, b, res: Math.sqrt(r / (i1 - i0)), res0: rms(x, i0, i1) }; };
     const ORIG = pcm(LEAD);
+    let CODE = null;
     const dls = [], onDl = d => dls.push(d);
     page.on('download', onDl);
     const settings = o => page.evaluate(o => { for (const [k, v] of Object.entries(o)) localStorage.setItem(k, JSON.stringify(v)); }, o);
@@ -379,7 +384,6 @@ const ff = args => execFileSync('ffmpeg', ['-v', 'error', '-y', ...args]);
     s = await stNow();
     const X1 = pcm(w1), dur = ORIG.length / 48000, len1 = X1.length / 48000, a1 = weigh(X1, ORIG, 4, 25);
     check(Math.abs(len1 - dur) < 0.05, 'the file is as long as the original, lead-in included', `${len1.toFixed(2)} s for ${dur.toFixed(2)} s`);
-    check(Math.abs(a1.a - exp(0.5)) / exp(0.5) < 0.15 && a1.res > 0.01, 'slider in the middle: the file holds the original (at the slider\'s gain) and the code', `weight ${a1.a.toFixed(3)} (expected ${exp(0.5).toFixed(3)}), the code's RMS ${a1.res.toFixed(3)}`);
     const lead = weigh(X1, ORIG, 0.1, 1.4);
     check(Math.abs(lead.a - exp(0.5)) / exp(0.5) < 0.15 && lead.res < 0.01, 'the lead-in before the first bar is the original alone', `weight ${lead.a.toFixed(3)}, residual ${lead.res.toFixed(4)}`);
     const pk = filePeak(w1);
@@ -397,14 +401,19 @@ const ff = args => execFileSync('ffmpeg', ['-v', 'error', '-y', ...args]);
     await page.click('#dc-export');
     const w2 = await got(/\.wav$/), tx2 = await got(/\.txt$/);
     if (w2) {
-      // (the code imitates the original, so its own sound weighs a little on it: 0.045 after decode-refine made the
-      // level B code steadier, the same as Open in Compose's export, which cannot hold the original at all; the lead-in,
-      // the original's 440 Hz alone, tells a leak apart)
+      // (the code imitates the original, so its own sound weighs on it: about 0.8 on this test song, the same as Open in
+      // Compose's export, which cannot hold the original at all; the lead-in, the original's 440 Hz alone, tells a leak
+      // apart. This file is the code alone for the fits below)
       const X2 = pcm(w2), a2 = weigh(X2, ORIG, 4, 25), l2 = weigh(X2, ORIG, 0.1, 1.4);
-      check(Math.abs(a2.a) < 0.08 && Math.abs(l2.a) < 0.01 && a2.res0 > 0.02, 'slider fully on Code: the file holds only the code (no original in it, the lead-in silent)', `weight ${a2.a.toFixed(3)}, lead-in ${l2.a.toFixed(4)}, level ${a2.res0.toFixed(3)}`);
+      CODE = X2;
+      check(Math.abs(l2.a) < 0.01 && a2.res0 > 0.02, 'slider fully on Code: the file holds only the code (no original in it, the lead-in silent)', `lead-in ${l2.a.toFixed(4)}, level ${a2.res0.toFixed(3)}, the code's own likeness ${a2.a.toFixed(3)}`);
       const t2 = fs.readFileSync(tx2, 'utf8');
       check(/Code written over a recording that belongs to its rights holders\./.test(t2) && !/Night Run|Some Band/.test(t2), 'Attribution off, code only: the rights line, neither the title nor the artist', t2.split('\n').filter(l => /rights holders/.test(l)).join(''));
     } else check(false, 'slider fully on Code: the export');
+    {
+      const m = weigh2(X1, ORIG, CODE, 4, 25), bx = Math.sin(Math.PI / 4);
+      check(!!CODE && Math.abs(m.a - exp(0.5)) / exp(0.5) < 0.15 && Math.abs(m.b - bx) / bx < 0.15 && a1.res > 0.01, 'slider in the middle: the file holds the original (at the slider\'s gain) and the code', `original ${m.a.toFixed(3)} (expected ${exp(0.5).toFixed(3)}), code ${m.b.toFixed(3)} (expected ${bx.toFixed(3)}), the code's RMS ${a1.res.toFixed(3)}`);
+    }
     await page.evaluate(() => { const p = document.querySelector('.texts-panel'); if (p) p.remove(); });
     await free();
 
@@ -424,14 +433,16 @@ const ff = args => execFileSync('ffmpeg', ['-v', 'error', '-y', ...args]);
     // 4. mute a part: Bass muted in Full, the slider in the middle: the file loses the bass
     await slider(50); await page.click('#dc-attr');
     await page.click('[data-dc-level="B"]'); await sleep(2800);
-    const base = weigh(X1, ORIG, 4, 25);
-    const lowRes = (x, a) => { const lo = lowpass(x, 150), lo0 = lowpass(ORIG, 150), i0 = 4 * 48000, i1 = 25 * 48000; let r = 0; for (let i = i0; i < i1; i++) r += (lo[i] - a * lo0[i]) ** 2; return Math.sqrt(r / (i1 - i0)); };
     await page.click('[data-dc-mute="bass"]'); await sleep(500);
     await page.click('#dc-export');
     const w4 = await got(/\.wav$/);
     if (w4) {
-      const X4 = pcm(w4), a4 = weigh(X4, ORIG, 4, 25), lo1 = lowRes(X1, base.a), lo4 = lowRes(X4, a4.a);
-      check(Math.abs(a4.a - exp(0.5)) / exp(0.5) < 0.15 && lo4 < lo1 * 0.8, 'Bass muted in Full: the original stays, the code\'s low end falls in the file', `low residual ${lo4.toFixed(4)} against ${lo1.toFixed(4)} with the bass`);
+      // (the original's gain read on the lead-in, where the code is silent: a fit over the song would take the code's
+      // likeness to the original for more of the original. Both files are fast exports of the same code, sample for
+      // sample, so what the mute took away is their difference: mostly below 150 Hz. The code's kick fills the low band,
+      // so the low residual alone moves little)
+      const X4 = pcm(w4), a4 = weigh(X4, ORIG, 0.1, 1.4), i0 = 4 * 48000, i1 = 25 * 48000, D = X1.map((v, i) => v - (X4[i] || 0)), dAll = rms(D, i0, i1), dLow = rms(lowpass(D, 150), i0, i1);
+      check(Math.abs(a4.a - exp(0.5)) / exp(0.5) < 0.15 && dLow > 0.01 && dLow > dAll * 0.6, 'Bass muted in Full: the original stays, the code\'s low end falls in the file', `original ${a4.a.toFixed(3)} (expected ${exp(0.5).toFixed(3)}), taken away ${dAll.toFixed(4)}, below 150 Hz ${dLow.toFixed(4)}`);
     } else check(false, 'Bass muted: the export');
     await page.evaluate(() => { const p = document.querySelector('.texts-panel'); if (p) p.remove(); });
     await free();
@@ -451,7 +462,10 @@ const ff = args => execFileSync('ffmpeg', ['-v', 'error', '-y', ...args]);
       const lo = db(rms(lowpass(X1.subarray(0, n), 150))) - db(rms(lowpass(Rs.subarray(0, n), 150))), hi = db(rms(highpass(X1.subarray(0, n), 4000))) - db(rms(highpass(Rs.subarray(0, n), 4000)));
       // (the recording starts at an unknown sample: the lag is refined at sample level against the original over 3 s)
       let bl = 0, bx = -1; for (let l = -720; l <= 720; l++) { let xo = 0; for (let i = 4 * 48000; i < 7 * 48000; i += 3) xo += (Rs[i + l] || 0) * ORIG[i]; if (xo > bx) { bx = xo; bl = l; } }
-      const a5 = weigh(Rs.subarray(bl > 0 ? bl : 0), ORIG.subarray(bl < 0 ? -bl : 0), 4, 25);
+      // (the original's gain read on the lead-in, where the code is silent: the recorded code does not line up with the
+      // fast one sample for sample, so the fit with the code alone cannot tell the two apart here. A loudness ratio, not a
+      // fit: the lead-in is one 440 Hz tone, and a fraction of a millisecond of drift since the 4 s alignment turns a fit)
+      const L0 = Math.round(0.2 * 48000), L1 = Math.round(1.3 * 48000), a5 = { a: rms(Rs.subarray(bl > 0 ? bl : 0), L0, L1) / rms(ORIG.subarray(bl < 0 ? -bl : 0), L0, L1) };
       check(Math.abs(d0) < 1.5 && Math.abs(lo) < 2 && Math.abs(hi) < 2.5 && c > 0.85, 'fast and real time exports of a decoded track sound the same', `loudness ${d0.toFixed(2)} dB, low ${lo.toFixed(2)} dB, high ${hi.toFixed(2)} dB, over time r=${c.toFixed(3)}, ${Math.round((Date.now() - t5) / 1000)} s`);
       check(Math.abs(a5.a - exp(0.5)) / exp(0.5) < 0.2, 'real time: the original at the slider\'s gain', `weight ${a5.a.toFixed(3)} (expected ${exp(0.5).toFixed(3)}, recording offset ${Math.round(off / 48)} ms)`);
     } else check(false, 'real time export of a decoded track');
@@ -466,7 +480,7 @@ const ff = args => execFileSync('ffmpeg', ['-v', 'error', '-y', ...args]);
     const v6 = await got(/\.(mp4|webm)$/, 300000);
     if (v6) {
       const info = JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-show_streams', '-show_format', '-of', 'json', v6]).toString()), vs = info.streams.find(x => x.codec_type === 'video'), as = info.streams.find(x => x.codec_type === 'audio');
-      const V = pcm(v6), a6 = weigh(V, ORIG, 4, 25);
+      const V = pcm(v6), a6 = weigh2(V, ORIG, CODE, 4, 25);
       check(!!vs && !!as && Math.abs(+info.format.duration - dur) < 0.2, 'video export: a picture and a sound, as long as the original', `${vs && vs.width}×${vs && vs.height} ${vs && vs.codec_name}, ${as && as.codec_name}, ${(+info.format.duration).toFixed(2)} s in ${Math.round((Date.now() - t6) / 1000)} s`);
       check(Math.abs(a6.a - exp(0.5)) / exp(0.5) < 0.2 && a6.res > 0.01, 'video export: the sound is the original and the code as heard', `weight ${a6.a.toFixed(3)} (expected ${exp(0.5).toFixed(3)})`);
       await page.evaluate(() => { const p = document.querySelector('.texts-panel'); if (p) p.remove(); });
@@ -496,7 +510,7 @@ const ff = args => execFileSync('ffmpeg', ['-v', 'error', '-y', ...args]);
       const e = (x, from) => { const o = []; for (let i = from; i + 240 <= from + 11 * 48000; i += 240) o.push(rms(x, i, i + 240)); return o; };
       let best = [-1, 0];
       for (let lag = -0.1; lag <= 0.1; lag += 0.005) { const c = corr(e(ORIG, Math.round((dd + 8.5 + lag) * 48000)), e(FV, Math.round(0.5 * 48000))); if (c > best[0]) best = [c, lag]; }
-      const wA = weigh(FA, O, 1, 10), wV = weigh(FV, O, 1, 10);
+      const wA = weigh2(FA, O, CODE && CODE.subarray(o0, o0 + 12 * 48000), 1, 10), wV = weigh(FV, O, 1, 10);
       check(Math.abs(wA.a - exp(0.5)) / exp(0.5) < 0.2 && wA.res > 0.005, 'the fragment\'s audio is the original\'s same 12 seconds mixed with the code', `weight ${wA.a.toFixed(3)} (expected ${exp(0.5).toFixed(3)}), code ${wA.res.toFixed(3)}`);
       check(best[0] > 0.9 && Math.abs(best[1]) <= 0.034, 'the fragment\'s video sound lines up with the original within one video frame', `r ${best[0].toFixed(3)} at ${(best[1] * 1000).toFixed(0)} ms; weight ${wV.a.toFixed(3)}`);
       const info = JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-show_streams', '-of', 'json', fv]).toString()), vs = info.streams.find(x => x.codec_type === 'video');
@@ -516,8 +530,8 @@ const ff = args => execFileSync('ffmpeg', ['-v', 'error', '-y', ...args]);
     await page.click('#tr-export');
     const wC = await got(/\.wav$/, 120000);
     if (wC) {
-      const XC = pcm(wC), dd = s.modelB.downbeat, aC = weigh(XC, ORIG.subarray(Math.round(dd * 48000)), 4, 24);
-      check(Math.abs(aC.a) < 0.08 && aC.res0 > 0.02, 'Open in Compose: its export holds only the code\'s sound, no original (the code\'s own likeness to it under 0.08)', `weight ${aC.a.toFixed(3)}, level ${aC.res0.toFixed(3)}`);
+      const XC = pcm(wC), dd = s.modelB.downbeat, d0 = Math.round(dd * 48000), aC = weigh2(XC, ORIG.subarray(d0), CODE && CODE.subarray(d0), 4, 24);
+      check(!!CODE && Math.abs(aC.a) < 0.08 && aC.res0 > 0.02, 'Open in Compose: its export holds only the code\'s sound, no original (the original\'s weight beside the code under 0.08)', `original ${aC.a.toFixed(3)}, code ${aC.b.toFixed(3)}, level ${aC.res0.toFixed(3)}`);
     } else check(false, 'Open in Compose: the export', dls.slice(nC).map(d => d.suggestedFilename()).join(', '));
     await free();
     page.off('download', onDl);
@@ -581,7 +595,8 @@ const ff = args => execFileSync('ffmpeg', ['-v', 'error', '-y', ...args]);
   s = await open(F('broken.wav'));
   check(s.status && s.status.kind === 'error' && /cannot be read/.test(s.status.text), 'an unreadable file: the format cannot be read', s.status && s.status.text);
   s = await open(F('silent.mp4'));
-  check(s.status && s.status.kind === 'error' && /no sound/.test(s.status.text), 'a video without sound says so', s.status && s.status.text);
+  // decode-library (A video without sound): it opens and runs in silence for its length, with a note (no error)
+  check(s.title === 'silent' && s.status && s.status.kind === 'note' && /without sound/.test(s.status.text) && Math.abs(s.duration - 5) < 0.6, 'a video without sound opens in silence for its length and says so', s.status && `${s.status.kind}: ${s.status.text}, ${s.duration}`);
   s = await open(F('clip.mp4'));
   check(s.title === 'clip' && s.status && /only its sound/.test(s.status.text) && s.duration > 25, 'an MP4 video: its sound is decoded, a note says the picture is not used', s.status && s.status.text);
   s = await open(F('night-run.mp3'));

@@ -172,8 +172,8 @@ export function createSettings({ root, t, tx, esc, store, looks, app, toast, con
           <p class="muted">${esc(t('setAiIntro'))}</p>
           <h4>${esc(t('setAiRadio'))}</h4>
           ${row(t('aiEngineLbl'), engines, t('setAiEngineHint'))}
-          ${row(t('aiModelLbl'), `<span>${esc(t('aiModel:built-in'))}</span>`)}
-          ${row(t('aiStatusLbl'), '<span id="set-ai-status" class="muted">…</span>')}
+          ${row(t('aiModelLbl'), `<span>${esc(t('aiModel:built-in'))}</span>`, t('setAiModelHint'))}
+          ${row(t('aiStatusLbl'), '<span id="set-ai-status" class="muted">…</span>', t('setAiStatusHint'))}
           ${row(t('aiMode'), mode, t('aiModeHint'))}
           <h4>${esc(t('setAiCompose'))}</h4>
           <p class="hint muted">${esc(t('setAiComposeSoon'))}</p>

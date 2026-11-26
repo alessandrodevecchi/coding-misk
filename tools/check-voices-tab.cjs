@@ -346,7 +346,7 @@ async function gridChecks(page) {
   // ---------- 4. voices and the test bench ----------
   await tap(page, '[data-vt-sub="voices"]'); await sleep(2500);
   const cards = await page.$$eval('.vt-speaker', c => c.length);
-  check(cards === 5, 'Voci e suoni: the default voice and four speakers', String(cards));
+  check(cards === 6, 'Voci e suoni: the default voice and five speakers (siri4 since #82)', String(cards));
   // (real-voices: an English-only speaker's Italian row says Alice speaks instead, never "not installed")
   { const k = await page.$eval('.vt-speaker[data-vt-speaker="kathy"]', el => el.textContent.replace(/\s+/g, ' '));
     check(/non parla italiano: parla Alice al suo posto/.test(k) && !/non installata/.test(k) && /Kathy/.test(k), 'Voci e suoni: Kathy in Italian, Alice speaks instead, no "not installed"', k.slice(0, 160)); }

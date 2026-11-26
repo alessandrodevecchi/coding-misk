@@ -309,6 +309,8 @@ const INIT = () => {
   if (want('mixtapes')) {
     await page.goto(URL0); await sleep(2000); await openTab();
     if (!(await page.$('#dcl'))) { await page.click('#dc-another'); await sleep(300); }
+    // alone (--only mixtapes) no folder was added by the list group: the "all" chip exists only with folders
+    if (!(await page.$('#dcl [data-dcl-chip="all"]'))) { await addFolder('Live sets'); await addFolder('Demos'); }
     await chip('all'); await page.click('#dcl [data-dcl-order="name"]'); await sleep(200);
     await page.click('#dcl-select'); await sleep(200);
     // two rows by their checkbox, two by the row itself
