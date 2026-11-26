@@ -3839,3 +3839,8 @@ Piano in `notes/decode-round15-piano-2026-11-24.md`, risultati in `notes/decode-
 - `check-voices-tab`: con siri4 le schede di Voci e suoni sono sei (voce di default e cinque speaker), il controllo ne aspettava cinque.
 - `check-decode`: un video senza suono ora si apre in silenzio con una nota (decode-library), non con un errore. Nell'export con l'originale il codice del brano di prova suona gli stessi campioni sulla stessa griglia e da solo pesa circa 0,8 sull'originale (0,045 quando il controllo è stato scritto): il peso dell'originale ora si misura con il codice da solo accanto (export "tutto Codice"), sul lead-in per l'export in tempo reale (rapporto di livello, il lead-in è un tono solo) e il basso muto come differenza di due export veloci. La parte libreria con la macchina carica (load 10-15) sfora i limiti di 100 ms sui task lunghi: è tempo, non codice.
 - `check-modes`: la radio da un genere aspettava 2,5 s fissi; ora attende fino a 15 s che parta. Non riprodotto né su develop né su `feat/95-rack-graphs`.
+
+## 2026-11-26: due controlli del browser ancora vecchi (`#95`)
+
+- `check-patterns`: fra Suoni e Pattern ora c'è la scheda Voci (my-phrases); il controllo «Patterns right after Sounds» aspettava l'ordine vecchio e ora aspetta `suoni,voci,pattern`.
+- `check-decode-library --only mixtapes`: il gruppo usava il chip «all», che esiste solo con almeno una cartella, ma le cartelle le aggiunge il gruppo `list`. Da solo il gruppo restava senza chip e andava in timeout (non era il markup del filtro). Ora aggiunge le cartelle se mancano; 19 controlli verdi.
