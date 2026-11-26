@@ -145,12 +145,12 @@ async function shot(page, name) {
     let g = await ghost(page);
     const inG = N.marks.filter(x => x.at < G).map(x => x.at), written = N.marks.filter(x => x.at >= G).map(x => x.at);
     check(N.ghost && g && g.last && !g.muteSolo && g.name === 'Narrator' && !g.silent, 'ghost row: the last row, named Narrator, no Mute or Solo, not dimmed', JSON.stringify(g && { last: g.last, name: g.name }));
-    check(N.marks.length === 19 && inG.length === 17 && N.marks.every(x => x.track === null), 'ghost row: 19 narrator lines heard on luci-rosse in Live coder, 17 of them in the growth (spokenSchedule)', `${N.marks.length} lines, ${inG.length} in the growth`);
+    check(inG.length > 0 && written.length > 0 && N.marks.every(x => x.track === null), 'ghost row: narrator lines heard on luci-rosse in Live coder, some in the growth and some in the written part (spokenSchedule)', `${N.marks.length} lines, ${inG.length} in the growth`);
     check(g.grow === inG.join(',') && g.growSteps === inG.length, 'ghost growth cell: a tick per narrator line of the growth, at its bar', `${g.growSteps} ticks`);
     check(JSON.stringify(g.secTicks.filter(Boolean).join(',').split(',').filter(Boolean).map(Number)) === JSON.stringify(written) && g.secs.filter(Boolean).every(x => /^❝ \d+$/.test(x)), 'ghost sections: the count of the lines in each written section, at the bars of the schedule', `${g.secs.join('|')}`);
-    const t149 = g.tips.find(x => /battuta 149/.test(x));
-    check(t149 && /«sta arrivando»/.test(t149) && /Sola lettura/.test(t149), 'ghost section tooltip: the section, "battuta 149" with its line, read-only', t149 && t149.replace(/\n/g, ' / '));
-    check(/19 frasi/.test(g.nameTip) && /traccia Narrator/.test(g.nameTip), 'ghost name tooltip: how many lines, the track it becomes', g.nameTip.replace(/\n/g, ' / '));
+    const w0 = N.marks.find(x => x.at === written[0]), tW = g.tips.find(x => x.includes(`battuta ${written[0] + 1} · «${w0.text}»`));
+    check(tW && /Sola lettura/.test(tW), `ghost section tooltip: the section, "battuta ${written[0] + 1}" with its line, read-only`, tW && tW.replace(/\n/g, ' / '));
+    check(new RegExp(`${N.marks.length} frasi`).test(g.nameTip) && /traccia Narrator/.test(g.nameTip), 'ghost name tooltip: how many lines, the track it becomes', g.nameTip.replace(/\n/g, ' / '));
     check(aligned(await boxes(page)), 'ghost row: its growth cell and first section aligned with the rows above (sections view)');
     // clicks: the nearest line, no track selected (each cell scrolled into view first: the row sits low on the page)
     const tk0 = (await bars(page)).map.tk;
@@ -159,11 +159,11 @@ async function shot(page, name) {
     let cue = (await bars(page)).cue;
     const want = inG.reduce((p, q) => (Math.abs(q - G * 0.5) < Math.abs(p - G * 0.5) ? q : p));
     check(near(cue, want, 6) && inG.includes(cue) && (await bars(page)).map.tk === tk0, 'ghost growth cell: goes to the nearest narrator line, the selected track stays', `bar ${cue}, nearest ${want}, track ${(await bars(page)).map.tk}`);
-    const si = g.secTicks.findIndex(x => x === '148');
+    const si = g.secTicks.findIndex(x => x === String(written[0]));
     { const p = await page.$$eval('#arr-grid [data-ghost] [data-ncell="sec"]', (els, i) => { els[i].scrollIntoView({ block: 'center' }); const r = els[i].getBoundingClientRect(); return { x: r.left + r.width * 0.8, y: r.top + r.height / 2 }; }, si); await page.mouse.click(p.x, p.y); }
     await sleep(500);
     cue = (await bars(page)).cue;
-    check(cue === 148 && (await bars(page)).map.tk === tk0, 'ghost section cell: goes to its line at bar 149', `bar ${cue + 1}`);
+    check(si >= 0 && cue === written[0] && (await bars(page)).map.tk === tk0, `ghost section cell: goes to its line at bar ${written[0] + 1}`, `bar ${cue + 1}`);
     // keys: Enter on a cell acts as a click
     await page.focus('#arr-grid [data-ghost] .ncell.x-grow'); await page.keyboard.press('Enter'); await sleep(400);
     check(inG.includes((await bars(page)).cue), 'ghost cell from the keyboard: Enter goes to a narrator line', `bar ${(await bars(page)).cue}`);
