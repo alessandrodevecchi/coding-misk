@@ -15,11 +15,11 @@ The menu panel SHALL be built like the Oscilloscope panel: a title, a Close butt
 - **THEN** the panel opens with focus inside it, closes on Escape, and focus returns to the menu button
 
 ### Requirement: Oscilloscope panel follows the theme
-The stage's Oscilloscope panel SHALL use the app theme. In hardware its sliders SHALL be horizontal faders and its pressed buttons SHALL be lit in the look's accent colour. In light it SHALL have the light ground, ink and accents, although the stage stays dark. Neon SHALL be unchanged.
+The stage's Oscilloscope panel SHALL use the app theme. In hardware its sliders SHALL be horizontal faders and its pressed buttons SHALL be amber (controls of one single visual are amber; what the whole app shares follows the visual's accent). In light it SHALL have the light ground, ink and accents, although the stage stays dark. Neon SHALL be unchanged.
 
 #### Scenario: Hardware
 - **WHEN** the theme is HW and the listener opens the Oscilloscope panel
-- **THEN** each parameter shows a fader with its value, and Sweep and On are lit in the look's accent
+- **THEN** each parameter shows a fader with its value, and Sweep and On are lit amber
 
 #### Scenario: Light
 - **WHEN** the theme is LIGHT and the listener opens the Oscilloscope panel

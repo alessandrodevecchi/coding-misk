@@ -1776,12 +1776,15 @@ button.plain.link { background: none; border: 0; padding: 0; color: var(--a1); t
 :root[data-ui="hw"] .fader-cap::after { content: ""; position: absolute; left: 2px; right: 2px; top: 9px; height: 2px; background: #f4f1e8; }
 :root[data-ui="hw"] .fader.turning .fader-cap { box-shadow: 0 2px 4px rgba(0,0,0,.7), 0 0 0 2px var(--a1); }
 :root[data-ui="hw"] .vs-ctl:focus-within .fader-cap { outline: 2px solid var(--a2); outline-offset: 2px; }
-/* hardware panels (header-menu D3): a brushed plate, latching keys lit in the look's accent (--a1), faders in the accent with
+/* hardware panels (header-menu D3): a brushed plate, latching keys lit in the look's accent (--a1) in the menu, amber in the Oscilloscope panel (one look's own controls), faders likewise with
    their value on a dark readout; the slider stays, hidden, for state and keyboard */
 :root[data-ui="hw"] .pop-panel { background: linear-gradient(#2c2c31, #1d1d21); border-color: #0d0d10; box-shadow: 0 0 0 1px #3d3d43, 0 10px 28px rgba(0,0,0,.7); backdrop-filter: none; }
 :root[data-ui="hw"] .pop-panel-head { border-bottom-color: #0d0d10; box-shadow: 0 1px 0 rgba(255,255,255,.05); }
 :root[data-ui="hw"] .pop-panel .langs { border-color: #0d0d10; }
 :root[data-ui="hw"] .pop-panel .langs button[aria-pressed="true"] { color: var(--a1); text-shadow: 0 0 6px var(--a1); background: linear-gradient(#3b3b41, #28282d); box-shadow: inset 0 1px 3px rgba(0,0,0,.55); }
+:root[data-ui="hw"] #osc-panel { --a1: #ffb347; }
+:root[data-ui="hw"] #osc-panel .langs button[aria-pressed="true"] { text-shadow: 0 0 6px #ff9a1f; }
+:root[data-ui="hw"] #osc-panel .fader-fill { box-shadow: 0 0 6px #ff9a1f; }
 :root[data-ui="hw"] .osc-param input[type=range][data-knob] { position: absolute; opacity: 0; width: 1px; height: 1px; min-width: 0; flex: none; pointer-events: none; }
 :root[data-ui="hw"] .osc-param:focus-within .fader-cap { outline: 2px solid var(--a2); outline-offset: 2px; }
 :root[data-ui="hw"] .pop-panel .osc-param output { padding: 1px 6px; border-radius: 3px; background: #0d0c08; color: #ffb347; box-shadow: inset 0 0 0 1px #2b2a24; text-align: right; }
