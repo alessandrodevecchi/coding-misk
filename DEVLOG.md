@@ -3831,3 +3831,9 @@ Piano in `notes/decode-round15-piano-2026-11-24.md`, risultati in `notes/decode-
 - `example-sweep bar 6: unknown function pick`: il brano scritto (due sezioni da 8 battute) non arriva mai oltre la Sweep `once` di 16 battute, la crescita allunga le sezioni e il writer tiene `to` con `.pick()` come dice D4. Il controllo ora accetta `pick` fra le funzioni della crescita.
 - `example-path at bar 28`: il pad ha due Percorsi (volume e filtro). I passi `rack`/`unrack` riconoscevano un dispositivo solo dal tipo, quindi il secondo `path` sostituiva il primo e alla fine della crescita mancava il volume. Ora un modulo di movimento si riconosce da tipo e bersaglio (`moveKey`, `sameDevice`, `deviceRef` in `src/song/movement.js`, la stessa chiave del validatore): `rack` sostituisce solo quello sullo stesso bersaglio, `unrack` accetta `target`. Stessa regola nella crescita (`crescendo.js`), nello steering e nei waypoint.
 - `docs/SONG-FORMAT.md`: `unrack` con `target`. Tutti i `check:*` e `build` verdi.
+
+## 2026-11-26: `check-steering --many` apre il pannello dei pattern salvati (`#82`)
+
+- `tools/check-steering.cjs --many` falliva a "10 saved: toolbar and groups" e poi su `[data-sp-sort]`: dal 2026-11-24 (`console-track-card`) il pannello dei pattern salvati è chiuso di default (sotto il Mixer) e il check non lo apriva mai. Nessun bug dell'app.
+- Nuova funzione `openSaved()`: dopo ogni avvio della radio (in `seedMany`, dopo il reload italiano e nella parte "Add a saved pattern" del check normale, dove il test del vecchio `saved-open` imposta anche `saved-hidden` a `false`) clicca `#sp-toggle` se è chiuso, come fa l'utente. `--many` tutto verde, anche le parti hardware e 400 px.
+- Check normale: la parte dei pattern salvati passa. Restano 3 FAIL su "a second kick plays" / avviso dei due kick: non c'entrano col pannello e in una corsa precedente non comparivano (probabile flakiness sotto carico), da indagare a parte.

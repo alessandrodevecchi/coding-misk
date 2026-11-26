@@ -140,7 +140,10 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
     await page.reload(); await sleep(3500);
     await page.click('[data-mode="ascolta"]'); await page.click('[data-tab="radio"]'); await sleep(300);
     await page.fill('#radio-seed', 'steer-many'); await page.click('#radio-start'); await sleep(2500);
+    await openSaved();
   }
+  // the saved patterns panel is closed by default (under the Mixer since console-track-card): open it with its title button, as a user does
+  async function openSaved() { if ((await page.getAttribute('#sp-toggle', 'aria-expanded')) === 'false') { await page.click('#sp-toggle'); await sleep(250); } }
   const spBox = sel => page.evaluate(s => { const e = document.querySelector(s); if (!e) return null; const r = e.getBoundingClientRect(); return { h: Math.round(r.height), top: Math.round(r.top + scrollY), bottom: Math.round(r.bottom + scrollY) }; }, sel);
   // a phrase change: the console is rebuilt
   const nextPhrase = async () => { const s0 = await ST(), k0 = await page.evaluate(() => document.querySelector('#radio-steer .steer-head') && document.querySelector('#radio-steer .steer-console')); const b = (Math.floor((await now()) / s0.plan.phrase) + 1) * s0.plan.phrase; await page.evaluate(x => globalThis.codingMiskRadio.seek(x), b + 0.2); await sleep(900); return k0; };
@@ -243,6 +246,7 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
     await page.reload(); await sleep(3500);
     await page.click('[data-mode="ascolta"]'); await page.click('[data-tab="radio"]'); await sleep(300);
     await page.fill('#radio-seed', 'steer-many'); await page.click('#radio-start'); await sleep(2500);
+    await openSaved();
     // (the panel brought near the top of the window, clear of the sticky header and the player bar)
     const shot = async (name, full = false) => { if (!shots) return; await page.evaluate(() => { const e = document.querySelector('#radio-steer .sp'); const hd = [...document.querySelectorAll('header, .topbar, .app-head')].filter(h => ['sticky', 'fixed'].includes(getComputedStyle(h).position)).reduce((m, h) => Math.max(m, h.getBoundingClientRect().bottom), 0); scrollTo(0, e.getBoundingClientRect().top + scrollY - Math.max(hd, innerWidth < 500 ? 300 : 140) - 10); }); await sleep(500); if (full) await page.screenshot({ path: path.join(shots, name) }); else await (await page.$('#radio-steer .sp')).screenshot({ path: path.join(shots, name) }); };
     check(/Cerca tra \d+ pattern/.test(await page.getAttribute('#radio-steer [data-sp-q]', 'placeholder')) && /Come nei Pattern/.test(await page.$eval('#radio-steer [data-sp-sort]', s => s.selectedOptions[0].textContent)), 'Italian: "Cerca tra n pattern", "Come nei Pattern"');
@@ -789,6 +793,7 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
     await page.reload(); await sleep(3500);
     await page.click('[data-mode="ascolta"]'); await page.click('[data-tab="radio"]'); await sleep(300);
     await page.fill('#radio-seed', 'steer-saved'); await page.click('#radio-start'); await sleep(2500);
+    await openSaved();
     const head = await page.innerText('#sp-toggle');
     check(/\(2\)/.test(head) && (await page.$$('#radio-steer .sp-list .sp-row')).length === 2 && /1 in another meter/.test(await page.innerText('#radio-steer .sp')), 'the panel lists the 2 patterns that fit, as rows, and counts the 7/8 one', `${head} | ${await page.innerText('#radio-steer .sp')}`);
     const painted = await page.$$eval('#radio-steer canvas[data-sp-pv]', cs => cs.map(c => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++; return n; }));
@@ -827,8 +832,8 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
     await page.click('#radio-steer .steer-head .lbl'); await page.keyboard.press('p'); await sleep(300);
     check(await page.isVisible('#radio-steer .sp-list') && (await page.getAttribute('#sp-toggle', 'aria-expanded')) === 'true' && await page.evaluate(() => document.activeElement && document.activeElement.id === 'sp-toggle'), 'P on a hidden panel (no search, 2 patterns) shows it as rows and focuses the chevron');
     await page.click('#sp-view'); await sleep(300);
-    // a panel left open as cards before this change: the old key alone gives cards, shown
-    await page.evaluate(() => { localStorage.setItem('coding-misk-radio-saved-open', 'true'); localStorage.removeItem('coding-misk-radio-saved-hidden'); });
+    // a panel left open as cards before this change: the old key alone gives cards (the panel itself opened, as it is closed by default now)
+    await page.evaluate(() => { localStorage.setItem('coding-misk-radio-saved-open', 'true'); localStorage.setItem('coding-misk-radio-saved-hidden', 'false'); });
     await page.reload(); await sleep(3500);
     await page.click('[data-mode="ascolta"]'); await page.click('[data-tab="radio"]'); await sleep(300);
     await page.fill('#radio-seed', 'steer-saved'); await page.click('#radio-start'); await sleep(2500);
