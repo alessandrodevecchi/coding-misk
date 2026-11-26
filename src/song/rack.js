@@ -63,6 +63,10 @@ export const DEVICES = {
   // compiler writes it (src/song/movement.js); code() here is the preview of the Compose card
   ...Object.fromEntries(Object.entries(MOVE_DEVICES).map(([k, d]) => [k, { ...d, code: (a, type) => movePreview({ device: k, ...a }, type) }])),
 };
+// the value each device shows in its compact row (rack-compact D2): a movement device's knob, else this one; the
+// devices with no values (rev, jux) have none
+export const MAIN_ARG = { echo: 'count', off: 'semitones', ply: 'times', degrade: 'amount', seg: 'steps', delay: 'amount', reverb: 'amount', distort: 'amount', shape: 'amount', crush: 'bits', coarse: 'amount', phaser: 'depth', tremolo: 'depth', vowel: 'vowel', hpf: 'cutoff', lpf: 'cutoff', fm: 'index', fold: 'amount', ring: 'amount', pan: 'position', adsr: 'sustain' };
+export const mainArg = name => (DEVICES[name] ? DEVICES[name].knob || MAIN_ARG[name] || null : null);
 // the controls a device writes as a base value later on the line (sound-modulation D2): #94's variation leaves them out
 // (src/song/writes.js, also read by the variation without importing the rack)
 export { deviceWrites, WRITES } from './writes.js';

@@ -4,6 +4,9 @@
 // playhead of a movement graph moves and when stopped it hides; the movement map opens and Escape closes it; the
 // Envelope writes its calls once and is not offered on drums. Radio: a melodic track's card with a movement device
 // shows a mini graph beside each knob, and its playhead moves. Pictures in neon, light and hardware at 1300 and 400 px.
+// The compact rack (rack-compact): one row per device (switch, name, small graph, main control, icons) at most 56 px
+// tall at 1300 px, details with the large graph, a new device open alone, Open all and Close all, the open state kept
+// after a reload, the empty rack on one line, 44 px row controls at 400 px.
 // No page error, no console error.
 // Usage: PLAYWRIGHT_CORE=... [PORT=5173] node tools/check-device-graphs.cjs [shots-dir] [--lang it|en] [--no-radio]
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
@@ -56,12 +59,23 @@ const shot = async (page, name, el = null) => {
   const rack = async () => (await draft()).T.tracks[ti].rack || [];
   const clear = async () => { for (let n = 0; n < 60 && (await rack()).length; n++) { await page.click(`${P} [data-dev-del="0"]`); await sleep(120); } };
   const card = i => `${P} [data-dev="${i}"]`;
+  // the compact rack: every device's details open (Open all), or all closed
+  const setAll = async open => { const b = await page.$(`${P} [data-rack-all]`); if (!b) return; const all = await page.$$eval(`${P} [data-dev-open]`, xs => xs.every(x => x.getAttribute('aria-expanded') === 'true')); if (all !== open) { await b.click(); await sleep(250); } };
+  const openFlags = () => page.$$eval(`${P} [data-dev-open]`, xs => xs.map(x => x.getAttribute('aria-expanded') === 'true'));
   const graphOf = async i => page.$eval(`${card(i)} [data-dev-graph]`, x => { const s = x.querySelector('svg'); return s ? { html: s.innerHTML.length, curve: (x.querySelector('.dg-curve, .dg-n1, .dg-tap, .dg-grain, .dg-dot1') || {}).tagName || null, w: s.getBoundingClientRect().width } : null; }).catch(() => null);
   const missing = [];
   // the non-movement devices, all on the pad
   await clear();
   const plain = opts.filter(k => !['sweep', 'lfo', 'pump', 'gate', 'path'].includes(k));
   for (const k of plain) await add(k);
+  const flags = await openFlags();
+  check(flags.length === plain.length && flags[flags.length - 1] && flags.filter(Boolean).length === 1, 'the device just added is open, the others closed', JSON.stringify(flags));
+  // every row: switch, name, small graph drawn, main control or "no values", four icons; 56 px at most
+  const rows = await page.$$eval(`${P} .dev-row`, xs => xs.map(x => ({ h: Math.round(x.getBoundingClientRect().height), led: !!x.querySelector('[data-dev-on]'), mini: !!x.querySelector('[data-dev-mini] svg .dg-bg'), main: !!x.querySelector('.dev-main [data-dev-arg], .dev-none'), icons: x.querySelectorAll('.dev-tools .dev-ico svg').length })));
+  const badRows = rows.map((x, i) => (x.h <= 56 && x.led && x.mini && x.main && x.icons === 4 ? null : `${i}:${JSON.stringify(x)}`)).filter(Boolean);
+  check(!badRows.length, `every row (${rows.length}): switch, name, small graph, main control, icons, at most 56 px`, badRows.join(' '));
+  await setAll(true);
+  check((await openFlags()).every(Boolean) && /Chiudi|Close/.test(await page.$eval(`${P} [data-rack-all]`, x => x.textContent)), 'Open all opens every device and the command says Close all');
   let r = await rack();
   for (let i = 0; i < r.length; i++) { const g = await graphOf(i); if (!g || !g.curve || g.w < 100) missing.push(`${r[i].device}:${JSON.stringify(g)}`); }
   check(r.length === plain.length && !missing.length, `every sound and note device (${plain.length}) has a drawn graph`, missing.join(' '));
@@ -77,21 +91,25 @@ const shot = async (page, name, el = null) => {
   const code = (await ed()).code, padBlock = code.slice(code.indexOf('========== pad'));
   check(/\.attack\(0\.01\)\.decay\(0\.2\)\.sustain\(0\.6\)\.release\(0\.3\)/.test(padBlock), 'the Envelope writes attack, decay, sustain and release on the pad');
   await shot(page, 'componi-altri-moduli', `${P} .tp-rack`);
+  await setAll(false);
+  check((await openFlags()).every(x => !x), 'Close all closes every device');
+  await shot(page, 'componi-altri-moduli-chiusi', `${P} .tp-rack`);
   // the movement devices, two at a time
   const pairs = [['pump', 'path'], ['gate', 'lfo'], ['sweep']];
   const moveMissing = [];
   for (const pair of pairs) {
     await clear();
     for (const k of pair) await add(k);
+    await setAll(true);
     r = await rack();
     for (let i = 0; i < r.length; i++) {
-      const pos = await page.$eval(card(i), c => { const g = c.querySelector('[data-dev-graph]'), k = c.querySelector('.dev-knob'); return g && k && (k.compareDocumentPosition(g) & Node.DOCUMENT_POSITION_FOLLOWING) ? 'after-knob' : 'wrong'; }).catch(() => null);
+      const pos = await page.$eval(card(i), c => { const k = c.querySelector('.dev-row .dev-main.dev-knob [data-dev-arg]'), m = c.querySelector('.dev-row [data-dev-mini] .dg-curve'), g = c.querySelector('.dev-body [data-dev-graph]'); return k && m && g ? 'row-and-details' : 'wrong'; }).catch(() => null);
       const g = await graphOf(i);
-      if (!g || !g.curve || pos !== 'after-knob') moveMissing.push(`${r[i].device}:${pos}`);
+      if (!g || !g.curve || pos !== 'row-and-details') moveMissing.push(`${r[i].device}:${pos}`);
     }
     await shot(page, `componi-movimento-${pair.join('-')}`, `${P} .tp-rack`);
   }
-  check(!moveMissing.length, 'every movement device has its graph under the main knob', moveMissing.join(' '));
+  check(!moveMissing.length, 'every movement device: its knob and small graph in the row, the large graph in the details', moveMissing.join(' '));
   // the Gate: a click on its graph's first step closes it
   await clear(); await add('gate');
   r = await rack();
@@ -104,7 +122,7 @@ const shot = async (page, name, el = null) => {
   const stepRow = await page.$eval(`${card(0)} [data-dev-step="0:pattern:0"]`, x => x.getAttribute('aria-pressed'));
   check(stepRow === 'false', 'Gate: the step row follows');
   // the playhead moves while playing, hides when stopped
-  await add('path');
+  await add('path'); await setAll(true);
   const head = () => page.$eval(`${card(0)} [data-dev-graph] .dg-head`, x => ({ v: x.getAttribute('visibility'), x: +x.getAttribute('x1') }));
   const h0 = await head();
   check(h0.v === 'hidden', 'stopped: the playhead is hidden', JSON.stringify(h0));
@@ -113,10 +131,15 @@ const shot = async (page, name, el = null) => {
   const xs = [];
   for (let n = 0; n < 6; n++) { xs.push(await head()); await sleep(250); }
   check(xs.every(h => h.v === 'visible') && new Set(xs.map(h => h.x)).size >= 3, 'playing: the Gate\'s playhead moves', xs.map(h => h.x.toFixed(0)).join(' '));
+  await page.$eval(card(1), x => x.scrollIntoView({ block: 'center' })); await sleep(400);
   const p1 = await page.$eval(`${card(1)} [data-dev-graph] .dg-head`, x => +x.getAttribute('x1'));
   await sleep(2200);
   const p2 = await page.$eval(`${card(1)} [data-dev-graph] .dg-head`, x => +x.getAttribute('x1'));
   check(p2 > p1, 'playing: the Path\'s playhead goes forward through the song', `${p1} → ${p2}`);
+  const m1 = await page.$eval(`${card(1)} [data-dev-mini] .dg-head`, x => `${x.getAttribute('visibility')}:${x.getAttribute('x1')}`);
+  await sleep(1500);
+  const m2 = await page.$eval(`${card(1)} [data-dev-mini] .dg-head`, x => `${x.getAttribute('visibility')}:${x.getAttribute('x1')}`);
+  check(m1.startsWith('visible') && m1 !== m2, 'playing: the small graph of the row has its playhead too', `${m1} → ${m2}`);
   await shot(page, 'componi-gate-percorso-suona', `${P} .tp-rack`);
   // the movement map
   await page.click(`${P} [data-rack-map]`); await sleep(200);
@@ -125,6 +148,16 @@ const shot = async (page, name, el = null) => {
   await shot(page, 'componi-mappa', `${P} .rack-map`);
   await page.keyboard.press('Escape'); await sleep(150);
   check(await page.$eval(`${P} .rack-map`, x => x.hidden), 'Escape closes the map');
+  // the open state after a reload (rack-compact D4): the Gate closed, the Path open
+  await page.click(`${card(0)} [data-dev-open]`); await sleep(200);
+  const beforeReload = await openFlags();
+  await page.click('#play').catch(() => {}); await sleep(400);
+  await page.reload(); await sleep(3500);
+  await page.click('[data-mode="ascolta"]').catch(() => {}); await page.click('[data-tab="componi"]'); await sleep(800);
+  await page.click('#track-panel [data-view="one"]').catch(() => {}); await page.click(`[data-cell="${ti}:0"]`).catch(() => {}); await sleep(500);
+  const afterReload = await openFlags();
+  check(JSON.stringify(beforeReload) === '[false,true]' && JSON.stringify(afterReload) === JSON.stringify(beforeReload), 'the open devices are remembered after a reload', `${JSON.stringify(beforeReload)} → ${JSON.stringify(afterReload)}`);
+  await page.click('#play'); await until(async () => (await ed()).started, 8000);
   // pictures: themes and widths (playing, with a few devices)
   await clear(); for (const k of ['pump', 'path', 'lpf', 'delay', 'adsr', 'echo']) await add(k);
   await sleep(600);
@@ -132,7 +165,11 @@ const shot = async (page, name, el = null) => {
     await page.click(`[data-uitheme="${theme}"]`); await sleep(500);
     for (const w of [1300, 400]) {
       await page.setViewportSize({ width: w, height: 1100 }); await sleep(400);
-      if (w === 400) { const wide = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth); check(wide <= 1, `Compose ${theme} at 400 px: no sideways scroll`, String(wide)); }
+      if (w === 400) {
+        const wide = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth); check(wide <= 1, `Compose ${theme} at 400 px: no sideways scroll`, String(wide));
+        const small = await page.$$eval(`${P} .dev-row`, xs => xs.flatMap(x => [...x.querySelectorAll('.dev-tools .dev-ico, .led')].filter(b => b.offsetParent).map(b => Math.round(Math.min(b.getBoundingClientRect().height, b.getBoundingClientRect().width))).filter(v => v < 44)));
+        check(!small.length, `Compose ${theme} at 400 px: the row's buttons are 44 px at least`, small.join(' '));
+      }
       await page.$eval(`${P} .tp-rack`, x => x.scrollIntoView({ block: 'start' }));
       await shot(page, `componi-${theme}-${w}`, `${P} .tp-rack`);
     }
@@ -146,6 +183,9 @@ const shot = async (page, name, el = null) => {
   const hid = await page.$eval(`${card(0)} [data-dev-graph] .dg-head`, x => x.getAttribute('visibility'));
   check(hid === 'hidden', 'stopped again: the playhead hides', hid);
   await clear();
+  const empty = await page.$eval(`${P} .tp-rack`, x => ({ h: Math.round(x.getBoundingClientRect().height), one: x.classList.contains('rack-empty') && !!x.querySelector('.row #p' + x.closest('[data-ptrk]').dataset.ptrk + '_rk-add') }));
+  check(empty.one && empty.h <= 60, 'the empty rack is one line, 60 px at most', JSON.stringify(empty));
+  await shot(page, 'componi-rack-vuoto', `${P} .tp-rack`);
 
   // ---------- Radio ----------
   if (!noRadio) {

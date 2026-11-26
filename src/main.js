@@ -33,7 +33,7 @@ const stamp = (o, fresh = false) => { if (fresh || !o.created) o.created = today
 import { validateSong } from './song/validate.js';
 import { cropCode } from './song/crop.js';
 import { FORMAT, VERSION, SETTING_FIELDS, SOUND_FIELDS, SECTION_DEFAULTS, VISUALS, VOICE_DEFAULT, VOICE_STYLES, styleOf, fromScenes, clipState } from './song/format.js';
-import { DEVICES, deviceArgs, newDevice, choiceLabel, deviceFits } from './song/rack.js';
+import { DEVICES, deviceArgs, newDevice, choiceLabel, deviceFits, mainArg } from './song/rack.js';
 import { renderDeviceGraph, tickGraphs, gateStepAt, gateToggled, rackMapHtml, INFO_ICON } from './widgets/device-graphs.js';
 import { MOVE_TYPES, MOVE_MAX, SWEEP_DEFAULTS, PATH_PRESETS, pathPreset, pathPoints } from './song/movement.js';
 import { guardDuck } from './sounds/duck-guard.js';
@@ -3957,37 +3957,84 @@ const noteTokens = (s, n) => { const tk = (s || '').trim().split(/\s+/).filter(B
 
 // un modulo del rack: nome, acceso/spento, codice Strudel che aggiunge, valori, ordine
 const devValue = (name, v) => name === 'time' ? `${+(v * 16).toFixed(2)}/16` : name === 'recover' ? `${v} s` : name === 'phase' ? `${Math.round(v * 100)}%` : String(v);
-function deviceHtml(d, i, tr) {
+// drawn icons of a device row (rack-compact D1): up, down, details, remove
+const DEV_ICO = {
+  up: '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M4 10l4-4 4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  down: '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  det: '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3 5h10M3 8h10M3 11h6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
+  x: '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+};
+// which devices of a track are open (rack-compact D4): one flag per rack index, per song and track, in the browser
+const RACK_OPEN = 'coding-misk-rack-open';
+const rackOpenKey = tr => `${T.id}:${tr.id}`;
+const rackOpen = tr => { const a = (store.get(RACK_OPEN, {}) || {})[rackOpenKey(tr)]; return Array.isArray(a) ? a : []; };
+function setRackOpen(tr, flags) {
+  const all = store.get(RACK_OPEN, {}) || {}, v = Array.from({ length: (tr.rack || []).length }, (_, k) => !!flags[k]);
+  if (v.some(Boolean)) all[rackOpenKey(tr)] = v; else delete all[rackOpenKey(tr)];
+  store.set(RACK_OPEN, all);
+}
+// the rack's open and closed devices as remembered, without drawing the panel again
+function showRackOpen(tr, rack) {
+  if (!rack) return;
+  const fl = rackOpen(tr);
+  rack.querySelectorAll('[data-dev]').forEach(el => {
+    const i = +el.dataset.dev, o = !!fl[i], body = el.querySelector('.dev-body'), btn = el.querySelector('[data-dev-open]');
+    el.classList.toggle('open', o); if (body) body.hidden = !o; if (btn) btn.setAttribute('aria-expanded', String(o));
+  });
+  const all = rack.querySelector('[data-rack-all]');
+  if (all) all.textContent = t((tr.rack || []).every((_, k) => fl[k]) ? 'rackCloseAll' : 'rackOpenAll');
+}
+// one value of a device as a control: a slider for a number, a menu for a choice; main: the row's control (no label
+// shown, the name in aria-label; a movement device's knob keeps its drawn mark)
+function devArgHtml(d, i, spec, a, x, main = false) {
+  const [name, kind, , lo, hi, step] = x, id = `dev-${i}-${name}`, label = t(name === 'amount' && d.device === 'path' ? 'arg_pathAmount' : 'arg_' + name);
+  const knob = spec.knob === name;
+  const tip = knob ? ` title="${esc(t('moveKnobTip'))}"` : name === 'phase' ? ` title="${esc(t(d.device === 'pump' ? 'phaseTipPump' : d.device === 'gate' ? 'phaseTipGate' : 'phaseTip'))}"` : '';
+  const aria = main ? ` aria-label="${esc(t('devMain', { name: tx(spec.label), arg: label }))}"` : '';
+  const input = kind === 'choice'
+    ? `<select id="${id}" data-dev-arg="${i}:${name}"${aria}>${lo.map(v => `<option value="${v}"${v === a[name] ? ' selected' : ''}>${esc(x[4] ? choiceLabel(x, v, getLang()) : devValue(name, v))}</option>`).join('')}</select>`
+    : `<input type="range" id="${id}" data-dev-arg="${i}:${name}" min="${lo}" max="${hi}" step="${step}" value="${a[name]}"${aria}>`;
+  const out = kind === 'choice' ? '' : `<output data-dev-out="${i}:${name}"></output>`;
+  if (main) return `<div class="ctrl dev-main${knob ? ' dev-knob' : ''}${kind === 'choice' ? ' dev-main-choice' : ''}"${tip}>${knob ? `<span class="dev-mark">${KNOB_LIVE}</span>` : ''}${input}${out}</div>`;
+  if (kind === 'choice') return `<div class="ctrl"${tip}><label class="lbl" for="${id}">${esc(label)}</label>${input}</div>`;
+  return `<div class="ctrl"${tip}><div class="row"><label class="lbl" for="${id}">${esc(label)}</label>${out}</div>${input}</div>`;
+}
+// a device (rack-compact D1-D3): one row (switch, name, small graph, main control, tools) and its details under it
+// (large graph, the other values, the code). The record dot of the live bus belongs first in .dev-tools.
+function deviceHtml(d, i, tr, open = false) {
   const spec = DEVICES[d.device]; if (!spec) return '';
-  const a = deviceArgs(d), n = (tr.rack || []).length;
-  // a movement device (sound-modulation): its main knob first, always shown and larger, heard from the next note; the
-  // from and to of a Sweep take the range of its target
-  const args = spec.knob ? [...spec.args.filter(x => x[0] === spec.knob), ...spec.args.filter(x => x[0] !== spec.knob)].map(x => { const r = spec.argRange && spec.argRange(x[0], a); return r ? [x[0], x[1], x[2], ...r] : x; }) : spec.args;
-  // the device's graph (rack-graphs D3): under the main knob of a movement device, first for the others; drawn by syncRack
+  const a = deviceArgs(d), n = (tr.rack || []).length, label = tx(spec.label), main = mainArg(d.device);
+  // a Sweep's from and to take the range of its target
+  const args = spec.args.map(x => { const r = spec.argRange && spec.argRange(x[0], a); return r ? [x[0], x[1], x[2], ...r] : x; });
+  const mainX = args.find(x => x[0] === main), rest = args.filter(x => x !== mainX);
+  // the device's graph (rack-graphs D3): small in the row, large in the details; drawn by syncRack
   const graph = `<div class="dgraph dgraph-card${d.device === 'gate' ? ' dgraph-gate' : ''}" data-dev-graph="${i}" data-dg-size="card"${d.device === 'gate' ? ` title="${esc(t('gateGraphTip'))}"` : ''}></div>`;
-  return `<div class="device${d.on === false ? ' off' : ''}" data-dev="${i}">
-    <div class="dev-head"><button class="led" data-dev-on="${i}" aria-pressed="${d.on !== false}" aria-label="${esc(t('onoff', { name: tx(spec.label) }))}"></button>
-      <b>${esc(tx(spec.label))}</b><code data-dev-code="${i}"></code>
-      <span class="dev-tools"><button class="mini" data-dev-move="${i}:-1" ${i === 0 ? 'disabled' : ''} aria-label="${esc(t('moveUp'))}">▲</button><button class="mini" data-dev-move="${i}:1" ${i === n - 1 ? 'disabled' : ''} aria-label="${esc(t('moveDown'))}">▼</button><button class="mini" data-dev-del="${i}" aria-label="${esc(t('remove'))}">✕</button></span></div>
-    ${d.device === 'path' ? pathCardHtml(d, i, tr, graph) : `<div class="dev-args">${spec.knob ? '' : graph}${args.map(([name, kind, , lo, hi, step], k) => (kind === 'steps'
-      // a Gate's pattern (sound-modulation D13): 16 toggles in the pattern editor's step row and a menu of presets
-      ? `<div class="ctrl dev-steps"><div class="row"><label class="lbl" for="dev-${i}-${name}">${esc(t('arg_' + name))}</label><select id="dev-${i}-${name}" data-dev-preset="${i}:${name}"><option value="">${esc(t('gatePreset'))}</option>${Object.entries(lo).map(([v, l]) => `<option value="${v}"${v === a[name] ? ' selected' : ''}>${esc(l[getLang()] || l.en)}</option>`).join('')}</select></div><div class="steps">${String(a[name]).split('').map((c, j) => `<button class="step" data-g="${Math.floor(j / 4)}" data-dev-step="${i}:${name}:${j}" aria-pressed="${c === 'x'}" aria-label="${esc(t('gateStep', { n: j + 1 }))}"></button>`).join('')}</div></div>`
-      : kind === 'choice'
-      ? `<div class="ctrl"><label class="lbl" for="dev-${i}-${name}">${esc(t('arg_' + name))}</label><select id="dev-${i}-${name}" data-dev-arg="${i}:${name}">${lo.map(v => `<option value="${v}"${v === a[name] ? ' selected' : ''}>${esc(args[k][4] ? choiceLabel(args[k], v, getLang()) : devValue(name, v))}</option>`).join('')}</select></div>`
-      : `<div class="ctrl${spec.knob === name ? ' dev-knob' : ''}"${spec.knob === name ? ` title="${esc(t('moveKnobTip'))}"` : name === 'phase' ? ` title="${esc(t(d.device === 'pump' ? 'phaseTipPump' : d.device === 'gate' ? 'phaseTipGate' : 'phaseTip'))}"` : ''}><div class="row"><label class="lbl" for="dev-${i}-${name}">${spec.knob === name ? `<span class="dev-mark">${KNOB_LIVE}</span>` : ''}${esc(t('arg_' + name))}</label><output data-dev-out="${i}:${name}"></output></div><input type="range" id="dev-${i}-${name}" data-dev-arg="${i}:${name}" min="${lo}" max="${hi}" step="${step}" value="${a[name]}"></div>`) + (spec.knob === name ? graph : '')).join('')}</div>`}
+  const body = d.device === 'path' ? pathCardHtml(d, i, tr) : rest.length ? `<div class="dev-args">${rest.map(x => (x[1] === 'steps'
+    // a Gate's pattern (sound-modulation D13): 16 toggles in the pattern editor's step row and a menu of presets
+    ? `<div class="ctrl dev-steps"><div class="row"><label class="lbl" for="dev-${i}-${x[0]}">${esc(t('arg_' + x[0]))}</label><select id="dev-${i}-${x[0]}" data-dev-preset="${i}:${x[0]}"><option value="">${esc(t('gatePreset'))}</option>${Object.entries(x[3]).map(([v, l]) => `<option value="${v}"${v === a[x[0]] ? ' selected' : ''}>${esc(l[getLang()] || l.en)}</option>`).join('')}</select></div><div class="steps">${String(a[x[0]]).split('').map((c, j) => `<button class="step" data-g="${Math.floor(j / 4)}" data-dev-step="${i}:${x[0]}:${j}" aria-pressed="${c === 'x'}" aria-label="${esc(t('gateStep', { n: j + 1 }))}"></button>`).join('')}</div></div>`
+    : devArgHtml(d, i, spec, a, x))).join('')}</div>` : '';
+  return `<div class="device${d.on === false ? ' off' : ''}${open ? ' open' : ''}" data-dev="${i}">
+    <div class="dev-row"><button class="led" data-dev-on="${i}" aria-pressed="${d.on !== false}" aria-label="${esc(t('onoff', { name: label }))}"></button>
+      <b class="dev-name" title="${esc(label)}">${esc(label)}</b>
+      <div class="dgraph dgraph-mini dev-mini" data-dev-mini="${i}" data-dg-size="mini" aria-hidden="true"></div>
+      ${mainX ? devArgHtml(d, i, spec, a, mainX, true) : `<span class="dev-none">${esc(t('devNoValues'))}</span>`}
+      <span class="dev-tools"><button class="mini dev-ico dev-up" data-dev-move="${i}:-1" ${i === 0 ? 'disabled' : ''} aria-label="${esc(t('moveUp'))}" title="${esc(t('moveUp'))}">${DEV_ICO.up}</button><button class="mini dev-ico dev-down" data-dev-move="${i}:1" ${i === n - 1 ? 'disabled' : ''} aria-label="${esc(t('moveDown'))}" title="${esc(t('moveDown'))}">${DEV_ICO.down}</button><button class="mini dev-ico dev-det" data-dev-open="${i}" aria-expanded="${open}" aria-controls="devb-${i}" aria-label="${esc(t('devDetails', { name: label }))}" title="${esc(t('devDetailsTip'))}">${DEV_ICO.det}</button><button class="mini dev-ico dev-x" data-dev-del="${i}" aria-label="${esc(t('remove'))}" title="${esc(t('remove'))}">${DEV_ICO.x}</button></span></div>
+    <div class="dev-body" id="devb-${i}"${open ? '' : ' hidden'}>
+      ${graph}${body}
+      <div class="dev-order"><button class="btn small" data-dev-move="${i}:-1" ${i === 0 ? 'disabled' : ''}>${DEV_ICO.up}<span>${esc(t('moveUp'))}</span></button><button class="btn small" data-dev-move="${i}:1" ${i === n - 1 ? 'disabled' : ''}>${DEV_ICO.down}<span>${esc(t('moveDown'))}</span></button></div>
+      <code class="dev-code" data-dev-code="${i}"></code>
+    </div>
   </div>`;
 }
 // a Path's card (sound-modulation D14): read-only, its target, points, bars and a small drawn curve, and presets that
 // replace it; editing the points by hand comes with the knobs
 const trackSpan = tr => { const sp = (tr.clips || []).map(c => spanOf(tr, c)); return sp.length ? [Math.min(...sp.map(x => x.s)), Math.max(...sp.map(x => x.e))] : [0, songBars()]; };
-function pathCardHtml(d, i, tr, graph = '') {
+function pathCardHtml(d, i, tr) {
   const spec = DEVICES.path, a = deviceArgs(d), pts = pathPoints(a);
   const tgt = choiceLabel(spec.args[0], a.target, getLang()), smooth = choiceLabel(spec.args[2], a.smooth, getLang());
   // (the curve is the device's graph since rack-graphs: as written dashed, as the Strength knob makes it solid)
-  // the Strength knob (live knobs D16): how strongly the path moves, 1 as written
+  // (the Strength knob, live knobs D16, is the main control of the row: rack-compact D2)
   return `<div class="dev-args dev-path">
-    <div class="ctrl dev-knob" title="${esc(t('moveKnobTip'))}"><div class="row"><label class="lbl" for="dev-${i}-amount"><span class="dev-mark">${KNOB_LIVE}</span>${esc(t('arg_pathAmount'))}</label><output data-dev-out="${i}:amount"></output></div><input type="range" id="dev-${i}-amount" data-dev-arg="${i}:amount" min="0" max="2" step="0.05" value="${a.amount}"></div>
-    ${graph}
     <div class="ctrl"><label class="lbl" for="dev-${i}-ppreset">${esc(t('pathPresetLbl'))}</label><select id="dev-${i}-ppreset" data-dev-ppreset="${i}"><option value="">${esc(t('gatePreset'))}</option>${Object.entries(PATH_PRESETS).map(([k, l]) => `<option value="${k}">${esc(tx(l))}</option>`).join('')}</select></div>
     <p class="dev-path-sum" title="${esc(t('pathReadOnly'))}">${esc(t('pathSummary', { target: tgt, n: pts.length, from: pts.length ? Math.floor(pts[0][0]) + 1 : 1, to: pts.length ? Math.ceil(pts[pts.length - 1][0]) : 1, smooth }))}</p>
   </div>`;
@@ -4002,6 +4049,7 @@ function syncRack(tr, host = document) {
     if (code) code.textContent = spec.code(a, tr.type);
     for (const [name] of spec.args) { const o = host.querySelector(`[data-dev-out="${i}:${name}"]`); if (o) o.textContent = d.device === 'path' && name === 'amount' ? `×${a[name]}` : devValue(name, a[name]); }
     renderDeviceGraph(host.querySelector(`[data-dev-graph="${i}"]`), d, graphCtx(tr));
+    renderDeviceGraph(host.querySelector(`[data-dev-mini="${i}"]`), d, graphCtx(tr));
   });
 }
 // selezionando una traccia, il suo blocco nel codice viene evidenziato e portato in vista
@@ -4031,7 +4079,7 @@ function clipBlock(tr) {
 }
 const viewSwitch = () => `<div class="tp-view chips" role="group" aria-label="${esc(t('panelView'))}"><button class="chip" data-view="full" aria-pressed="${panelView === 'full'}">${esc(t('viewFull', { name: SEC().name }))}</button><button class="chip" data-view="one" aria-pressed="${panelView === 'one'}">${t('viewOne')}</button><button class="chip" data-view="all" aria-pressed="${panelView === 'all'}">${t('viewAll')}</button></div>`;
 // ogni pannello traccia ha identificativi propri (p<indice>_nome): nella vista estesa ce ne sono molti insieme
-const pfx = (ti, html) => html.replace(/\b(id|for)="([^"]+)"/g, (m, a, v) => `${a}="p${ti}_${v}"`);
+const pfx = (ti, html) => html.replace(/\b(id|for|aria-controls)="([^"]+)"/g, (m, a, v) => `${a}="p${ti}_${v}"`);
 const role = el => ((el && el.id) || '').replace(/^p\d+_/, '');
 // controlli principali di una scheda compatta (i primi disponibili per il tipo)
 const QUICK = ['gain', 'cutoff', 'drive', 'room', 'delay'];
@@ -4418,11 +4466,21 @@ function panelHtml(ti) {
       <div class="chips"><button class="chip" data-scope="track" aria-pressed="${scope === 'track'}">${t('scopeTrack')}</button><button class="chip" data-scope="section" aria-pressed="${scope === 'section'}" ${focusClip(tr) ? '' : 'disabled'}>${esc(arrMode === 'timeline' && selClip !== null ? t('scopeClip') : t('scopeSection', { name: SEC().name }))}</button></div></div>
     ${diceRow(tr)}
     <div class="ctrls">${tr.type === 'voice' || tr.type === 'spoken' ? vstyleHtml() : ''}${(CONTROLS[tr.type] || []).map(settingHtml).join('')}</div>
-    <div class="tp-rack"><div class="row"><span class="lbl">Rack</span><button type="button" class="mini rack-map-btn" data-rack-map aria-expanded="false" aria-label="${esc(t('rackMapBtn'))}" title="${esc(t('rackMapBtn'))}">${INFO_ICON}</button><span class="hint">${t('rackHint')}</span></div>
+    ${rackHtml(tr)}`);
+}
+// the rack of a track (rack-compact): its header with the map and Open all / Close all, the map, one row per device
+// and the add menu; an empty rack is one line (D5)
+function rackHtml(tr) {
+  const list = tr.rack || [], open = rackOpen(tr);
+  const add = `<div class="rack-add"><select id="rk-type" aria-label="${esc(t('addDevice'))}">${['note', 'sound', ...(MOVE_TYPES.includes(tr.type) ? ['move'] : [])].map(kind => `<optgroup label="${esc(t(kind === 'note' ? 'devNote' : kind === 'move' ? 'devMove' : 'devSound'))}">${Object.entries(DEVICES).filter(([k, d]) => d.kind === kind && deviceFits(k, tr.type)).map(([k, d]) => `<option value="${k}">${esc(tx(d.label))}</option>`).join('')}</optgroup>`).join('')}</select><button class="btn" id="rk-add">${t('addDevice')}</button></div>`;
+  const mapBtn = `<button type="button" class="mini rack-map-btn" data-rack-map aria-expanded="false" aria-label="${esc(t('rackMapBtn'))}" title="${esc(t('rackMapBtn'))}">${INFO_ICON}</button>`;
+  if (!list.length) return `<div class="tp-rack rack-empty"><div class="row"><span class="lbl">Rack</span>${mapBtn}<span class="hint">${esc(t('rackEmpty'))}</span>${add}</div>${rackMapHtml()}</div>`;
+  const all = list.every((_, k) => open[k]);
+  return `<div class="tp-rack"><div class="row"><span class="lbl">Rack</span>${mapBtn}<span class="hint">${t('rackHint')}</span><button type="button" class="btn small rack-all" data-rack-all>${esc(t(all ? 'rackCloseAll' : 'rackOpenAll'))}</button></div>
       ${rackMapHtml()}
-      <div class="rack-list">${(tr.rack || []).map((d, i) => deviceHtml(d, i, tr)).join('') || `<p class="note">${t('noDevices')}</p>`}</div>
-      <div class="rack-add"><select id="rk-type" aria-label="${esc(t('addDevice'))}">${['note', 'sound', ...(MOVE_TYPES.includes(tr.type) ? ['move'] : [])].map(kind => `<optgroup label="${esc(t(kind === 'note' ? 'devNote' : kind === 'move' ? 'devMove' : 'devSound'))}">${Object.entries(DEVICES).filter(([k, d]) => d.kind === kind && deviceFits(k, tr.type)).map(([k, d]) => `<option value="${k}">${esc(tx(d.label))}</option>`).join('')}</optgroup>`).join('')}</select><button class="btn" id="rk-add">${t('addDevice')}</button></div>
-    </div>`);
+      <div class="rack-list">${list.map((d, i) => deviceHtml(d, i, tr, !!open[i])).join('')}</div>
+      ${add}
+    </div>`;
 }
 // the line of a voice instrument's pattern (voice-instrument): how it speaks, its text (own, or drawn from the
 // vocabulary), the values of its way, and where it speaks in the song with the words it says now
@@ -4683,14 +4741,25 @@ $('#track-panel').addEventListener('click', e => {
       const [s0, e0] = trackSpan(tr), taken = new Set((tr.rack || []).filter(x => x.device === 'path' || x.device === 'sweep').map(x => x.target || 'filter'));
       const name = ['fadein', 'open'].find(k => !taken.has(pathPreset(k, s0, e0).target));
       if (!name) { toast(t('movePathTarget')); return; }
-      tr.rack = [...(tr.rack || []), pathPreset(name, s0, e0)]; changed(); renderTrackPanel(); return;
+      tr.rack = [...(tr.rack || []), pathPreset(name, s0, e0)]; setRackOpen(tr, { [tr.rack.length - 1]: true }); changed(); renderTrackPanel(); return;
     }
-    tr.rack = [...(tr.rack || []), newDevice(kind)]; changed(); renderTrackPanel(); return;
+    // a device just added opens and the others close (rack-compact D4)
+    tr.rack = [...(tr.rack || []), newDevice(kind)]; setRackOpen(tr, { [tr.rack.length - 1]: true }); changed(); renderTrackPanel(); return;
   }
   if (b.dataset.devStep !== undefined) { const [i, name, j] = b.dataset.devStep.split(':'); return gateToggle(tr, +i, name, +j); }
   if (b.dataset.devOn !== undefined) { const d = tr.rack[+b.dataset.devOn]; if (d.on === false) delete d.on; else d.on = false; changed(); renderTrackPanel(); return; }
-  if (b.dataset.devDel !== undefined) { tr.rack.splice(+b.dataset.devDel, 1); if (!tr.rack.length) delete tr.rack; changed(); renderTrackPanel(); return; }
-  if (b.dataset.devMove) { const [i, d] = b.dataset.devMove.split(':').map(Number), j = i + d; if (j < 0 || j >= tr.rack.length) return; [tr.rack[i], tr.rack[j]] = [tr.rack[j], tr.rack[i]]; changed(); renderTrackPanel(); return; }
+  if (b.dataset.devDel !== undefined) { const fl = rackOpen(tr).slice(); fl.splice(+b.dataset.devDel, 1); tr.rack.splice(+b.dataset.devDel, 1); setRackOpen(tr, fl); if (!tr.rack.length) delete tr.rack; changed(); renderTrackPanel(); return; }
+  if (b.dataset.devMove) {
+    const [i, d] = b.dataset.devMove.split(':').map(Number), j = i + d; if (j < 0 || j >= tr.rack.length) return;
+    const fl = rackOpen(tr).slice(); [fl[i], fl[j]] = [!!fl[j], !!fl[i]];
+    [tr.rack[i], tr.rack[j]] = [tr.rack[j], tr.rack[i]]; setRackOpen(tr, fl); changed(); renderTrackPanel();
+    // the focus follows the device to its new place
+    const host = $(`#track-panel [data-ptrk="${tk}"] [data-dev="${j}"] [data-dev-move="${j}:${d}"]`) || $(`#track-panel [data-ptrk="${tk}"] [data-dev="${j}"] [data-dev-open]`); if (host) host.focus();
+    return;
+  }
+  // details of a device and Open all / Close all (rack-compact D3, D4): shown in place, remembered per song and track
+  if (b.dataset.devOpen !== undefined) { const i = +b.dataset.devOpen, fl = rackOpen(tr).slice(); fl[i] = !fl[i]; setRackOpen(tr, fl); showRackOpen(tr, b.closest('.tp-rack')); return; }
+  if (b.dataset.rackAll !== undefined) { const all = (tr.rack || []).every((_, k) => rackOpen(tr)[k]); setRackOpen(tr, (tr.rack || []).map(() => !all)); showRackOpen(tr, b.closest('.tp-rack')); return; }
   if (b.dataset.setRamp) { const k = b.dataset.setRamp + 'End', ev = eff(tr); setSetting(k, ev[k] == null ? ev[b.dataset.setRamp] : null); changed(); syncTrackPanel(); return; }
   if (b.dataset.scope) { scope = b.dataset.scope; renderTrackPanel(); return; }
   // the pattern row (after-tests-oct28 D9): a chip chooses what to edit and preview, the song does not change; editing

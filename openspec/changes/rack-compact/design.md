@@ -8,7 +8,7 @@ The record dot of the live bus (`knobs-in-note`) goes first in `.dev-tools`, bef
 
 ## D2. Main control
 
-Movement devices use `knob`. `DEVICES` gets `main` for the others: echo count, off semitones, ply times, degrade amount, seg steps, delay amount, reverb amount, distort amount, shape amount, crush bits, coarse amount, phaser depth, tremolo depth, vowel vowel, hpf and lpf cutoff, fm index, fold amount, ring amount, pan position, adsr sustain. `mainArg(name)` returns `knob || main || null`. A number is a range input, a choice is a menu; both keep `data-dev-arg`, so the existing handlers write the value and redraw. The movement knob keeps its drawn live mark. In the hardware theme the range becomes a 34 px knob.
+Movement devices use `knob`. `DEVICES` gets `main` for the others: echo count, off semitones, ply times, degrade amount, seg steps, delay amount, reverb amount, distort amount, shape amount, crush bits, coarse amount, phaser depth, tremolo depth, vowel vowel, hpf and lpf cutoff, fm index, fold amount, ring amount, pan position, adsr sustain. `mainArg(name)` returns `knob || main || null`. A number is a range input, a choice is a menu; both keep `data-dev-arg`, so the existing handlers write the value and redraw. The movement knob keeps its drawn live mark. In the hardware theme the range becomes a 40 px knob (hardware analysis H2), so the row stays about 52 px; the other knobs keep their size.
 
 ## D3. Details
 

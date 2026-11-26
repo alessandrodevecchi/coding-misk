@@ -3,9 +3,10 @@
 // graph changes when any one of the device's values changes; the Gate's step toggle and the step under a share of the
 // graph; the radio's Movement row carries a mini graph per knob; the Envelope's code, its track types in the validator,
 // two envelopes warned, its precedence over the instrument's envelope (one call each on the line, the device's values),
-// a growth that hides or comments the envelope keeping the device's calls, a code track keeping its own text.
+// a growth that hides or comments the envelope keeping the device's calls, a code track keeping its own text; every
+// device with values has a main control for its compact row (rack-compact D2), a movement device its knob.
 //   npm run check:device-graphs
-import { DEVICES, deviceArgs, deviceFits } from '../src/song/rack.js';
+import { DEVICES, deviceArgs, deviceFits, mainArg } from '../src/song/rack.js';
 import { MOVE_DEVICES } from '../src/song/movement.js';
 import { graphModel, graphSvg, graphHtml, gateToggled, gateStepOf, graphDevices, rackMapHtml } from '../src/widgets/device-graphs.js';
 import { compileSong, HIDDEN_FNS } from '../src/song/compile.js';
@@ -126,6 +127,14 @@ const code = compileSong(song([drums, { id: 'code', type: 'code', settings: {}, 
 const cb = block(code, 'code');
 check(/\.decay\(\.1\)/.test(cb) && cb.indexOf('.decay(.1)') < cb.indexOf('.decay(0.7)'), 'code track: its own decay stays, the device\'s comes later');
 // songs without the device: the same code as before the change is check:code's job (tests/snapshots)
+
+// ---------- the compact row's main control (rack-compact D2) ----------
+for (const [k, spec] of Object.entries(DEVICES)) {
+  const m = mainArg(k), arg = spec.args.find(x => x[0] === m);
+  if (!spec.args.length) check(m === null, `${k}: no values, no main control`, String(m));
+  else check(!!arg && ['num', 'choice'].includes(arg[1]), `${k}: a main control that is a number or a choice`, String(m));
+  if (spec.kind === 'move') check(m === spec.knob, `${k}: the main control is the movement knob`, String(m));
+}
 
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

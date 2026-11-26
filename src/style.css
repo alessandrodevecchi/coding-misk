@@ -362,22 +362,54 @@
   .tp-rack { display: grid; gap: 8px; }
   .tp-rack > .row { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
   .tp-rack .hint { font-size: 11px; color: var(--muted); }
-  .rack-list { display: grid; gap: 8px; }
-  .device { display: grid; gap: 8px; padding: 10px 12px; border: 1px solid var(--line); border-left: 3px solid var(--a2); border-radius: 8px; background: color-mix(in srgb, var(--panel2) 70%, transparent); }
-  .device.off { opacity: .5; }
-  .dev-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
-  .dev-head b { font-size: 13px; }
-  .dev-head code { flex: 1; min-width: 0; font: 11px var(--mono); color: var(--a2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .dev-tools { display: flex; gap: 3px; }
+  .rack-list { display: grid; gap: 6px; }
+  /* a device (rack-compact): one row, its details under it */
+  .device { display: grid; border: 1px solid var(--line); border-left: 3px solid var(--a2); border-radius: 8px; background: color-mix(in srgb, var(--panel2) 70%, transparent); min-width: 0; }
+  .device.off .dev-mini, .device.off .dev-main, .device.off .dev-body { opacity: .5; }
+  .dev-row { display: grid; grid-template-columns: 34px minmax(80px, 150px) 120px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 5px 8px; min-height: 46px; }
+  .dev-name { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .dev-mini { width: 120px; } .dev-mini .dg-mini { width: 120px; height: 36px; }
+  .dev-main { display: flex; flex-direction: row; align-items: center; gap: 8px; min-width: 0; }
+  .dev-main input[type=range] { flex: 1 1 auto; min-width: 0; }
+  .dev-main output { flex: none; min-width: 4.5em; text-align: right; }
+  .dev-main select { width: auto; max-width: 100%; }
+  .dev-none { font: 12px var(--mono); color: var(--muted); }
+  .dev-tools { display: flex; gap: 4px; }
+  .dev-tools .dev-ico { width: 30px; height: 30px; display: inline-grid; place-items: center; color: var(--muted); }
+  .dev-ico:hover:not([disabled]) { color: var(--ink); border-color: var(--ink); }
+  .dev-ico[disabled] { opacity: .4; cursor: default; }
+  .dev-det[aria-expanded="true"] { color: var(--a2); border-color: var(--a2); }
+  .dev-body { display: grid; gap: 10px; padding: 2px 12px 12px 52px; min-width: 0; }
+  .dev-body[hidden] { display: none; }
+  .dev-code { font: 11px var(--mono); color: var(--a2); overflow-wrap: anywhere; }
+  .dev-order { display: none; gap: 8px; } .dev-order .btn { display: inline-flex; align-items: center; gap: 6px; }
   .dev-args { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px 14px; }
-  /* the main knob of a movement device (sound-modulation): first, across the card, a larger thumb */
-  .dev-knob { grid-column: 1 / -1; }
   .dev-steps { grid-column: 1 / -1; display: grid; gap: 6px; } .dev-steps .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; } .dev-steps .step { aspect-ratio: auto; height: 20px; }
   .dev-path .ctrl, .dev-path-sum { grid-column: 1 / -1; } .dev-path-sum { margin: 0; font-size: 12px; color: var(--muted); }
+  /* the main knob of a movement device (sound-modulation): the drawn live mark and a larger thumb */
   .dev-knob input[type=range] { height: 22px; }
   .dev-knob input[type=range]::-webkit-slider-thumb { transform: scale(1.35); }
   .dev-knob input[type=range]::-moz-range-thumb { transform: scale(1.35); }
-  .dev-knob .lbl { font-weight: 600; display: inline-flex; align-items: center; gap: 5px; }
+  /* an empty rack is one line (rack-compact D5) */
+  .rack-empty > .row { align-items: center; }
+  .rack-empty .rack-add { margin-left: auto; }
+  @media (max-width: 560px) {
+    .dev-row { grid-template-columns: 46px minmax(0, 1fr) auto; grid-template-areas: "sw name tools" "g g g" "k k k"; gap: 6px 8px; padding: 4px 8px 8px; }
+    .dev-row .led { grid-area: sw; } .dev-name { grid-area: name; } .dev-row .dev-tools { grid-area: tools; }
+    .dev-mini { grid-area: g; width: 100%; padding-left: 4px; } .dev-mini .dg-mini { width: 115px; height: 36px; }
+    .dev-main, .dev-none { grid-area: k; } .dev-main input[type=range] { height: 44px; }
+    .dev-main select { min-height: 44px; flex: 1; }
+    .dev-tools .dev-ico { width: 44px; height: 44px; }
+    .dev-row .dev-up, .dev-row .dev-down { display: none; }
+    .dev-order { display: flex; } .dev-order .btn { min-height: 44px; }
+    .dev-body { padding-left: 12px; }
+    /* the switch keeps its look inside a 44 px touch area */
+    .dev-row .led { height: 44px; width: 46px; border: 0; background: transparent; }
+    .dev-row .led::before { content: ""; position: absolute; left: 4px; right: 4px; top: 11px; height: 22px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel2); }
+    .dev-row .led[aria-pressed="true"]::before { border-color: var(--a1); }
+    .dev-row .led::after { top: 16px; left: 9px; z-index: 1; }
+    .rack-empty .rack-add { margin-left: 0; flex: 1 1 100%; } .rack-empty .rack-add select { flex: 1; min-height: 44px; } .rack-empty .rack-add .btn { min-height: 44px; }
+  }
   .rack-add { display: flex; gap: 6px; flex-wrap: wrap; }
   .rack-add select { width: auto; }
   .tp-top { display: flex; justify-content: flex-start; }
@@ -645,6 +677,14 @@
   box-shadow: 0 4px 6px rgba(0,0,0,.7), inset 0 1px 1px rgba(255,255,255,.25); transform: rotate(calc(-135deg + var(--p, 0) * 270deg)); }
 .knob-cap i { position: absolute; left: 50%; top: 5px; width: 3px; height: 14px; margin-left: -1.5px; border-radius: 2px; background: #f4f1e8; box-shadow: 0 0 4px rgba(255,255,255,.6); }
 .knob.turning .knob-cap { box-shadow: 0 4px 6px rgba(0,0,0,.7), 0 0 0 2px var(--a1); }
+/* the compact row's knob (rack-compact, hardware analysis H2): 40 px, so the row stays about 50 px */
+:root[data-ui="hw"] .dev-main .knob { width: 40px; height: 40px; margin: 0 8px; flex: none; }
+:root[data-ui="hw"] .dev-main .knob-cap i { top: 4px; height: 11px; }
+:root[data-ui="hw"] .dev-main output { min-width: 4.2em; font-size: 15px; }
+:root[data-ui="hw"] .dev-main { text-align: left; }
+@media (max-width: 560px) { :root[data-ui="hw"] .dev-main { justify-content: flex-start; } :root[data-ui="hw"] .dev-row .led::after { display: none; } :root[data-ui="hw"] .dev-row .led { width: 44px; height: 44px; border: 0; background: none; box-shadow: none; }
+  :root[data-ui="hw"] .dev-row .led::before { display: block; content: ""; position: absolute; left: 12px; top: 12px; width: 20px; height: 20px; border-radius: 50%; border: 2px solid #0c0c0e; box-sizing: border-box; background: radial-gradient(circle at 40% 35%, #555, #1a1a1d); }
+  :root[data-ui="hw"] .dev-row .led[aria-pressed="true"]::before { background: radial-gradient(circle at 40% 35%, #fff, var(--a1) 45%, color-mix(in srgb, var(--a1) 40%, #000)); box-shadow: 0 0 10px var(--a1); } }
 :root[data-ui="hw"] .ctrl:focus-within .knob-cap { outline: 2px solid var(--a2); outline-offset: 3px; }
 :root[data-ui="hw"] .ctrls, :root[data-ui="hw"] .drumctrls { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); }
 :root[data-ui="hw"] .ctrl { text-align: center; }
@@ -2223,6 +2263,8 @@ summary .vt-cs-dot { margin-left: 0; }
 .dgraph { grid-column: 1 / -1; min-width: 0; }
 .dgraph-card { margin-top: -2px; }
 .dgraph-gate svg { cursor: pointer; }
+.dev-row > .dgraph.dev-mini { grid-column: auto; }
+@media (max-width: 560px) { .dev-row > .dgraph.dev-mini { grid-column: 1 / -1; } }
 .dg { display: block; width: 100%; height: auto; overflow: visible; }
 .dg-mini { width: 96px; height: 30px; flex: none; }
 .dg-bg { fill: color-mix(in srgb, var(--bg) 55%, var(--panel)); stroke: var(--line); }
@@ -2258,7 +2300,13 @@ summary .vt-cs-dot { margin-left: 0; }
 .rm-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
 .rm-list li { display: grid; grid-template-columns: 22px auto minmax(0, 1fr); gap: 6px; align-items: center; }
 .rm-ico { color: var(--a1); display: inline-flex; }
-.rm-q { display: grid; gap: 6px; padding-top: 8px; border-top: 1px solid var(--line); }
+.rm-q { display: grid; gap: 6px; padding-top: 8px; border-top: 1px solid var(--line); align-content: start; }
+/* the map in two columns (rack-compact D5): the devices, and the two comparisons side by side */
+.rack-map { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 18px; }
+.rack-map > .rm-head, .rack-map > .rm-intro, .rack-map > .rm-list, .rack-map > .rm-note { grid-column: 1 / -1; }
+.rm-list { gap: 2px; } .rm-list li { grid-template-columns: 22px max-content minmax(0, 1fr); }
+.rack-map .rm-rule { padding: 4px 8px; } .rack-map { padding: 10px 12px; } .rack-map .rm-q { padding-top: 6px; gap: 4px; }
+@media (max-width: 560px) { .rack-map { grid-template-columns: 1fr; } }
 .rm-exs { display: flex; gap: 14px; flex-wrap: wrap; }
 .rm-ex { margin: 0; display: grid; gap: 2px; font-size: 11px; color: var(--muted); }
 .rm-rule { padding: 6px 10px; border-radius: 8px; background: color-mix(in srgb, var(--a2) 10%, transparent); border-left: 3px solid var(--a2); }
