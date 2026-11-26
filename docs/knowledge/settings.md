@@ -2,7 +2,7 @@
 id: settings
 related: [export, radio, library, profiles]
 code: [src/theme-light.css, src/settings/settings.js, src/settings/backup.js, src/i18n.js, src/endless/song-presets.js, src/code-themes/themes.js, src/code-themes/install.js]
-checks: [node --no-warnings tools/check-backup.mjs, node --no-warnings tools/check-settings.cjs, npm run check:code-themes, node tools/check-code-themes.cjs, npm run check:light-theme, node tools/check-light-theme.cjs]
+checks: [node --no-warnings tools/check-backup.mjs, node --no-warnings tools/check-settings.cjs, npm run check:code-themes, node tools/check-code-themes.cjs, npm run check:light-theme, npm run check:alu-theme, node tools/check-light-theme.cjs]
 ---
 
 # Settings
@@ -25,7 +25,7 @@ Every value is saved in the browser and goes into the backup.
 
 The page has nine cards:
 
-- **Appearance:** theme (NEON, HW, the hardware look, or LIGHT, it: CHIARO, the light variant of neon; `coding-misk-ui`), Follow the system (`coding-misk-ui-follow`, off by default: LIGHT or NEON from the system's light or dark preference, turned off by pressing a theme; see `docs/DESIGN-SYSTEM.md`, Light theme), language (IT or EN), the radio visual, and the code theme: Code theme, Code font, Code size, Dim muted lines (see Code themes below).
+- **Appearance:** theme (NEON, HW, the hardware look, LIGHT, it: CHIARO, the light variant of neon, or ALU, a matte grey theme with square keys and black screens; `coding-misk-ui`), ALU's variant (Light, Dark or System, `coding-misk-ui-alu`, shown only while ALU is on; see `docs/DESIGN-SYSTEM.md`, ALU theme), Follow the system (`coding-misk-ui-follow`, off by default: LIGHT or NEON from the system's light or dark preference, turned off by pressing a theme; see `docs/DESIGN-SYSTEM.md`, Light theme), language (IT or EN), the radio visual, and the code theme: Code theme, Code font, Code size, Dim muted lines (see Code themes below).
   Also in Appearance: the stage's Render (`coding-misk-render`, also in the menu beside the looks) and Render on slow devices (`coding-misk-render-light`: automatic, the default and not stored; always light; never light) ([visuals.md](visuals.md)), and the code theme: Code theme, Code font, Code size, Dim muted lines (see Code themes below).
 - **Audio:** volume, export format and MP3 rate, code typing speed, export speed.
 - **Video:** layout, quality, title card, Code colours (the code theme's, or the app theme's colours), visual (`visual` in `coding-misk-video`: `stage` by default, the stage's visual when the fast video starts, `lookFor` in `src/video/layout.js`; or the song's own, a fixed one, a new one every song or section; the fragments menu has its own Visual), render (as the stage by default), soul panel, video presets.

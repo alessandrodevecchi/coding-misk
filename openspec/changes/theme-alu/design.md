@@ -23,16 +23,16 @@ All in `src/theme-alu.css`, loaded after `theme-light.css`. `:root[data-ui="alu"
 | `--panel` | `#f3f3f0` | `#1d1d1c` | module face |
 | `--panel2` | `#dcdcd7` | `#282827` | recess, pressed key |
 | `--line` | `#c6c6c0` | `#383836` | divider |
-| `--ctl-line`, `--chip-line` | `#7f7f79` | `#80807a` | control edge |
+| `--ctl-line`, `--chip-line` | `#77776f` | `#80807a` | control edge |
 | `--ink` | `#111110` | `#f0f0ea` | text |
 | `--muted` | `#55554f` | `#a5a59f` | labels |
-| `--a1` | `#b23a08` | `#ff8a55` | the orange as text |
+| `--a1` | `#a83405` | `#ff8a55` | the orange as text |
 | `--a2` | `#1558c0` | `#6aa5ff` | the blue as text |
-| `--s1`, `--s2`, `--s3`, `--s4` | `#1558c0`, `#0a7340`, `#3d3d3a`, `#b23a08` | `#6aa5ff`, `#35cf87`, `#d9d9d3`, `#ff8a55` | the four role colours as text (the third, white, is ink-grey as text) |
+| `--s1`, `--s2`, `--s3`, `--s4` | `#1558c0`, `#0a6b3b`, `#3d3d3a`, `#a83405` | `#6aa5ff`, `#35cf87`, `#d9d9d3`, `#ff8a55` | the four role colours as text (the third, white, is ink-grey as text) |
 | `--chip-bg` | `#fafaf7` | `#2d2d2c` | key |
 | `--rec`, `--danger` | `#b8160d` | `#ff6b5e` | on air, record, delete |
 | `--info` | `#1558c0` | `#6aa5ff` | |
-| `--charge` | `#b23a08` | `#ff8a55` | |
+| `--charge` | `#a83405` | `#ff8a55` | |
 | `--on-accent` | `#ffffff` | `#111110` | text on an `--a1` fill |
 
 ALU's own: `--alu-key` (`#fafaf7` / `#2d2d2c`), `--alu-keyd` (`#262625` / `#e8e8e2`, lit step), `--alu-keyg` (key thickness, `#b4b4ae` / `#050505`), `--alu-e1..e4` (the four fills: `#1f6fe0`, `#12a05c`, `#f2f2ec`, `#ff5a1f`; dark `#3d8bff`, `#22c076`, `#f2f2ec`, `#ff6a2b`), `--alu-fill` (the orange key: `#ff5a1f` with `#111110` ink and a `#a53a10` edge), screens `--alu-scr #0a0a0a`, `--alu-scr-ink #f0f0ea`, `--alu-scr-dim #8f8f89`, `--alu-scr-line #2c2c2a` (the same in both variants). `--dk-*` and `--lt-*` as in LIGHT (D5).
@@ -47,7 +47,7 @@ The red as text is darker than the study's `#e3261c` (4.1:1): `#b8160d` reaches 
 
 Rules under `:root[data-ui="alu"]` only, from the study's kit (`tools/css.cjs`):
 
-- **Keys** (`.btn`, `.pb-btn`, `.mode-btn`, `.step`, `.mini`): flat `--alu-key` face, 1 px `--ctl-line` edge, radius 6 (4 for steps), a 2 px `--alu-keyg` thickness under; pressed (`:active`, `aria-pressed="true"`) sinks 2 px, loses the thickness and takes `--panel2`. Primary and Play: the orange `--alu-fill` with dark ink. A lit step is `--alu-keyd`.
+- **Keys** (`.btn`, `.pb-btn`, `.mode-btn`, `.step`, `.mini`): flat `--alu-key` face, 1 px `--ctl-line` edge, radius 6 (4 for steps), a 2 px `--alu-keyg` thickness under; pressed (`:active`, `aria-pressed="true"`) sinks 2 px, loses the thickness and takes `--panel2`. The main action of a panel (`.btn.primary`) is the dark key (`--alu-keyd`); Play and the radio's On air are the one orange key (`--alu-fill` with dark ink), so the orange marks what plays. A lit step and a clip are `--alu-keyd`; the chosen track's clips are orange.
 - **Segments and chips**: thin edge, lowercase mono; pressed in ink with `--panel` text.
 - **Sliders** (`input[type=range]`): a 2 px slot in `--ctl-line`, a 12 × 20 px rectangular cap in ink, a 3 px focus ring in ink. Knobs exist only in HW and are not added here.
 - **Toggles** (`.led`, on/off switches): a dark slot whose square slider turns orange when on.
