@@ -3844,3 +3844,8 @@ Piano in `notes/decode-round15-piano-2026-11-24.md`, risultati in `notes/decode-
 
 - `check-patterns`: fra Suoni e Pattern ora c'è la scheda Voci (my-phrases); il controllo «Patterns right after Sounds» aspettava l'ordine vecchio e ora aspetta `suoni,voci,pattern`.
 - `check-decode-library --only mixtapes`: il gruppo usava il chip «all», che esiste solo con almeno una cartella, ma le cartelle le aggiunge il gruppo `list`. Da solo il gruppo restava senza chip e andava in timeout (non era il markup del filtro). Ora aggiunge le cartelle se mancano; 19 controlli verdi.
+
+## 2026-11-26: altri due controlli del browser ancora vecchi (`#82`, `#95`)
+
+- `check-voices`: la lista dei parlanti ora ha anche `siri4` (a7e827d); in inglese con la nota «Italian only: Samantha speaks in English», in italiano senza nota. Le attese ora lo includono.
+- `check-arrangement-levels --minutes 1`: premeva «+» con `R.command`, ma dopo `console-add-ahead` i «+» aspettano in gruppi e entrano una frase dopo. Ora preme il pulsante «+» della console, aspetta che `pendingAdds` si svuoti e conta le tracce alla battuta con più tracce. Il tetto di 12 conta anche la traccia Narrator (solo il riser è escluso), quindi il controllo conta 12 con lei (il commento di `TRACK_CAP` dice invece «voices not counted»). Verde su berlin-techno, darksynth e jazz, senza underrun.
