@@ -14,6 +14,7 @@ import { FORMATS, MP3_RATES, formatOf } from '../export/encode.js';
 import { VIEWS as SOUL_VIEWS, VIEW_NAMES as SOUL_VIEW_NAMES } from '../soul/data.js';
 import { nextTagline } from '../video/fragments.js';
 import { DICE, REVERT, VIDEO_FILE, BIN, PLUS, LOCK, SET_ICONS, SEARCH, CHANGED, BACK } from '../icons.js';
+import { LANG_EVENT } from '../i18n.js';
 import { SECTIONS, SECTION_KEY, CARD_SECTION, AW_PARAMS, settingOptions, resetSection } from './sections.js';
 import { SV_KEY, SIZE_MODES, sizeOf as svSizeOf } from '../visuals/stage-video-rules.js';
 import { OSC_KEY, oscSettings } from '../visuals/oscilloscope-rules.js';
@@ -291,6 +292,15 @@ export function createSettings({ root, t, tx, esc, store, looks, app, toast, con
     if (focus) { const h = root.querySelector('#set-title'); if (h) h.focus({ preventScroll: true }); }
     const top = root.querySelector('.set-shell'); if (top && top.getBoundingClientRect().top < 0) top.scrollIntoView({ block: 'start' });
   }
+  // the language changed while Settings show (top bar, this page or a menu): every text again, in place: the section,
+  // the search, the focus in the search field and the scroll stay
+  document.addEventListener(LANG_EVENT, () => {
+    if (root.hidden) return;
+    const y = window.scrollY, inQ = document.activeElement && document.activeElement.id === 'set-q', q = root.querySelector('#set-q'), at = q ? q.selectionStart : null;
+    render();
+    window.scrollTo(0, y);
+    if (inQ) { const n = root.querySelector('#set-q'); if (n) { n.focus({ preventScroll: true }); if (at !== null) n.setSelectionRange(at, at); } }
+  });
   // a link to a control or a card (D9): its section opens; → the element, or null
   function reveal(sel) {
     if (root.hidden) return null;

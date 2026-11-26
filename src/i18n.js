@@ -1067,11 +1067,15 @@ let lang = 'en';
 try { lang = localStorage.getItem('coding-misk-lang') || 'en'; } catch (e) {}
 if (!STR[lang]) lang = 'en';
 
+// the event a language change sends on document (settings-index)
+export const LANG_EVENT = 'coding-misk-lang';
 export const getLang = () => lang;
 export function setLang(l) {
   lang = STR[l] ? l : 'en';
   document.documentElement.lang = lang;
   try { localStorage.setItem('coding-misk-lang', lang); } catch (e) {}
+  // views that draw their own texts (Settings, settings-index) redraw on this, whatever changed the language
+  try { document.dispatchEvent(new CustomEvent(LANG_EVENT, { detail: { lang } })); } catch (e) { /* no DOM */ }
 }
 export const t = (key, vars = {}) =>
   (STR[lang][key] ?? STR.it[key] ?? key).replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? '');
