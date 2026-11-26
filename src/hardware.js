@@ -16,13 +16,15 @@ function setValue(input, v) {
 // A fader (voice-full-controls D17): a range input with data-fader="h" (or "v") becomes a slot with a cap, driving the
 // hidden input exactly as a knob does (the same value, the same keyboard, the same input events). Used where knobs
 // cost height (the Sound parts of the voices); outside the hardware theme it is the usual slider.
-function attachFader(input) {
+// data-fader="phone" (hardware-compact D8, R5): a knob and a fader on the same input, the theme's CSS shows the knob
+// above 560 px and the fader under it; `after` is the element the fader goes after (the knob).
+function attachFader(input, after = input) {
   input.dataset.knob = '1';
   const vert = input.dataset.fader === 'v', fader = document.createElement('div');
-  fader.className = `fader${vert ? ' v' : ''}`;
+  fader.className = `fader${vert ? ' v' : ''}${after !== input ? ' alt' : ''}`;
   fader.setAttribute('aria-hidden', 'true');
   fader.innerHTML = '<span class="fader-slot"><i class="fader-fill"></i></span><span class="fader-cap"></span>';
-  input.insertAdjacentElement('afterend', fader);
+  after.insertAdjacentElement('afterend', fader);
   const at = e => {
     const r = fader.getBoundingClientRect(), min = +input.min || 0, max = +input.max || 1;
     const p = vert ? 1 - (e.clientY - r.top) / (r.height || 1) : (e.clientX - r.left) / (r.width || 1);
@@ -40,7 +42,7 @@ function attachFader(input) {
 
 function attachKnob(input) {
   if (input.dataset.knob) return;
-  if (input.dataset.fader) return attachFader(input);
+  if (input.dataset.fader && input.dataset.fader !== 'phone') return attachFader(input);
   input.dataset.knob = '1';
   const knob = document.createElement('div');
   knob.className = 'knob';
@@ -65,6 +67,7 @@ function attachKnob(input) {
     const range = (+input.max || 1) - (+input.min || 0);
     setValue(input, +input.value - Math.sign(e.deltaY) * range / 40);
   }, { passive: false });
+  if (input.dataset.fader === 'phone') attachFader(input, knob);
 }
 
 export function startHardware() {
@@ -91,10 +94,20 @@ export function startHardware() {
     document.querySelectorAll('input[data-knob]').forEach(input => {
       const k = input.nextElementSibling; if (!k || !(k.classList.contains('knob') || k.classList.contains('fader'))) return;
       const min = +input.min || 0, max = +input.max || 1, p = ((+input.value) - min) / (max - min || 1);
-      const s = p.toFixed(3);
-      if (k.dataset.p !== s) { k.dataset.p = s; k.style.setProperty('--p', s); }
-      k.classList.toggle('off', input.closest('.end')?.hidden || false);
-      k.classList.toggle('dis', input.disabled);
+      const s = p.toFixed(3), off = input.closest('.end')?.hidden || false;
+      // (a knob may carry a fader right after it, data-fader="phone")
+      for (const el of [k, k.nextElementSibling]) {
+        if (!el || (el !== k && !el.classList.contains('alt'))) continue;
+        if (el.dataset.p !== s) { el.dataset.p = s; el.style.setProperty('--p', s); }
+        el.classList.toggle('off', off);
+        el.classList.toggle('dis', input.disabled);
+      }
+    });
+    // plain sliders drawn as the theme's fader (hardware-compact D8, R4): the filled part of the slot
+    document.querySelectorAll('input[type=range][data-no-knob]').forEach(input => {
+      if (!input.offsetParent) return;
+      const min = +input.min || 0, max = input.max === '' ? 100 : +input.max, s = (((+input.value) - min) / (max - min || 1)).toFixed(3);
+      if (input.dataset.p !== s) { input.dataset.p = s; input.style.setProperty('--p', s); }
     });
     const A = window.analysers;
     document.querySelectorAll('[data-act-ids]').forEach(head => {

@@ -23,9 +23,9 @@ Branch `feat/95-hw-compact` from `feat/95-rack-compact`.
 
 ## 4. Round 2: one form per section (D8)
 
-- [ ] 4.1 Criterion and per-section table in the design (D8).
-- [ ] 4.2 Track panel groups (`.cgrp`), knob clusters on desktop, fader rows on a phone (`data-fader="phone"`); Volume back to a knob.
-- [ ] 4.3 Rack row and Details, section view cards, Make and New rows: horizontal faders with display.
-- [ ] 4.4 Plain sliders drawn as the theme's fader; the console mixer as vertical faders on desktop.
-- [ ] 4.5 `tools/test-hardware-theme.cjs`: groups, Volume knob, phone fader (drag, keyboard, display), rack fader.
-- [ ] 4.6 Checks, pictures per section (before, after, neon) in `notes/ui-analisi-2026-11-26/foto/hw-giro2-impl/`, docs, DEVLOG.
+- [x] 4.1 Criterion and per-section table in the design (D8).
+- [x] 4.2 Track panel groups (`.cgrp`), knob clusters on desktop, fader rows on a phone (`data-fader="phone"`); Volume back to a knob.
+- [x] 4.3 Rack row and Details, section view cards, Make and New rows: horizontal faders with display.
+- [x] 4.4 Plain sliders drawn as the theme's fader; the console mixer as vertical faders on desktop.
+- [x] 4.5 `tools/test-hardware-theme.cjs`: groups, Volume knob, phone fader (drag, keyboard, display), rack fader.
+- [x] 4.6 Checks, pictures per section (before, after, neon) in `notes/ui-analisi-2026-11-26/foto/hw-giro2-impl/`, docs, DEVLOG.

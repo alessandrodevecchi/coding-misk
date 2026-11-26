@@ -82,7 +82,7 @@ The owner saw two options for the Pad's track panel (A: menus on top and one clu
 
 - **Groups:** the track panel's controls are wrapped in `.cgrp[data-grp]` boxes. Outside the hardware theme a group is `display: contents` and each control keeps its old place with `order: var(--o)`, so neon and light look as before.
 - **Forms:** a range input with `data-fader="h"` is a horizontal fader everywhere; `data-fader="phone"` (track panel values) gets both a knob and a fader, and the theme's CSS shows the knob above 560 px and the fader under it. Both drive the same hidden input, so drag, wheel (knob), keyboard and the display stay the same.
-- **Plain sliders** (`data-no-knob`): the hardware theme draws the native slider's track and thumb as the fader's slot and cap; the console mixer's sliders stand vertical (`writing-mode: vertical-lr`, `direction: rtl`) on desktop. Their events do not change.
+- **Plain sliders** (`data-no-knob`): the hardware theme draws the native slider's track and thumb as the fader's slot and cap; the console mixer's sliders are turned a quarter (`transform: rotate(-90deg)`) on desktop, since `writing-mode` does not turn a slider drawn with `appearance: none`. Their events do not change.
 
 ## Rejected
 

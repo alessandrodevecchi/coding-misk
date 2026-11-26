@@ -3939,12 +3939,28 @@ function settingHtml([type, key, label, o]) {
   if (type === 'select') return `<div class="ctrl" data-ctl="${key}"><label class="lbl" for="${id}">${t(label)}</label><select id="${id}" data-set="${key}"></select></div>`;
   const opt = typeof o === 'object' ? o : {};
   const attrs = type === 'cutoff' ? 'data-cut="1" min="0" max="100" step="1"' : `min="${opt.min || 0}" max="${opt.max || 1}" step="${opt.step || .01}"${opt.fmt ? ` data-fmt="${opt.fmt}"` : ''}`;
-  // the Volume is a fader in the hardware theme (hardware-compact D6): a level read at a glance
-  const slider = (sid, k) => `<input type="range" id="${sid}" data-set="${k}" ${attrs}${key === 'gain' ? ' data-fader="h"' : ''}>`;
+  // hardware theme (hardware-compact D8): a knob in its cluster on desktop, a fader row on a phone
+  const slider = (sid, k) => `<input type="range" id="${sid}" data-set="${k}" ${attrs} data-fader="phone">`;
   const pin = `<button type="button" class="pin" data-pin="${key}" hidden>📌</button>`;
   const ramp = opt.ramp ? `<button type="button" class="ramp" data-set-ramp="${key}" aria-label="${esc(t('rampToggle'))}" title="${esc(t('rampToggle'))}">↗</button>` : '';
   const end = opt.ramp ? `<div class="end" data-end-for="${key}" hidden><div class="row"><label class="lbl" for="${id}End">${esc(t('endOf', { name: t(label) }))}</label><output id="${id}End-o"></output></div>${slider(id + 'End', key + 'End')}</div>` : '';
   return `<div class="ctrl" data-ctl="${key}"><div class="row"><label class="lbl" for="${id}">${t(label)}</label>${pin}${ramp}<output id="${id}-o"></output></div>${slider(id, key)}${end}</div>`;
+}
+// the track panel's controls grouped by meaning (hardware-compact D8, R1): a menu stays next to the value it modifies.
+// Outside the hardware theme a group is display: contents and --o keeps each control in its old place.
+const CTRL_GROUP = { gain: 'sound', cutoff: 'filter', move: 'filter', reso: 'filter', hpf: 'filter', pitch: 'voice', tempo: 'voice',
+  drive: 'colour', grit: 'colour', fm: 'colour', vowel: 'colour', room: 'space', delay: 'space', width: 'space' };
+const GROUP_ORDER = ['sound', 'voice', 'filter', 'colour', 'space'];
+function ctrlGroupsHtml(type) {
+  const list = (type === 'voice' || type === 'spoken' ? [['vstyle']] : []).concat(CONTROLS[type] || []);
+  const groups = {};
+  list.forEach((c, n) => {
+    const html = (c[0] === 'vstyle' ? vstyleHtml() : settingHtml(c)).replace('<div class="ctrl"', `<div class="ctrl" style="--o:${n}"`);
+    // in a group the menus come first, then the values (the filter's movement right after the filter)
+    const g = CTRL_GROUP[c[1]] || 'sound', menu = c[0] === 'select' || c[0] === 'vstyle';
+    (groups[g] = groups[g] || []).push({ html, menu: menu && g === 'sound' });
+  });
+  return GROUP_ORDER.filter(g => groups[g]).map(g => `<div class="cgrp" data-grp="${g}">${[...groups[g].filter(x => x.menu), ...groups[g].filter(x => !x.menu)].map(x => x.html).join('')}</div>`).join('');
 }
 // the voice style picker of a voice track's panel (voice-full-controls D3): the same list as the Voices group, the
 // style the settings match, else Custom
@@ -3994,7 +4010,7 @@ function devArgHtml(d, i, spec, a, x, main = false) {
   const aria = main ? ` aria-label="${esc(t('devMain', { name: tx(spec.label), arg: label }))}"` : '';
   const input = kind === 'choice'
     ? `<select id="${id}" data-dev-arg="${i}:${name}"${aria}>${lo.map(v => `<option value="${v}"${v === a[name] ? ' selected' : ''}>${esc(x[4] ? choiceLabel(x, v, getLang()) : devValue(name, v))}</option>`).join('')}</select>`
-    : `<input type="range" id="${id}" data-dev-arg="${i}:${name}" min="${lo}" max="${hi}" step="${step}" value="${a[name]}"${aria}>`;
+    : `<input type="range" id="${id}" data-dev-arg="${i}:${name}" min="${lo}" max="${hi}" step="${step}" value="${a[name]}"${aria} data-fader="h">`;
   const out = kind === 'choice' ? '' : `<output data-dev-out="${i}:${name}"></output>`;
   if (main) return `<div class="ctrl dev-main${knob ? ' dev-knob' : ''}${kind === 'choice' ? ' dev-main-choice' : ''}"${tip}>${knob ? `<span class="dev-mark">${KNOB_LIVE}</span>` : ''}${input}${out}</div>`;
   if (kind === 'choice') return `<div class="ctrl"${tip}><label class="lbl" for="${id}">${esc(label)}</label>${input}</div>`;
@@ -4108,7 +4124,7 @@ function renderSectionRack() {
         ${hits ? `<div class="hits" style="grid-template-columns:repeat(${hits.length}, minmax(0, 1fr))">${[...hits].map((h, k) => `<i class="${h === 'x' ? 'on' : ''}" data-g="${Math.floor(k / 4) % 4}"></i>`).join('')}</div>` : ''}
         <div class="ctrls">${ctls.map(([type, key, label]) => {
           const attrs = type === 'cutoff' ? 'data-cut="1" min="0" max="100" step="1"' : 'min="0" max="1" step="0.01"';
-          return `<div class="ctrl"><div class="row"><label class="lbl" for="cs-${i}-${key}">${t(label)}</label><output data-cs-out="${i}:${key}"></output></div><input type="range" id="cs-${i}-${key}" data-cset="${i}:${key}" ${attrs}${type !== 'cutoff' && key === 'drive' ? ' max="4" step="0.1"' : ''}></div>`;
+          return `<div class="ctrl"><div class="row"><label class="lbl" for="cs-${i}-${key}">${t(label)}</label><output data-cs-out="${i}:${key}"></output></div><input type="range" id="cs-${i}-${key}" data-cset="${i}:${key}" data-fader="h" ${attrs}${type !== 'cutoff' && key === 'drive' ? ' max="4" step="0.1"' : ''}></div>`;
         }).join('')}</div>
         ${(tr.rack || []).length ? `<p class="rack-sum">Rack: ${tr.rack.map(d => esc(tx((DEVICES[d.device] || { label: d.device }).label)) + (d.on === false ? ' (off)' : '')).join(' → ')}</p>` : ''}
       </div>`;
@@ -4151,7 +4167,7 @@ function composeRow(tr, pat) {
       <button class="btn small" id="pt-compose" title="${esc(t('composeTip'))}">${COMPOSE}<span>${esc(t('composePart'))}</span></button>
       <label class="tp-cnum" for="pt-cnum"><span class="lbl">#</span><input type="number" id="pt-cnum" min="1" max="9999" step="1" value="${composeNumOf(tr)}" aria-label="${esc(t('composeNum'))}" title="${esc(t('composeTip'))}"></label>
       ${tr.type === 'guitar' ? `<label class="tp-cguitar" for="pt-cguitar" title="${esc(t('composeGuitarTip'))}"><span class="lbl">${esc(t('composeGuitar'))}</span><select id="pt-cguitar">${['riff', 'chords'].map(k => `<option value="${k}"${composeGuitar === k ? ' selected' : ''}>${esc(t(`composeGuitar_${k}`))}</option>`).join('')}</select></label>` : ''}
-      <div class="ctrl tp-cen" title="${esc(t('composeEnergyTip'))}"><div class="row"><label class="lbl" for="pt-cenergy">${esc(t('composeEnergy'))}</label><output id="pt-cenergy-o">${Math.round(composeEnergy * 100)}%</output></div><input type="range" id="pt-cenergy" min="0" max="1" step="0.05" value="${composeEnergy}"></div>
+      <div class="ctrl tp-cen" title="${esc(t('composeEnergyTip'))}"><div class="row"><label class="lbl" for="pt-cenergy">${esc(t('composeEnergy'))}</label><output id="pt-cenergy-o">${Math.round(composeEnergy * 100)}%</output></div><input type="range" id="pt-cenergy" data-fader="h" min="0" max="1" step="0.05" value="${composeEnergy}"></div>
       ${varies ? `<button class="btn small" id="pt-keep-rhythm" title="${esc(t('keepRhythmTip'))}">${RHYTHM}<span>${esc(t('keepRhythm'))}</span></button><button class="btn small" id="pt-keep-notes" title="${esc(t('keepNotesTip'))}">${NOTES}<span>${esc(t('keepNotes'))}</span></button>` : ''}
     </div>`;
 }
@@ -4466,7 +4482,7 @@ function panelHtml(ti) {
     <div class="tp-scope"${tr.type === 'voice' ? ' hidden' : ''}><span class="lbl">${t('settingsScope')}</span>
       <div class="chips"><button class="chip" data-scope="track" aria-pressed="${scope === 'track'}">${t('scopeTrack')}</button><button class="chip" data-scope="section" aria-pressed="${scope === 'section'}" ${focusClip(tr) ? '' : 'disabled'}>${esc(arrMode === 'timeline' && selClip !== null ? t('scopeClip') : t('scopeSection', { name: SEC().name }))}</button></div></div>
     ${diceRow(tr)}
-    <div class="ctrls">${tr.type === 'voice' || tr.type === 'spoken' ? vstyleHtml() : ''}${(CONTROLS[tr.type] || []).map(settingHtml).join('')}</div>
+    <div class="ctrls">${ctrlGroupsHtml(tr.type)}</div>
     ${rackHtml(tr)}`);
 }
 // the rack of a track (rack-compact): its header with the map and Open all / Close all, the map, one row per device

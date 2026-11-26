@@ -135,7 +135,9 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
       const head = { hook: 'Melodia', bass: 'Basso', arp: 'Arpeggio', pad: 'Pad', drums: 'Groove', guitar: 'Riff' };
       const list = Array.from({ length: n }, (_, i) => { const b = all[(i * 7) % all.length]; return { id: `p-m${i}`, name: `${head[b.type] || b.type} ${word[i % 9]} ${i + 1}`, kind: b.kind, type: b.type, pattern: JSON.parse(JSON.stringify(b.pattern)), sound: null, settings: {}, context: { key: ['A', 'C#', 'F#', 'D'][i % 4], chords: 'notturna', meter: i % 12 === 5 ? '7/8' : (b.defaults.meter || '4/4'), bpm: [70, 90, 110, 124, 128, 140][i % 6], mode: 'minor' }, styles: i % 3 === 0 ? ['berlin-techno'] : i % 3 === 1 ? [] : ['jazz'], source: 'compose', created: `2026-10-${String(1 + (i % 28)).padStart(2, '0')}` }; });
       localStorage.setItem('coding-misk-patterns', JSON.stringify(list)); localStorage.setItem('coding-misk-lang', lang);
-      localStorage.removeItem('coding-misk-radio-saved-open'); localStorage.removeItem('coding-misk-radio-saved-hidden'); localStorage.removeItem('coding-misk-radio-saved-view');
+      localStorage.removeItem('coding-misk-radio-saved-open'); localStorage.removeItem('coding-misk-radio-saved-view');
+      // (the saved patterns are hidden by default since 24/11: this check reads the shown panel)
+      localStorage.setItem('coding-misk-radio-saved-hidden', 'false');
     }, { n, lang });
     await page.reload(); await sleep(3500);
     await page.click('[data-mode="ascolta"]'); await page.click('[data-tab="radio"]'); await sleep(300);
@@ -239,7 +241,7 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
     await page.keyboard.press('Escape');
     check(!(await err()), 'no evaluation error with 120 saved patterns', (await err()).slice(0, 120));
     // Italian, the shots: neon desktop (groups and a search sorted by Most used), the hardware theme, a phone
-    await page.evaluate(() => { localStorage.setItem('coding-misk-lang', 'it'); localStorage.setItem('coding-misk-radio-saved-view', JSON.stringify({ inst: 'all', fit: false, style: 'all', sort: 'saved', closed: [] })); localStorage.setItem('coding-misk-radio-saved-open', 'false'); localStorage.removeItem('coding-misk-radio-saved-hidden'); });
+    await page.evaluate(() => { localStorage.setItem('coding-misk-lang', 'it'); localStorage.setItem('coding-misk-radio-saved-view', JSON.stringify({ inst: 'all', fit: false, style: 'all', sort: 'saved', closed: [] })); localStorage.setItem('coding-misk-radio-saved-open', 'false'); localStorage.setItem('coding-misk-radio-saved-hidden', 'false'); });
     await page.reload(); await sleep(3500);
     await page.click('[data-mode="ascolta"]'); await page.click('[data-tab="radio"]'); await sleep(300);
     await page.fill('#radio-seed', 'steer-many'); await page.click('#radio-start'); await sleep(2500);

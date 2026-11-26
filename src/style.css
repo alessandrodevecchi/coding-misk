@@ -2343,3 +2343,93 @@ summary .vt-cs-dot { margin-left: 0; }
 .tc-slide .dgraph { flex: none; width: 96px; } .tc-slide .knob { margin: 4px 0 0; }
 .tc-slide input[type=range] { flex: 1 1 auto; min-width: 0; }
 .dg text.dg-tag { fill: var(--a1); font-weight: 600; paint-order: stroke; stroke: color-mix(in srgb, var(--bg) 85%, transparent); stroke-width: 3px; stroke-linejoin: round; }
+
+/* ---------- hardware-compact D8: one control form per section ---------- */
+/* the track panel's groups (R1): outside the hardware theme a group is not a box and --o keeps the old order */
+.cgrp { display: contents; }
+.ctrls > .cgrp > .ctrl { order: var(--o, 0); }
+:root[data-ui="hw"] .fader.alt, :root[data-ui="hw"] .fader.off { display: none; }
+/* R2, desktop: groups side by side, each a recessed box; a value is a knob cluster cell (label, 42 px knob, display) */
+:root[data-ui="hw"] .track-panel .ctrls:has(> .cgrp) { display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px 10px; }
+:root[data-ui="hw"] .track-panel .ctrls > .cgrp { display: grid; grid-auto-flow: column dense; grid-template-rows: auto auto; align-items: center; gap: 4px 6px; padding: 6px; border-radius: 6px; background: rgba(0,0,0,.18); box-shadow: inset 0 1px 2px rgba(0,0,0,.5); max-width: 100%; box-sizing: border-box; }
+:root[data-ui="hw"] .track-panel .ctrls > .cgrp > .ctrl { order: 0; }
+:root[data-ui="hw"] .track-panel .ctrls > .cgrp > .ctrl:has(> select) { width: 128px; gap: 2px; }
+:root[data-ui="hw"] .track-panel .ctrls > .cgrp > .ctrl > select { font-size: 17px; }
+/* (menus stack two to a column, a value spans both rows: a knob cell is about as tall as two menus) */
+:root[data-ui="hw"] .track-panel .ctrls > .cgrp > .ctrl:has(> select):not(:has(+ .ctrl > select)):not(.ctrl:has(> select) + .ctrl), :root[data-ui="hw"] .track-panel .ctrls > .cgrp > .ctrl:has(> input[type=range]) { grid-row: span 2; }
+:root[data-ui="hw"] .track-panel .ctrls > .cgrp > .ctrl:has(> input[type=range]) { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; justify-items: center; gap: 2px 3px; min-width: 76px; text-align: center; }
+:root[data-ui="hw"] .track-panel .ctrls > .cgrp > .ctrl:has(> input[type=range]) > .row { display: contents; }
+:root[data-ui="hw"] .track-panel .ctrls > .cgrp > .ctrl:has(> input[type=range]) > .row > .lbl { grid-column: 1; grid-row: 1; white-space: nowrap; letter-spacing: .08em; }
+:root[data-ui="hw"] .track-panel .ctrls > .cgrp > .ctrl:has(> input[type=range]) > .row > .ramp, :root[data-ui="hw"] .track-panel .ctrls > .cgrp > .ctrl:has(> input[type=range]) > .row > .pin { grid-column: 2; grid-row: 1; padding: 0 3px; min-height: 0; line-height: 14px; font-size: 11px; }
+:root[data-ui="hw"] .track-panel .ctrls > .cgrp > .ctrl:has(> input[type=range]) > .row > output { grid-column: 1 / -1; grid-row: 3; width: 64px; min-width: 0; box-sizing: border-box; font-size: 15px; }
+:root[data-ui="hw"] .track-panel .ctrls > .cgrp > .ctrl:has(> input[type=range]) > .knob { grid-column: 1 / -1; grid-row: 2; width: 42px; height: 42px; margin: 6px 0 4px; }
+:root[data-ui="hw"] .track-panel .ctrls > .cgrp > .ctrl:has(> input[type=range]) > .knob .knob-cap i { top: 4px; height: 12px; }
+:root[data-ui="hw"] .track-panel .ctrls > .cgrp > .ctrl:has(> input[type=range]) > .end { grid-column: 1 / -1; grid-row: 4; }
+/* R5, phone: a group is a column of rows; a value is label, fader, display; a menu is label, menu */
+@media (max-width: 560px) {
+  :root[data-ui="hw"] .track-panel .ctrls:has(> .cgrp) { flex-direction: column; gap: 4px; }
+  :root[data-ui="hw"] .track-panel .ctrls > .cgrp { display: grid; grid-auto-flow: row dense; grid-template-rows: none; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 4px; padding: 4px 0 0; width: 100%; border-radius: 0; background: none; box-shadow: none; border-top: 1px solid rgba(255,255,255,.08); }
+  :root[data-ui="hw"] .track-panel .ctrls > .cgrp:first-child { border-top: 0; padding-top: 0; }
+  :root[data-ui="hw"] .track-panel .ctrls > .cgrp > .ctrl, :root[data-ui="hw"] .track-panel .ctrls > .cgrp > .ctrl:has(> select) { grid-row: auto; grid-column: 1 / -1; }
+  :root[data-ui="hw"] .track-panel .ctrls > .cgrp > .ctrl > select { height: 32px; padding-block: 0; }
+  /* (two menus side by side, label above, when they follow each other) */
+  :root[data-ui="hw"] .track-panel .ctrls > .cgrp > .ctrl:has(> select):is(:has(+ .ctrl > select), .ctrl:has(> select) + .ctrl) { grid-column: auto; display: flex; flex-direction: column; gap: 2px; }
+  :root[data-ui="hw"] .track-panel .ctrls > .cgrp > .ctrl:has(> select) { display: grid; grid-template-columns: 100px minmax(0, 1fr); align-items: center; gap: 6px; width: auto; text-align: left; }
+  :root[data-ui="hw"] .track-panel .ctrls > .cgrp > .ctrl:has(> input[type=range]), :root[data-ui="hw"] .track-panel .ctrls > .cgrp > .ctrl > .end:not([hidden]) { display: grid; grid-template-columns: 100px auto minmax(60px, 1fr) 60px; align-items: center; justify-items: stretch; gap: 2px 6px; text-align: left; }
+  :root[data-ui="hw"] .track-panel .ctrls > .cgrp > .ctrl > .end > .row { display: contents; }
+  :root[data-ui="hw"] .track-panel .ctrls > .cgrp > .ctrl:has(> input[type=range]) > .row > .lbl, :root[data-ui="hw"] .track-panel .ctrls > .cgrp > .ctrl > .end > .row > .lbl { grid-column: 1; grid-row: 1; white-space: normal; letter-spacing: .06em; }
+  :root[data-ui="hw"] .track-panel .ctrls > .cgrp > .ctrl:has(> input[type=range]) > .row > .ramp, :root[data-ui="hw"] .track-panel .ctrls > .cgrp > .ctrl:has(> input[type=range]) > .row > .pin { grid-column: 2; }
+  :root[data-ui="hw"] .track-panel .ctrls > .cgrp > .ctrl:has(> input[type=range]) > .row > output, :root[data-ui="hw"] .track-panel .ctrls > .cgrp > .ctrl > .end > .row > output { grid-column: 4; grid-row: 1; width: 100%; }
+  :root[data-ui="hw"] .track-panel .ctrls > .cgrp > .ctrl:has(> input[type=range]) > .knob, :root[data-ui="hw"] .track-panel .ctrls > .cgrp > .ctrl .end > .knob { display: none; }
+  :root[data-ui="hw"] .track-panel .ctrls > .cgrp > .ctrl:has(> input[type=range]) > .fader.alt:not(.off), :root[data-ui="hw"] .track-panel .ctrls > .cgrp > .ctrl > .end > .fader.alt:not(.off) { display: block; grid-column: 3; grid-row: 1; min-width: 0; margin: 0; }
+  :root[data-ui="hw"] .track-panel .ctrls > .cgrp > .ctrl:has(> input[type=range]) > .end { grid-row: 2; }
+}
+/* R4: the rack's compact row and Details, a horizontal fader with the amber display */
+:root[data-ui="hw"] .dev-main:has(> .fader) { gap: 6px; }
+:root[data-ui="hw"] .dev-main > .fader { flex: 1 1 auto; width: auto; min-width: 56px; margin: 0 4px; }
+:root[data-ui="hw"] .dev-main:has(> .fader) > output { flex: none; min-width: 3.6em; }
+:root[data-ui="hw"] .dev-args:has(> .ctrl > .fader) { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 6px 18px; align-items: center; }
+:root[data-ui="hw"] .dev-args > .ctrl:has(> .fader) { display: grid; grid-template-columns: 96px minmax(80px, 1fr) 64px; align-items: center; gap: 8px; text-align: left; }
+:root[data-ui="hw"] .dev-args > .ctrl:has(> .fader) > .row { display: contents; }
+:root[data-ui="hw"] .dev-args > .ctrl:has(> .fader) > .row > .lbl { grid-column: 1; grid-row: 1; }
+:root[data-ui="hw"] .dev-args > .ctrl:has(> .fader) > .row > output { grid-column: 3; grid-row: 1; width: 100%; min-width: 0; font-size: 15px; }
+:root[data-ui="hw"] .dev-args > .ctrl:has(> .fader) > .fader { grid-column: 2; grid-row: 1; min-width: 0; margin: 0; }
+:root[data-ui="hw"] .dev-args:has(> .ctrl > .fader) > .ctrl:has(> select) { display: grid; grid-template-columns: 96px minmax(0, 1fr); align-items: center; gap: 8px; text-align: left; }
+@media (max-width: 560px) {
+  :root[data-ui="hw"] .dev-main:has(> .fader) { flex: 1 1 auto; min-width: 0; }
+  :root[data-ui="hw"] .dev-main > .fader { min-width: 64px; margin: 0 8px 0 4px; }
+  :root[data-ui="hw"] .dev-args:has(> .ctrl > .fader) { grid-template-columns: minmax(0, 1fr); }
+  :root[data-ui="hw"] .dev-args > .ctrl:has(> .fader) { grid-template-columns: 84px minmax(60px, 1fr) 62px; }
+  :root[data-ui="hw"] .dev-args:has(> .ctrl > .fader) > .ctrl:has(> select) { grid-template-columns: 84px minmax(0, 1fr); }
+}
+/* R4: the section view's cards (label, fader, display, three on a line) and the Make rows' Energy */
+:root[data-ui="hw"] .scard .ctrls { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 4px 14px; }
+:root[data-ui="hw"] .scard .ctrl:has(> .fader), :root[data-ui="hw"] .tp-cen:has(> .fader) { display: grid; grid-template-columns: auto minmax(60px, 1fr) 58px; align-items: center; gap: 6px; text-align: left; }
+:root[data-ui="hw"] .scard .ctrl:has(> .fader) > .row, :root[data-ui="hw"] .tp-cen:has(> .fader) > .row { display: contents; }
+:root[data-ui="hw"] .scard .ctrl:has(> .fader) > .row > .lbl, :root[data-ui="hw"] .tp-cen:has(> .fader) > .row > .lbl { grid-column: 1; grid-row: 1; white-space: nowrap; letter-spacing: .08em; }
+:root[data-ui="hw"] .scard .ctrl:has(> .fader) > .row > output, :root[data-ui="hw"] .tp-cen:has(> .fader) > .row > output { grid-column: 3; grid-row: 1; width: 100%; min-width: 0; font-size: 15px; }
+:root[data-ui="hw"] .scard .ctrl:has(> .fader) > .fader, :root[data-ui="hw"] .tp-cen:has(> .fader) > .fader { grid-column: 2; grid-row: 1; min-width: 0; margin: 0; }
+:root[data-ui="hw"] .tp-compose .tp-cen:has(> .fader), :root[data-ui="hw"] .pn-gen .tp-cen:has(> .fader) { flex: 0 1 260px; min-width: 200px; }
+@media (max-width: 560px) { :root[data-ui="hw"] .pn-gen .tp-cen:has(> .fader) { flex: 1 1 150px; min-width: 150px; grid-template-columns: auto minmax(40px, 1fr) 52px; } }
+/* R4 for plain sliders (Settings, the oscilloscope panel, Decode, the console mixer): the theme's slot and cap drawn on
+   the native slider, so its events stay as they are; --p comes from src/hardware.js. The mixer's sliders are turned a
+   quarter (writing-mode does not turn a slider drawn with appearance: none) */
+:root[data-ui="hw"] input[type=range][data-no-knob]:not(.pb-seek):not(.dual input) { -webkit-appearance: none; appearance: none; height: 22px; background: transparent; accent-color: auto; cursor: ew-resize; }
+:root[data-ui="hw"] input[type=range][data-no-knob]:not(.pb-seek):not(.dual input)::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--a1) calc(var(--p, 0) * 100%), #151518 0); box-shadow: inset 0 1px 2px rgba(0,0,0,.8); }
+:root[data-ui="hw"] input[type=range][data-no-knob]:not(.pb-seek):not(.dual input)::-moz-range-track { height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--a1) calc(var(--p, 0) * 100%), #151518 0); }
+:root[data-ui="hw"] input[type=range][data-no-knob]:not(.pb-seek):not(.dual input)::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 20px; margin-top: -8px; border: 0; border-radius: 3px; background: linear-gradient(#f4f1e8, #f4f1e8) center / 8px 2px no-repeat, linear-gradient(#77777f, #2a2a2f 55%, #1b1b1f); box-shadow: 0 2px 4px rgba(0,0,0,.7), inset 0 1px 1px rgba(255,255,255,.3); }
+:root[data-ui="hw"] input[type=range][data-no-knob]:not(.pb-seek):not(.dual input)::-moz-range-thumb { width: 12px; height: 20px; border: 0; border-radius: 3px; background: linear-gradient(#f4f1e8, #f4f1e8) center / 8px 2px no-repeat, linear-gradient(#77777f, #2a2a2f 55%, #1b1b1f); box-shadow: 0 2px 4px rgba(0,0,0,.7); }
+:root[data-ui="hw"] input[type=range][data-no-knob]:not(.pb-seek):not(.dual input):focus-visible { outline: none; }
+:root[data-ui="hw"] input[type=range][data-no-knob]:not(.pb-seek):not(.dual input):focus-visible::-webkit-slider-thumb { outline: 2px solid var(--a2); outline-offset: 2px; }
+/* R3: the console mixer as a strip of vertical faders on desktop (the open track card takes the whole width under it) */
+/* (the slider keeps its 96 × 22 px box turned a quarter; the margins make its place 22 × 96 px) */
+@media (min-width: 561px) {
+  :root[data-ui="hw"] .steer-mixer:has(> .mix-row) { display: flex; flex-wrap: wrap; gap: 6px 4px; padding: 6px; border-radius: 6px; background: rgba(0,0,0,.18); box-shadow: inset 0 1px 2px rgba(0,0,0,.5); }
+  :root[data-ui="hw"] .steer-mixer > :not(.mix-row) { flex: 1 1 100%; }
+  :root[data-ui="hw"] .steer-mixer > .mix-row { width: 66px; grid-template-columns: 1fr 1fr; grid-template-rows: auto 96px auto; justify-items: center; gap: 4px 2px; padding: 4px 0; border-left: 1px solid rgba(255,255,255,.07); }
+  :root[data-ui="hw"] .steer-mixer > .mix-row:first-child { border-left: 0; }
+  :root[data-ui="hw"] .steer-mixer > .mix-row > .mix-name { grid-column: 1 / -1; grid-row: 1; max-width: 62px; font-size: 12px; }
+  :root[data-ui="hw"] .steer-mixer > .mix-row > input[type=range] { grid-column: 1 / -1; grid-row: 2; width: 96px; height: 22px; margin: 37px -37px; transform: rotate(-90deg); cursor: ns-resize; }
+  :root[data-ui="hw"] .steer-mixer > .mix-row > input[type=range][data-no-knob][data-mix-vol]::-webkit-slider-thumb { background: linear-gradient(#f4f1e8, #f4f1e8) center / 2px 14px no-repeat, linear-gradient(90deg, #1b1b1f, #2a2a2f 45%, #77777f); }
+  :root[data-ui="hw"] .steer-mixer > .mix-row > .mini { grid-row: 3; }
+}

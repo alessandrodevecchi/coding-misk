@@ -63,7 +63,7 @@ node tools/check-levels.cjs luci-rosse insert-coin    # play every scene, print 
 node tools/screenshot-visual.cjs edgerunners luci-rosse 3 /tmp/edge   # stage screenshots of one visual
 node tools/screenshots.cjs /tmp/shots                 # README screenshots
 node tools/record-demo.cjs /tmp/demo                  # scripted demo video + audio from Strudel's master
-PORT=5173 node tools/test-hardware-theme.cjs /tmp/hw   # hardware theme: the voices' Sound faders (drag, keyboard, the track panel's value), knob drag, LEDs, screenshots
+PORT=5173 node tools/test-hardware-theme.cjs /tmp/hw   # hardware theme: the voices' Sound faders (drag, keyboard, the track panel's value), the track panel's groups and knob cluster (Volume a knob on desktop), knob drag, the rack's faders, the phone's fader rows (drag, keyboard, display, no sideways scroll), LEDs, screenshots
 node tools/export-audio.cjs /tmp/wav luci-rosse        # export tracks to WAV through the app (real time, one after another)
 node tools/snapshot-levels.cjs check                  # compare levels per scene and instrument with tests/snapshots/levels.json
 node --no-warnings tools/song.mjs validate songs/my-song.json   # check a v2 song (errors and warnings with JSON paths)

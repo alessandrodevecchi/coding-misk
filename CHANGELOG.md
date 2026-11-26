@@ -152,10 +152,15 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 
 ### Changed
 
-- Hardware theme: a knob sits beside its label and amber display, two controls per row on a phone, with less space around it.
+- Hardware theme: a lone knob sits beside its label and amber display, with less space around it.
 - Hardware theme: knobs are 40 px on a phone, as in the compact rack row.
 - Hardware theme: the Radio's Chaos, Energy and Complexity show the knob beside the display instead of under it.
-- Hardware theme: the track panel's Volume and the Patterns tab's Tempo are faders.
+- Hardware theme: the track panel groups its controls by meaning (sound, voice, filter, colour, space), with each menu next to the value it changes.
+- Hardware theme: the track panel's values are 42 px knobs with the label above and the display under, Volume included; on a phone they are fader rows.
+- Hardware theme: the rack's main values and Details values, the section view's cards and the Energy of the Make rows are horizontal faders with the amber display.
+- Hardware theme: the radio console mixer shows vertical faders on desktop.
+- Hardware theme: plain sliders (Settings, the oscilloscope panel, Decode, the mixer) are drawn as the theme's fader.
+- Hardware theme: the Patterns tab's Tempo is a fader.
 - Hardware theme: amber menus stay on one line and end with an ellipsis.
 - Hardware theme: the player bar is 52 px tall, as in neon.
 - Compose: an empty rack takes one line, and the movement map is shorter, in two columns.
