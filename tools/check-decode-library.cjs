@@ -20,6 +20,7 @@
 // Not testable here: the browser's real permission prompt and folder picker (patched), a folder on a real disk.
 // Needs ffmpeg. Usage: PLAYWRIGHT_CORE=... [PORT=5173] node tools/check-decode-library.cjs [shots-dir] [--only a,b] [--json out]
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+const { pickUi, pickLang } = require('./ui-menu.cjs');
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os'), { execFileSync } = require('node:child_process');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const args = process.argv.slice(2), shots = args.find((a, i) => !a.startsWith('--') && !['--only', '--json'].includes(args[i - 1]));
@@ -103,7 +104,7 @@ const INIT = () => {
     for (const [p, f] of Object.entries(LAYOUT)) await opfs('write', p, ['text', 'broken', 'stub'].includes(f) ? f : b64(f));
   };
   const openTab = async () => {
-    await page.click('[data-lang="en"]').catch(() => {}); await page.click('[data-mode="ascolta"]').catch(() => {});
+    await pickLang(page, 'en').catch(() => {}); await page.click('[data-mode="ascolta"]').catch(() => {});
     await page.click('[data-tab="decode"]'); await sleep(500);
   };
   const reload = async () => { await page.reload(); await sleep(2200); await openTab(); await waitFor(async () => (await pst()).scanning === 0, 8000); };
@@ -624,18 +625,18 @@ const INIT = () => {
     await page.reload(); await sleep(2200); await openTab();
     if (!(await page.$('#dcl'))) { await page.click('#dc-another'); await sleep(300); }
     for (const [ui, lang] of [['neon', 'en'], ['hw', 'it'], ['light', 'en']]) {
-      await page.click(`[data-uitheme="${ui}"]`).catch(() => {});
-      await page.click(`[data-lang="${lang}"]`).catch(() => {}); await sleep(400);
+      await pickUi(page, ui).catch(() => {});
+      await pickLang(page, lang).catch(() => {}); await sleep(400);
       await shot(`lib-${ui}-${lang}-1300`);
     }
-    await page.click('[data-lang="it"]').catch(() => {}); await sleep(300);
+    await pickLang(page, 'it').catch(() => {}); await sleep(300);
     check(/Aggiungi cartella/.test(await page.innerText('#dcl')), 'the panel in Italian');
     await page.setViewportSize({ width: 400, height: 860 }); await sleep(500);
     if ((await dec()).track && !(await page.$('#dcl.over'))) { await page.click('#dc-another'); await sleep(300); }
     const wide = await page.evaluate(() => ({ page: document.documentElement.scrollWidth, view: innerWidth, out: [...document.querySelectorAll('#dcl button, #dcl .dcl-row, #dcl .dcl-chip')].filter(x => { const r = x.getBoundingClientRect(); return r.width && (r.right > innerWidth + 1 || r.left < -1) && !x.closest('.dcl-chips'); }).length }));
     check(wide.page <= wide.view && wide.out === 0, '400 px: rows and buttons inside the screen, no sideways scroll (the chips scroll inside their row)', JSON.stringify(wide));
     await shot('lib-light-it-400');
-    await page.click('[data-lang="en"]').catch(() => {});
+    await pickLang(page, 'en').catch(() => {});
     await page.setViewportSize({ width: 1300, height: 950 });
   }
 

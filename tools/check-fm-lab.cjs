@@ -8,6 +8,7 @@
 // wave and the FM device on a bass track), the hardware fader (no knob, centred, at most 320 px, keyboard and drag),
 // two by two drawings at 400 px, English labels, and peaks below 0.97 for every card and mode at the top amount.
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+const { pickUi } = require('./ui-menu.cjs');
 const path = require('path');
 const fs = require('fs');
 const PORT = process.env.PORT || 5173;
@@ -148,7 +149,7 @@ const NAMES_IT = ['Campana', 'Reese', 'Ringhio', 'Sporco', 'Piano elettrico', 'M
 
   // ---- hardware theme: a horizontal fader, centred, at most 320 px
   await page.click('[data-fm-listen="clang"]'); await sleep(800);
-  await page.click('[data-uitheme="hw"]'); await sleep(700);
+  await pickUi(page, 'hw'); await sleep(700);
   const hw = await page.evaluate(() => {
     const inp = document.getElementById('fm-amount'), next = inp.nextElementSibling, fader = document.querySelector('.fm-amount .fader'), waves = document.querySelector('.fm-waves');
     const r = fader.getBoundingClientRect(), w = waves.getBoundingClientRect();
@@ -168,7 +169,7 @@ const NAMES_IT = ['Campana', 'Reese', 'Ringhio', 'Sporco', 'Piano elettrico', 'M
   // ---- phone width: drawings two by two, the fader the card's width
   await page.setViewportSize({ width: 400, height: 860 }); await sleep(600);
   for (const th of ['hw', 'neon']) {
-    await page.click(`[data-uitheme="${th}"]`).catch(() => {}); await sleep(500);
+    await pickUi(page, th).catch(() => {}); await sleep(500);
     const ph = await page.evaluate(() => { const cols = getComputedStyle(document.querySelector('.fm-waves')).gridTemplateColumns.split(' ').length, w = document.querySelector('.fm-waves').getBoundingClientRect().width, f = document.querySelector(document.documentElement.dataset.ui === 'hw' ? '.fm-amount .fader' : '#fm-amount').getBoundingClientRect().width; return { cols, w, f, over: document.documentElement.scrollWidth > window.innerWidth + 1 }; });
     check(ph.cols === 2 && !ph.over && (th !== 'hw' || ph.f > ph.w * 0.9), `400 px (${th}): drawings two by two, no sideways scroll${th === 'hw' ? ', the fader the card\'s width' : ''}`, `${ph.cols} columns, fader ${Math.round(ph.f)} of ${Math.round(ph.w)}`);
     await page.locator('.fm-cards').scrollIntoViewIfNeeded(); await sleep(200); await shot(page, `it-phone-cards-${th}.png`);

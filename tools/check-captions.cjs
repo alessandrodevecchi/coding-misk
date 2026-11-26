@@ -7,6 +7,7 @@
 // Usage: PLAYWRIGHT_CORE=... [PORT=5173] node tools/check-captions.cjs [shots-dir] [--no-video] [--fit-only]
 //   (dev server on PORT, default 5173; with shots-dir: pictures of the lane and the "Claude" look)
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+const { pickUi, pickLang } = require('./ui-menu.cjs');
 const fs = require('node:fs'), path = require('node:path');
 const PORT = process.env.PORT || 5173, URL = `http://localhost:${PORT}/`, WAIT = 180000;
 const args = process.argv.slice(2), shots = args[0] && !args[0].startsWith('--') && args[0] !== '-' ? args[0] : null, noVideo = args.includes('--no-video'), fitOnly = args.includes('--fit-only');
@@ -85,7 +86,7 @@ async function fitCase(page, shot) {
   if (!coWas) { await page.click('#code-over-btn'); await sleep(600); }
   const width = await page.evaluate(() => { try { return (JSON.parse(localStorage.getItem('coding-misk-code-over')) || {}).width || 62; } catch (e) { return 62; } });
   for (const theme of ['neon', 'hw']) {
-    await page.click(`[data-uitheme="${theme}"]`); await sleep(300);
+    await pickUi(page, theme); await sleep(300);
     for (const full of [false, true]) {
       const where = `${theme} ${full ? 'full screen' : 'page stage'}`;
       if (full) { await page.evaluate(() => document.querySelector('#stagewrap').requestFullscreen().catch(() => {})); await sleep(700); }
@@ -99,7 +100,7 @@ async function fitCase(page, shot) {
       if (full) { await page.evaluate(() => document.exitFullscreen().catch(() => {})); await sleep(500); }
     }
   }
-  await page.click('[data-uitheme="neon"]'); await sleep(300);
+  await pickUi(page, 'neon'); await sleep(300);
   if (!coWas) { await page.click('#code-over-btn'); await sleep(300); }
   await page.selectOption('#looks', 'palco'); await sleep(300);
 }
@@ -114,7 +115,7 @@ async function fitCase(page, shot) {
   await page.waitForFunction(() => !!globalThis.codingMiskCaptions && !!globalThis.codingMiskBars, null, { timeout: WAIT });
   await sleep(1500);
   // (the design's lines are Italian)
-  await page.click('.langs [data-lang="it"]'); await sleep(800);
+  await pickLang(page, 'it'); await sleep(800);
   await cap(page, C => C.set(S => { Object.assign(S, { on: true, narrator: true, voice: true, typed: true, steps: true, claude: true, stepForm: 'tag', where: 'look', videos: true, marks: {} }); }));
   // --fit-only: the long line under Code over alone
   if (fitOnly) {
@@ -189,11 +190,11 @@ async function fitCase(page, shot) {
   check(back.marks.narrator === 'label' && back.voice === false, 'switch on again: the choices kept');
   await cap(page, C => C.set(S => { S.marks = {}; S.voice = true; }));
   // hardware theme
-  await page.click('[data-uitheme="hw"]'); await sleep(300);
+  await pickUi(page, 'hw'); await sleep(300);
   await laneAt(page, 7); await shot(page, 'lane-hw-poetic');
-  await page.click('[data-uitheme="light"]'); await sleep(300);
+  await pickUi(page, 'light'); await sleep(300);
   await laneAt(page, 7); await shot(page, 'lane-light-poetic');
-  await page.click('[data-uitheme="neon"]'); await sleep(300);
+  await pickUi(page, 'neon'); await sleep(300);
 
   // ---- the "Claude" look: no page caption, the reply block, the transcript pane at 16:9
   await page.selectOption('#looks', 'claude'); await sleep(400);
@@ -234,9 +235,9 @@ async function fitCase(page, shot) {
     // pictures for the owner: 9:16 in neon and hardware, the "Claude" look in 9:16 (reply block, no transcript pane)
     if (shots) {
       await fragShot(page, downloads, 'fragment-9x16-neon', { look: 'palco', render: 'normal' });
-      await page.click('[data-uitheme="hw"]'); await sleep(300);
+      await pickUi(page, 'hw'); await sleep(300);
       await fragShot(page, downloads, 'fragment-9x16-hw', { look: 'palco', render: 'normal' });
-      await page.click('[data-uitheme="neon"]'); await sleep(300);
+      await pickUi(page, 'neon'); await sleep(300);
       await page.evaluate(() => localStorage.setItem('coding-misk-claude-transcript', 'true'));
       await fragShot(page, downloads, 'fragment-9x16-claude', { look: 'claude', render: 'normal' }, 5.5);
       await page.evaluate(() => localStorage.removeItem('coding-misk-claude-transcript'));

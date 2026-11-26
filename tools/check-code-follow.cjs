@@ -4,6 +4,7 @@
 // that a manual wheel scroll pauses following for 10 s, that pressing while paused follows at once, and that the state
 // survives a reload. With a shots dir: the header with the toggle on, off and paused in neon, hardware, light and at 400 px.
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+const { pickUi, pickLang } = require('./ui-menu.cjs');
 const path = require('path'), fs = require('fs');
 const shots = process.argv[2] || null;
 if (shots) fs.mkdirSync(shots, { recursive: true });
@@ -116,16 +117,16 @@ const check = (ok, name, extra = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'}  
   await page.setViewportSize({ width: 1440, height: 560 }); await sleep(300);
 
   // Italian
-  await page.click('[data-lang="it"]'); await sleep(400);
+  await pickLang(page, 'it'); await sleep(400);
   s = await state();
   check(s.aria === 'Segui le modifiche' && /^In pausa mentre leggi/.test(s.title), 'Italian aria label and paused tooltip', `${s.aria} | ${s.title}`);
-  await page.click('[data-lang="en"]'); await sleep(300);
+  await pickLang(page, 'en'); await sleep(300);
 
   async function shot(name, theme) { await page.locator('.codehead').screenshot({ path: path.join(shots, `${theme || 'neon'}-${name}.png`) }); }
   if (shots) {
     const pose = async (theme, w) => {
       await page.setViewportSize({ width: w, height: 560 }); await sleep(200);
-      await page.click(`[data-uitheme="${theme}"]`).catch(() => {}); await sleep(400);
+      await pickUi(page, theme).catch(() => {}); await sleep(400);
       const set = async (on, paused) => {
         let q = await state();
         if (on && q.pressed !== 'true') await page.click(btn);
@@ -142,7 +143,7 @@ const check = (ok, name, extra = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'}  
     };
     for (const th of ['neon', 'hw', 'light']) await pose(th, 1440);
     await pose('neon', 400); await pose('light', 400);
-    await page.setViewportSize({ width: 1440, height: 700 }); await page.click('[data-uitheme="neon"]'); await sleep(300);
+    await page.setViewportSize({ width: 1440, height: 700 }); await pickUi(page, 'neon'); await sleep(300);
     await page.screenshot({ path: path.join(shots, 'full-page.png') });
   }
 

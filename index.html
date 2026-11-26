@@ -27,10 +27,13 @@
     <span class="tag" data-i18n="tag"></span>
   </div>
   <div class="transport">
-    <div class="langs" role="group" data-i18n-aria="uiTheme"><button data-uitheme="neon">NEON</button><button data-uitheme="hw">HW</button><button data-uitheme="light" data-i18n="uiLight">LIGHT</button></div>
-    <div class="langs" role="group" data-i18n-aria="lang"><button data-lang="it">IT</button><button data-lang="en">EN</button></div>
+    <button class="btn icon menu-btn" id="open-menu" type="button" aria-expanded="false" aria-pressed="false" aria-controls="ui-menu" aria-haspopup="dialog" data-i18n-aria="uiMenu" data-i18n-title="uiMenu"><svg class="menu-ico" viewBox="0 0 16 12" aria-hidden="true"><path d="M1 1.5h14M1 6h14M1 10.5h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg></button>
     <button class="btn icon set-gear" id="open-settings" aria-pressed="false" data-i18n-aria="settings" data-i18n-title="settings" data-ico="gear"></button>
   </div>
+  <div class="pop-panel ui-menu" id="ui-menu" role="dialog" hidden data-i18n-aria="uiMenu"><div class="pop-panel-head"><b data-i18n="uiMenu"></b><button type="button" class="btn small" id="ui-menu-close" data-i18n="close"></button></div><div class="pop-panel-body">
+    <div class="set-row"><span class="lbl" id="ui-menu-theme" data-i18n="setTheme"></span><div class="set-ctrl"><div class="langs" role="group" aria-labelledby="ui-menu-theme"><button type="button" data-uitheme="neon">NEON</button><button type="button" data-uitheme="hw">HW</button><button type="button" data-uitheme="light" data-i18n="uiLight">LIGHT</button></div></div></div>
+    <div class="set-row"><span class="lbl" id="ui-menu-lang" data-i18n="lang"></span><div class="set-ctrl"><div class="langs" role="group" aria-labelledby="ui-menu-lang"><button type="button" data-lang="it">IT</button><button type="button" data-lang="en">EN</button></div></div></div>
+  </div></div>
 </header>
 
 <div class="stagerow" id="stagerow">
@@ -62,7 +65,7 @@
       </div>
     </div>
   </div>
-  <div class="osc-panel" id="osc-panel" role="dialog" hidden data-i18n-aria="oscPanel"><div class="osc-panel-head"><b data-i18n="oscPanel"></b><button type="button" class="btn small" id="osc-panel-close" data-i18n="oscPanelClose"></button></div><div class="osc-panel-body" id="osc-panel-body"></div></div>
+  <div class="pop-panel osc-panel" id="osc-panel" role="dialog" hidden data-i18n-aria="oscPanel"><div class="pop-panel-head"><b data-i18n="oscPanel"></b><button type="button" class="btn small" id="osc-panel-close" data-i18n="oscPanelClose"></button></div><div class="pop-panel-body" id="osc-panel-body"></div></div>
 </section>
 </div>
 

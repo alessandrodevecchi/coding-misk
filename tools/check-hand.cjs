@@ -2,6 +2,7 @@
 // Usage: PLAYWRIGHT_CORE=... PORT=5173 node tools/check-hand.cjs [shots-dir]   (dev server on PORT, default 5173)
 // With a shots dir: the code panel right after a mid-edit takeover (the completed lines flash) in neon, light and hw.
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+const { pickUi } = require('./ui-menu.cjs');
 const path = require('path'), fs = require('fs');
 const shots = process.argv[2] || null;
 if (shots) fs.mkdirSync(shots, { recursive: true });
@@ -57,7 +58,7 @@ const check = (ok, name, extra = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'}  
     await untilBar(Math.ceil(c + .05) + .3);
   };
   // with a shots dir: a theme before a takeover, then the code panel right after it (the flash of the completed lines)
-  const theme = async ui => { if (shots) { await page.click(`[data-uitheme="${ui}"]`); await sleep(300); } };
+  const theme = async ui => { if (shots) { await pickUi(page, ui); await sleep(300); } };
   const shot = async name => { if (shots) await page.locator('#edhost').screenshot({ path: path.join(shots, `takeover-${name}.png`) }); };
 
   await page.goto(`http://localhost:${process.env.PORT || 5173}/`); await sleep(5000);

@@ -6,6 +6,7 @@
 // level through the global volume, its own orbit, export, leaving Compose, another song; the bar counter in Compose,
 // while dragging the timeline, in the Patterns loop and for grown songs (Live coder, Crescendo), and at 400 px.
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+const { pickUi } = require('./ui-menu.cjs');
 const path = require('path');
 const fs = require('fs');
 const PORT = process.env.PORT || 5173;
@@ -237,12 +238,12 @@ const shot = async (page, name) => { if (shots) await page.screenshot({ path: pa
   await page.setViewportSize({ width: 400, height: 800 });
   await page.click('#play'); await sleep(2000);
   for (const th of ['neon', 'hw']) {
-    await page.click(`[data-uitheme="${th}"]`).catch(() => {}); await sleep(300);
+    await pickUi(page, th).catch(() => {}); await sleep(300);
     const vis = await page.$eval('#pb-bar', el => { const r = el.getBoundingClientRect(), p = el.parentElement; return { ok: r.width > 0 && r.right <= innerWidth + 1 && getComputedStyle(el).display !== 'none' && p.scrollWidth <= p.clientWidth + 1, seen: el.innerText }; });
     check(vis.ok, `400 px, ${th}: the bar counter shows whole`, vis.seen);
     await shot(page, `narrow-${th}.png`);
   }
-  await page.click('[data-uitheme="neon"]').catch(() => {});
+  await pickUi(page, 'neon').catch(() => {});
   await page.click('#stop').catch(() => {});
 
   const errs = errors.filter(e => !/favicon|Failed to load resource|net::ERR/.test(e));

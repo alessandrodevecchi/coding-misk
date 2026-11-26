@@ -2,6 +2,7 @@
 // shell selector, override with the SCART cable (the stage shows the soul), cable dragging, power off.
 // Usage: PLAYWRIGHT_CORE=... node tools/check-soul-display.cjs [shots-dir]   (dev server on :5173)
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+const { pickUi } = require('./ui-menu.cjs');
 const fs = require('node:fs'), path = require('node:path');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let failed = 0;
@@ -73,7 +74,7 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
   await page.click('.soul-tab .st-open'); await sleep(8000);
   await page.keyboard.press('n'); await sleep(4800);
   check(!(await D()).open && await page.isVisible('.soul-screw'), 'no: the display closes and the screw goes back');
-  await page.click('[data-uitheme="hw"]'); await page.evaluate(() => localStorage.removeItem('coding-misk-soul-shell')); await page.evaluate(() => globalThis.codingMiskSoulDisplay.themeChanged());
+  await pickUi(page, 'hw'); await page.evaluate(() => localStorage.removeItem('coding-misk-soul-shell')); await page.evaluate(() => globalThis.codingMiskSoulDisplay.themeChanged());
   await page.keyboard.type('soul'); await sleep(1500); await page.click('.soul-tab .st-open'); await sleep(4000);
   check((await D()).shell === 'A', 'HW default shell', (await D()).shell);
   if (shots) await page.screenshot({ path: path.join(shots, 'hw.png') });

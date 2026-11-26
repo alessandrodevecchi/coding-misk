@@ -163,15 +163,22 @@
   .osc-chip[hidden] { display: none; }
   .osc-ico { width: 14px; height: 10px; flex: none; }
   @media (max-width: 640px) { .osc-chip span { display: none; } .osc-chip { padding: 4px 9px; } }
-  .osc-panel { position: absolute; z-index: 4; top: var(--osc-top, 52px); right: 10px; width: min(340px, calc(100% - 20px)); max-height: calc(100% - var(--osc-top, 52px) - 10px); display: flex; flex-direction: column; background: color-mix(in srgb, var(--panel) 94%, transparent); border: 1px solid var(--line); border-radius: var(--r-card); box-shadow: 0 8px 28px rgba(0,0,0,.5); color: var(--ink); backdrop-filter: blur(6px); }
-  .osc-panel[hidden] { display: none; }
-  .osc-panel-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px 6px 12px; border-bottom: 1px solid var(--line); font-size: 13px; }
-  .osc-panel-body { overflow-y: auto; overscroll-behavior: contain; padding: 8px 12px 12px; display: grid; gap: 8px; min-height: 0; }
-  .osc-panel .set-row { grid-template-columns: minmax(0, 1fr); gap: 4px; }
-  .osc-panel .set-row > .lbl { padding-top: 0; }
-  .osc-panel .hint { display: none; }
-  .osc-panel .langs button { min-height: 30px; }
-  .osc-panel .osc-param input[type="range"] { min-width: 90px; flex-basis: 100px; }
+  /* a small panel opened by a button (header-menu D1): the Oscilloscope panel and the theme and language menu */
+  .pop-panel { display: flex; flex-direction: column; background: color-mix(in srgb, var(--panel) 94%, transparent); border: 1px solid var(--line); border-radius: var(--r-card); box-shadow: 0 8px 28px rgba(0,0,0,.5); color: var(--ink); backdrop-filter: blur(6px); }
+  .pop-panel[hidden] { display: none; }
+  .pop-panel-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px 6px 12px; border-bottom: 1px solid var(--line); font-size: 13px; }
+  .pop-panel-body { overflow-y: auto; overscroll-behavior: contain; padding: 8px 12px 12px; display: grid; gap: 8px; min-height: 0; }
+  .pop-panel .set-row { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .pop-panel .set-row > .lbl { padding-top: 0; }
+  .pop-panel .hint { display: none; }
+  .pop-panel .langs button { min-height: 30px; }
+  .osc-panel { position: absolute; z-index: 4; top: var(--osc-top, 52px); right: 10px; width: min(340px, calc(100% - 20px)); max-height: calc(100% - var(--osc-top, 52px) - 10px); }
+  .osc-panel .osc-param input[type="range"], .osc-panel .osc-param .fader { min-width: 90px; flex: 1 1 100px; }
+  /* the theme and language menu under the top bar's right edge (header-menu D2) */
+  .menu-ico { width: 16px; height: 12px; }
+  .ui-menu { position: absolute; z-index: 11; top: calc(100% - 4px); right: 16px; width: min(280px, calc(100vw - 32px)); background: var(--panel); }
+  .ui-menu .langs button { min-height: 36px; min-width: 44px; }
+  @media (max-width: 640px) { .ui-menu { left: 8px; right: 8px; width: auto; } }
   .osc-panel .osc-param select { font-size: 12px; }
   /* on a phone the toolbar wraps onto a second row instead of running past the stage's edge (Fullscreen was cut off) */
   @media (max-width: 640px) { .hud-right { max-width: 100%; min-width: 0; } .hud-row { flex-wrap: wrap; justify-content: flex-end; row-gap: 6px; } }
@@ -1358,6 +1365,8 @@ button.tag-chip:hover { border-color: var(--ink); color: var(--ink); }
 
 /* settings page (#31) */
 .set-gear { min-width: var(--ctl-m); }
+.menu-btn { font-size: 18px; min-width: var(--ctl-m); padding-inline: 10px; gap: 0; } /* the gear's size (header-menu D2) */
+.menu-btn::before { content: "\200b"; width: 0; }
 .set-gear[aria-pressed="true"] { color: var(--a1); border-color: var(--a1); }
 .set-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
 .set-card { display: grid; gap: 12px; align-content: start; }
@@ -1866,6 +1875,17 @@ button.plain.link { background: none; border: 0; padding: 0; color: var(--a1); t
 :root[data-ui="hw"] .fader-cap::after { content: ""; position: absolute; left: 2px; right: 2px; top: 9px; height: 2px; background: #f4f1e8; }
 :root[data-ui="hw"] .fader.turning .fader-cap { box-shadow: 0 2px 4px rgba(0,0,0,.7), 0 0 0 2px var(--a1); }
 :root[data-ui="hw"] .vs-ctl:focus-within .fader-cap { outline: 2px solid var(--a2); outline-offset: 2px; }
+/* hardware panels (header-menu D3): a brushed plate, latching keys lit amber like the mode keys, amber faders with
+   their value on a dark readout; the slider stays, hidden, for state and keyboard */
+:root[data-ui="hw"] .pop-panel { background: linear-gradient(#2c2c31, #1d1d21); border-color: #0d0d10; box-shadow: 0 0 0 1px #3d3d43, 0 10px 28px rgba(0,0,0,.7); backdrop-filter: none; }
+:root[data-ui="hw"] .pop-panel-head { border-bottom-color: #0d0d10; box-shadow: 0 1px 0 rgba(255,255,255,.05); }
+:root[data-ui="hw"] .pop-panel .langs { border-color: #0d0d10; }
+:root[data-ui="hw"] .pop-panel .langs button[aria-pressed="true"] { color: #ffb347; text-shadow: 0 0 6px #ff9a1f; background: linear-gradient(#3b3b41, #28282d); box-shadow: inset 0 1px 3px rgba(0,0,0,.55); }
+:root[data-ui="hw"] .pop-panel .fader { --a1: #ffb347; }
+:root[data-ui="hw"] .pop-panel .fader-fill { box-shadow: 0 0 6px #ff9a1f; }
+:root[data-ui="hw"] .osc-param input[type=range][data-knob] { position: absolute; opacity: 0; width: 1px; height: 1px; min-width: 0; flex: none; pointer-events: none; }
+:root[data-ui="hw"] .osc-param:focus-within .fader-cap { outline: 2px solid var(--a2); outline-offset: 2px; }
+:root[data-ui="hw"] .pop-panel .osc-param output { padding: 1px 6px; border-radius: 3px; background: #0d0c08; color: #ffb347; box-shadow: inset 0 0 0 1px #2b2a24; text-align: right; }
 /* one control per row: label, fader, value; two columns in Compose, one in the radio column */
 :root[data-ui="hw"] .vs-grid { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 6px 18px; }
 :root[data-ui="hw"] .vs-grid .ctrl { grid-template-columns: 96px minmax(80px, 1fr) 64px; align-items: center; text-align: left; gap: 8px; }

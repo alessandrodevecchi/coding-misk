@@ -2,6 +2,7 @@
 // draws and moves, HW amber, analyzing on a new song, recalibrating on steering, lock, full screen.
 // Usage: PLAYWRIGHT_CORE=... node tools/check-soul.cjs [shots-dir]   (dev server on :5173)
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+const { pickUi } = require('./ui-menu.cjs');
 const fs = require('node:fs'), path = require('node:path');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let failed = 0;
@@ -54,12 +55,12 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
   check(seen.size === 10 && !still.length, 'every view draws and moves', still.length ? `still: ${still.join()}` : '');
 
   // HW: amber, for a CRT view and a colour view
-  await page.click('[data-uitheme="hw"]');
+  await pickUi(page, 'hw');
   const amber = [];
   for (const v of ['b', 'g']) { await page.evaluate(v => globalThis.codingMiskSoul.pick(v), v); await sleep(2000); const p = await pixels(); if (!(p.r > p.b * 1.4 && p.r >= p.g)) amber.push(`${v} ${p.r.toFixed(0)},${p.g.toFixed(0)},${p.b.toFixed(0)}`); }
   check(!amber.length, 'HW theme: the screens are amber', amber.join(' '));
   if (shots) await page.locator('#stagewrap').screenshot({ path: path.join(shots, 'hw.png') });
-  await page.click('[data-uitheme="neon"]'); await sleep(300);
+  await pickUi(page, 'neon'); await sleep(300);
 
   // steering: interference
   await page.evaluate(() => globalThis.codingMiskRadio.command({ kind: 'curve', curve: 'tension', d: 3, value: 0.9 })); await sleep(120);

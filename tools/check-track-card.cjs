@@ -6,6 +6,7 @@
 // key, Italian, 400 px without horizontal scroll, no evaluation error.
 // Usage: PLAYWRIGHT_CORE=... [PORT=5173] node tools/check-track-card.cjs [shots-dir] [--profile classic|switch|crescendo]
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+const { pickLang } = require('./ui-menu.cjs');
 const fs = require('node:fs'), path = require('node:path');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let failed = 0;
@@ -179,7 +180,7 @@ const shot = async (page, name) => { if (shots) await page.screenshot({ path: pa
   check(await page.evaluate(() => !document.querySelector('#radio-steer .sp.hidden')), 'P shows the saved patterns panel');
   await shot(page, '06-saved-below-mixer');
   await page.evaluate(() => { localStorage.setItem('coding-misk-lang', 'it'); });
-  await page.evaluate(() => { const b = document.querySelector('[data-lang="it"]') || document.querySelector('#lang-it'); if (b) b.click(); });
+  await pickLang(page, 'it');
   await sleep(500);
   for (const lang of ['it', 'en']) {
     await page.evaluate(l => { const set = globalThis.codingMiskSetLang; if (set) set(l); }, lang);

@@ -10,6 +10,7 @@
 // Usage: PLAYWRIGHT_CORE=... [PORT=5173] node tools/check-steering.cjs [shots-dir] [--typed]   (dev server on PORT, default 5173;
 // --typed runs only the typed lines with the real voice helper, --lock only the locked kick)
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+const { pickUi } = require('./ui-menu.cjs');
 const fs = require('node:fs'), path = require('node:path');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let failed = 0;
@@ -256,7 +257,7 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
     await page.click('#sp-view'); await sleep(200);
     await page.fill('#radio-steer [data-sp-q]', 'basso'); await page.selectOption('#radio-steer [data-sp-sort]', 'used'); await sleep(300);
     await shot('fatto-cerca-piu-usati.png');
-    await page.click('[data-uitheme="hw"]'); await sleep(600);
+    await pickUi(page, 'hw'); await sleep(600);
     const hwPainted = await page.$$eval('#radio-steer canvas[data-sp-pv][data-painted]', cs => cs.length);
     await shot('fatto-hw.png');
     await page.setViewportSize({ width: 400, height: 860 }); await sleep(800);
@@ -268,7 +269,7 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
     check(hid.over <= 0 && hid.h <= 44 && hid.right <= hid.w && !hid.body, '400 px, hardware: the hidden panel is one row, the view button inside the screen', JSON.stringify(hid));
     await shot('fatto-telefono-hw-nascosto.png', true);
     await page.click('#sp-toggle'); await sleep(300);
-    await page.click('[data-uitheme="neon"]'); await sleep(300);
+    await pickUi(page, 'neon'); await sleep(300);
     await shot('fatto-telefono.png', true);
     await page.setViewportSize({ width: 1300, height: 1300 });
     check(hwPainted > 0, 'the hardware theme paints the drawings again in its colours');
@@ -386,11 +387,11 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
     if (shots) await (await page.$('#radio-now')).screenshot({ path: path.join(shots, 'lanes-phone.png') });
     await page.setViewportSize({ width: 1300, height: 1300 }); await sleep(400);
     // HW theme: the curves become oscilloscope screens
-    await page.click('[data-uitheme="hw"]'); await sleep(500);
+    await pickUi(page, 'hw'); await sleep(500);
     const hw = await page.evaluate(() => { const sc = document.querySelector('#radio-now .curves .screen'); return sc && getComputedStyle(sc).backgroundColor; });
     check(hw === 'rgb(11, 10, 6)', 'HW theme draws the curves on dark screens', hw);
     if (shots) await (await page.$('#radio-now')).screenshot({ path: path.join(shots, 'lanes-hw.png') });
-    await page.click('[data-uitheme="neon"]'); await sleep(300);
+    await pickUi(page, 'neon'); await sleep(300);
   }
 
   // extend (#45): the button says how long, a press makes the song longer and shows the total; cancelling it also

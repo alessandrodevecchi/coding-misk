@@ -1,5 +1,6 @@
 // Requires playwright-core and Google Chrome. Set PLAYWRIGHT_CORE to the playwright-core path (see AGENTS.md).
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+const { pickUi } = require('./ui-menu.cjs');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const OUT = process.argv[2];
 (async () => {
@@ -7,7 +8,7 @@ const OUT = process.argv[2];
   const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
   const errs = []; page.on('pageerror', e => errs.push(e.message));
   await page.goto(`http://localhost:${process.env.PORT || 5173}/`); await sleep(5000);
-  await page.click('[data-uitheme="hw"]'); await sleep(500);
+  await pickUi(page, 'hw'); await sleep(500);
   // the faders of the Sound parts (voice-full-controls D17): drag and keyboard move the narrator's value, the same value
   // the track panel's knob shows
   {
