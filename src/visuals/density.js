@@ -22,6 +22,8 @@ export const RULES = Object.freeze({
   led: Object.freeze({ n: 150, min: 2.5, max: 6, minDevice: 4 }),
   ascii: Object.freeze({ n: 80, min: 7, max: 14, floor: 5, minDevice: 6, aspect: 1.9 }),
   bit: Object.freeze({ dot: 2, minDevice: 1 }),
+  // Lines (render-lines D3): a work pixel of about 1.6 logical pixels at every ratio, so a line keeps its width
+  lines: Object.freeze({ dot: 1.6, minDevice: 1 }),
   terminal: Object.freeze({ n: 16, min: 30, max: 70 }),
   glyph: Object.freeze({ n: 16, min: 18, max: 64 }),
 });
@@ -52,6 +54,14 @@ export function bitCells(W, H, dpr = 1, density = 'normal', light = false) {
   let dot = Math.max(R.minDevice, R.dot * factorOf(density) * (light ? LIGHT_FACTOR : 1));
   if ((cw / dot) * (ch / dot) > BIT_CAP) dot = Math.sqrt((cw * ch) / BIT_CAP);
   return { dot, w: Math.max(1, Math.floor(cw / dot)), h: Math.max(1, Math.floor(ch / dot)) };
+}
+// Lines: the work pixel in device pixels (1.6 logical, at least 1 device), the work picture within LINES_CAP. → { dot, w, h }
+export const LINES_CAP = 6e5;
+export function linesCells(W, H, dpr = 1, density = 'normal', light = false) {
+  const R = RULES.lines, cw = W * dpr, ch = H * dpr;
+  let dot = Math.max(R.minDevice, R.dot * dpr * factorOf(density) * (light ? LIGHT_FACTOR : 1));
+  if ((cw / dot) * (ch / dot) > LINES_CAP) dot = Math.sqrt((cw * ch) / LINES_CAP);
+  return { dot, w: Math.max(1, Math.round(cw / dot)), h: Math.max(1, Math.round(ch / dot)) };
 }
 // rows of a text grid over the height H: the cell of the short side's rule, the text floor, at least ROWS_MIN
 function textRows(R, W, H, density, light) {
