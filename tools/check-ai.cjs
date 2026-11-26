@@ -158,7 +158,7 @@ const FAKE = () => {
   // Settings → AI
   await page.click('#radio-steer [data-ask-menu]'); await page.click('#radio-steer .ask-menu [data-ask-settings]'); await sleep(800);
   const card = await page.$('#set-ai');
-  check(!!card, 'the menu opens Settings → AI');
+  check(!!card && await card.isVisible() && (await page.getAttribute('[data-set-nav="listen"]', 'aria-current')) === 'true', 'the menu opens Settings → AI (the Listening and radio section, settings-index D9)');
   const status = await until(() => page.evaluate(() => { const s = document.querySelector('#set-ai-status'); return s && s.textContent !== '…' ? s.textContent : null; }), 4000);
   check(/Ready/.test(status || ''), 'Settings shows the built-in model ready', status);
   const coming = await page.evaluate(() => [...document.querySelectorAll('#set-ai [data-ai-engine] option')].map(o => `${o.textContent}${o.disabled ? ' (off)' : ''}`).join(' | '));

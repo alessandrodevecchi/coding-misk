@@ -212,11 +212,12 @@ const savePng = (file, url) => { if (SHOTS && url) fs.writeFileSync(`${SHOTS}/${
     await page.click('#play'); await sleep(300);
     // settings: the stage's render, the light form, the video's and the fragments' render
     await page.locator('#renders').selectOption('crt'); await sleep(200);
-    await page.click('#open-settings'); await sleep(800);
+    await page.click('#open-settings'); await sleep(800); await page.click('[data-set-nav="stage"]'); await sleep(200);
     const set = await page.evaluate(() => ({ render: document.querySelector('#set-render') && document.querySelector('#set-render').value, light: document.querySelector('#set-render-light') && document.querySelector('#set-render-light').value, vid: !!document.querySelector('[data-vid-opt="render"]'), frag: !!document.querySelector('[data-frag-opt="render"]') }));
     check(set.render === 'crt' && set.light === 'auto' && set.vid && set.frag, 'settings: Render (as the stage), light form automatic, a render for videos and for fragments', JSON.stringify(set));
     await page.locator('#set-render').selectOption('led'); await sleep(200);
     await page.locator('#set-render-light').selectOption('on'); await sleep(200);
+    await page.click('[data-set-nav="video"]'); await sleep(200);
     await page.locator('[data-vid-opt="render"]').selectOption('terminal'); await sleep(300);
     const stored = await page.evaluate(() => ({ r: localStorage.getItem('coding-misk-render'), l: localStorage.getItem('coding-misk-render-light'), v: JSON.parse(localStorage.getItem('coding-misk-video') || '{}').render, menu: document.querySelector('#renders').value }));
     check(stored.r === '"led"' && stored.l === '"on"' && stored.v === 'terminal' && stored.menu === 'led', 'settings saved: the stage menu follows, the light form, the video\'s render', JSON.stringify(stored));
@@ -224,6 +225,7 @@ const savePng = (file, url) => { if (SHOTS && url) fs.writeFileSync(`${SHOTS}/${
     check((await page.$eval('#renders', s => s.value)) === 'led', 'the render survives a reload');
     // denser-renders D8: the Density row after the light form, Normal not stored, Fine saved
     if (await page.$eval('#tab-impostazioni', e => e.hidden)) { await page.click('#open-settings'); await sleep(800); }
+    await page.click('[data-set-nav="stage"]'); await sleep(200);
     const den = await page.evaluate(() => { const s = document.querySelector('#set-render-density'), row = s && s.closest('.set-row'), prev = row && row.previousElementSibling; return { v: s && s.value, opts: s ? [...s.options].map(o => `${o.value}:${o.textContent}`) : [], afterLight: !!(prev && prev.querySelector('#set-render-light')), hint: row ? row.querySelector('.hint').textContent : '', tip: row ? row.querySelector('.lbl').title : '', stored: localStorage.getItem('coding-misk-render-density') }; });
     check(den.v === 'normal' && den.opts.join(' ') === 'coarse:Grossa normal:Normale fine:Fine' && den.afterLight && den.hint.length > 20 && den.tip === den.hint && den.stored === null, 'settings: Densità del render after the light form, Normale by default and not stored, a help text as hint and tooltip', JSON.stringify(den));
     await page.locator('#set-render-density').selectOption('fine'); await sleep(200);
@@ -264,7 +266,7 @@ const savePng = (file, url) => { if (SHOTS && url) fs.writeFileSync(`${SHOTS}/${
     if (SHOTS && !NO_SHOTS) { for (let k = 0; k < 20 && !(await page.evaluate(() => globalThis.codingMiskVisuals.lightForm)); k++) await sleep(500); await sleep(300); await page.locator('.hud-row').screenshot({ path: `${SHOTS}/fatto-segno-forma-leggera.png` }).catch(() => {}); }
     await page.evaluate(() => document.querySelector('#play').click());
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
-    if (SHOTS && !NO_SHOTS) { if (await page.$eval('#tab-impostazioni', e => e.hidden)) await page.click('#open-settings'); await sleep(800); await page.locator('#set-render').scrollIntoViewIfNeeded(); await page.screenshot({ path: `${SHOTS}/fatto-impostazioni-render.png` }); }
+    if (SHOTS && !NO_SHOTS) { if (await page.$eval('#tab-impostazioni', e => e.hidden)) await page.click('#open-settings'); await sleep(800); await page.click('[data-set-nav="stage"]'); await sleep(200); await page.locator('#set-render').scrollIntoViewIfNeeded(); await page.screenshot({ path: `${SHOTS}/fatto-impostazioni-render.png` }); }
     check(!errors.length, 'no page errors (menu, settings, live)', errors.join('; '));
     await page.close();
   }

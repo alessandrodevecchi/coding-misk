@@ -136,7 +136,7 @@ const shot = async (page, name) => { if (!SHOTS) return; fs.mkdirSync(SHOTS, { r
   // 4. the settings card: Rows in the Hit grid, in both languages, stored
   {
     const { page, ctx, errors } = await open(browser, { 'coding-misk-code-widgets': CW });
-    await page.click('#open-settings'); await sleep(1200);
+    await page.click('#open-settings'); await sleep(1200); await page.click('[data-set-nav="code"]'); await sleep(200);
     await page.locator('#set-widgets').scrollIntoViewIfNeeded();
     await page.evaluate(() => { const d = document.querySelector('[data-cw-sec="app"]'); if (d) d.open = true; });
     await sleep(500);
@@ -147,7 +147,7 @@ const shot = async (page, name) => { if (!SHOTS) return; fs.mkdirSync(SHOTS, { r
     await page.locator('[data-aw-seg="hitgrid:rowsFrom"][data-v="playing"]').click(); await sleep(500);
     const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('coding-misk-app-widgets') || '{}').hitgrid);
     check(stored && stored.rowsFrom === 'playing', 'the choice is stored', JSON.stringify(stored));
-    await page.click('#tab-impostazioni [data-set-lang="it"]'); await sleep(1200);
+    await page.evaluate(() => document.querySelector('#tab-impostazioni [data-set-lang="it"]').click()); await sleep(1200);
     await page.evaluate(() => { const d = document.querySelector('[data-cw-sec="app"]'); if (d) d.open = true; });
     await sleep(500);
     const it = await page.evaluate(() => { const w = document.querySelector('[data-aw="hitgrid"]'); return w ? w.innerText : ''; });

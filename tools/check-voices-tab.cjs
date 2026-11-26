@@ -397,7 +397,7 @@ async function gridChecks(page) {
   await tap(page, '#stop').catch(() => {}); await sleep(300);
 
   // ---------- 6. Settings card, English, themes, 400 px ----------
-  await tap(page, '#open-settings'); await sleep(600);
+  await tap(page, '#open-settings'); await sleep(600); await page.evaluate(() => document.querySelector('[data-set-nav="voices"]').click()); await sleep(200);
   check(await page.isVisible('#set-phrases [data-ph-set-save="always"][aria-pressed="true"]') || await page.isVisible('#set-phrases'), 'Settings: the Voci e frasi card');
   await page.$eval('#set-phrases [data-ph-set-share="always"]', el => el.click()); await sleep(200);
   check(await page.evaluate(() => globalThis.codingMiskPhrases.phr.settings.share) === 'always', 'Settings: Sempre (five levels)');
@@ -419,7 +419,7 @@ async function gridChecks(page) {
       if (shots) {
         await tap(page, '[data-ph-new]'); await sleep(200); await shot(page, `editor-${sfx}`); await tap(page, '[data-ph-cancel]'); await sleep(150);
         for (const s of ['vocab', 'voices', 'samples']) { await tap(page, `[data-vt-sub="${s}"]`); await sleep(s === 'vocab' ? 300 : 2000); await shot(page, `${s}-${sfx}`); }
-        await tap(page, '#open-settings'); await sleep(500); await shot(page, `settings-${sfx}`, '#set-phrases');
+        await tap(page, '#open-settings'); await sleep(500); await page.evaluate(() => document.querySelector('[data-set-nav="voices"]').click()); await sleep(200); await shot(page, `settings-${sfx}`, '#set-phrases');
         // the Chiedi notice
         await page.evaluate(() => { globalThis.codingMiskPhrases.phr.setSettings({ save: 'ask' }); globalThis.codingMiskPhrases.phr.offer({ text: 'la notte non finisce', lang: 'it', kind: 'voice', tag: 'night', styles: [], source: 'radio' }); });
         await sleep(200);

@@ -590,7 +590,9 @@ function fitLane(say) {
 // texts off for the next fast video only (Settings → Video, D7); the fragments menu has its own box
 let capsSkipNext = false;
 // a link to the "Testi sul palco" card from an export panel
-document.addEventListener('click', e => { const a = e.target.closest('[data-fm-caps], [data-cap-link]'); if (!a) return; e.preventDefault(); showTab('impostazioni'); afterSettings(() => setTimeout(() => { const c = $('#set-captions'); if (c) c.scrollIntoView({ block: 'start' }); }, 80)); });
+document.addEventListener('click', e => { const a = e.target.closest('[data-fm-caps], [data-cap-link]'); if (!a) return; e.preventDefault(); showTab('impostazioni'); afterSettings(() => setTimeout(() => { const c = settingsCard('#set-captions'); if (c) c.scrollIntoView({ block: 'start' }); }, 80)); });
+// a card of Settings by selector: its section opens first (settings-index D9)
+function settingsCard(sel) { return settingsPage && settingsPage.reveal ? settingsPage.reveal(sel) : $(sel); }
 // a bar of a song in seconds (the fade of a caption, D5)
 const barSecOf = (meta, cyc) => { const b = meta && meta.bpm ? +meta.bpm[Math.max(0, Math.min(meta.bpm.length - 1, Math.floor(cyc)))] : 0; return b > 0 ? 240 / b : 2; };
 // the voice's name for a caption's tooltip (D12): the speaker, else the system's default voice
@@ -5375,7 +5377,12 @@ function openGuide(id) { showTab('guida'); loadGuide().then(() => requestAnimati
 function showFeature(id) {
   const c = guideMod && guideMod.GUIDE.find(x => x.id === id); if (!c) return;
   if (c.tab && c.tab !== 'impostazioni') showTab(c.tab);
-  setTimeout(() => flash($(c.show)), 60);
+  // a control inside Settings: the page opens on its section (settings-index D9)
+  const inSettings = c.tab === 'impostazioni' && c.show && c.show.startsWith('#set-');
+  if (inSettings && $('#tab-impostazioni').hidden) showTab('impostazioni');
+  // (Settings loads on first use, lazy-load: its section opens once the module is there)
+  if (inSettings) afterSettings(() => setTimeout(() => flash(settingsCard(c.show)), 60));
+  else setTimeout(() => flash($(c.show)), 60);
 }
 $('#guide').addEventListener('click', e => {
   const chip = e.target.closest('[data-g-chip]'); if (chip) { const el = $('#g-' + chip.dataset.gChip); if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' }); return; }
@@ -6392,7 +6399,7 @@ radio = createRadio({
   // a pattern the radio's track card made, saved from its Save key (console-track-card D7)
   savePattern: p => patternsStore.add(p),
   // the assistant's menu and its unavailable line open Settings → AI (ai-assistant D5)
-  openSettings: () => { showTab('impostazioni'); afterSettings(() => { const c = $('#set-ai'); if (c) { c.scrollIntoView({ block: 'start', behavior: 'smooth' }); c.classList.add('flash'); setTimeout(() => c.classList.remove('flash'), 1200); } }); },
+  openSettings: () => { showTab('impostazioni'); afterSettings(() => { const c = settingsCard('#set-ai'); if (c) { c.scrollIntoView({ block: 'start', behavior: 'smooth' }); c.classList.add('flash'); setTimeout(() => c.classList.remove('flash'), 1200); } }); },
   // the samples of the lines typed in the console (voice-full-controls D10): read again once the voice helper made them
   reloadSamples: bank => reloadSamples(bank),
   // the samples manifest, for the voices of Next changes (after-tests-oct28 D2)
@@ -6502,7 +6509,7 @@ radio = createRadio({
     // the radio's fast export (#8): a range of songs or minutes; null cancels the export running
     exporting: () => !!fastJob, exportRadio: range => exportRadio(range),
     // the gear beside the radio's Export: Settings → Video (#53), the one place of the video settings
-    openVideoSettings: () => { showTab('impostazioni'); afterSettings(() => { const c = $('#set-video'); if (c) { c.scrollIntoView({ block: 'start', behavior: 'smooth' }); c.classList.add('flash'); setTimeout(() => c.classList.remove('flash'), 1200); } }); },
+    openVideoSettings: () => { showTab('impostazioni'); afterSettings(() => { const c = settingsCard('#set-video'); if (c) { c.scrollIntoView({ block: 'start', behavior: 'smooth' }); c.classList.add('flash'); setTimeout(() => c.classList.remove('flash'), 1200); } }); },
     now: () => (sched() ? sched().now() : 0),
     saveSong: sg => { user.tracks.push({ ...clone(sg), id: 'u-' + Date.now() }); saveLibrary(); renderSongs(); toast(t('trackSaved')); },
     // sessions into playlists (#38): the lists to pick from, and adding (null: a new playlist)

@@ -25,7 +25,7 @@ const shot = async (p, name) => { if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: 
   await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(5000);
 
   // 1. the broadcast window, opened from Settings
-  await page.click('#open-settings'); await sleep(400);
+  await page.click('#open-settings'); await sleep(400); await page.click('[data-set-nav="video"]'); await sleep(200);
   check(await page.locator('#set-live').isVisible(), 'Settings has the Live output card');
   const [win] = await Promise.all([page.waitForEvent('popup'), page.click('#set-live-window')]);
   watch(win, 'window');

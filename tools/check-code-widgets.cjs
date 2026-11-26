@@ -118,7 +118,7 @@ async function migration(browser) {
   await page.reload(); await page.waitForFunction(() => document.querySelector('strudel-editor') && document.querySelector('strudel-editor').editor, null, { timeout: 30000 }); await sleep(2500);
   const stored = await page.evaluate(() => ({ cw: JSON.parse(localStorage.getItem('coding-misk-code-widgets')), sw: JSON.parse(localStorage.getItem('coding-misk-stage-widgets')) }));
   check(stored.cw.appKinds === 1 && stored.cw.instruments.drums.primary === 'hitgrid' && stored.cw.max === 8 && stored.sw.appKinds === 1 && stored.sw.instruments.pad.primary === 'tonecloud', 'old settings: migrated once and saved with the mark (code widgets and the stage\'s own copy)', JSON.stringify({ cw: stored.cw.instruments.drums, sw: stored.sw.instruments.pad }));
-  await page.click('#open-settings'); await sleep(800);
+  await page.click('#open-settings'); await sleep(800); await page.click('[data-set-nav="code"]'); await sleep(200);
   const card = await page.evaluate(() => {
     const prim = k => (document.querySelector(`#set-widgets [data-cw-prim="${k}"]`) || {}).value;
     const sec = k => [...document.querySelectorAll(`#set-widgets [data-cw-sec2="${k}"][aria-pressed="true"]`)].map(b => b.dataset.w);
@@ -159,7 +159,7 @@ async function oneRow(browser) {
     check(!r.err && r.heights.pianoroll_0 === 18 && r.heights.pianoroll_1 === 36 && r.heights.pianoroll_2 === 36, 'one-row: L1 at half the row height (18 px), L2 and L3 at 36 px, no evalError', `${r.err} ${JSON.stringify(r.heights)}`);
     check(o.pianoroll_0 && o.pianoroll_0.look === 'thin' && L2 && W.ROLL_LOOKS.includes(L2.look) && L2.look === W.rollLooks(D, L2.section + 1, L2.seed)[L2.section] && !o.pianoroll_2, 'one-row: L1 Thin, L2 the section\'s Random look (with "Widget notes: Always full"), L3 drawn by Strudel as before', JSON.stringify(Object.fromEntries(Object.entries(o).map(([k, v]) => [k, v.look]))));
     // the settings changed while it plays: the looks change at once, no reload
-    await page.click('#open-settings'); await sleep(600);
+    await page.click('#open-settings'); await sleep(600); await page.click('[data-set-nav="code"]'); await sleep(200);
     const gen = page.locator('#set-widgets [data-cw-sec="general"]');
     if (!(await gen.evaluate(e => e.open))) await gen.locator('> summary').click();
     const labels = await page.locator('#set-widgets').textContent();
@@ -519,7 +519,7 @@ async function oneRow(browser) {
   // 5. the Settings card, hardware theme and phone width (screenshots)
   {
     const { page, errors } = await open(browser, { widgets: null });
-    await page.click('#open-settings'); await sleep(600);
+    await page.click('#open-settings'); await sleep(600); await page.click('[data-set-nav="code"]'); await sleep(200);
     const card = page.locator('#set-widgets');
     check(await card.count() === 1 && (await card.locator('h3').textContent()) === 'Widget nel codice', 'Settings: the card "Widget nel codice"');
     await card.locator('[data-cw-on="1"]').click(); await sleep(200);
@@ -555,7 +555,7 @@ async function oneRow(browser) {
       await page.close();
     }
     const p2 = await open(browser, { widgets: { on: true }, width: 390, height: 844 });
-    await p2.page.click('#open-settings'); await sleep(600);
+    await p2.page.click('#open-settings'); await sleep(600); await p2.page.click('[data-set-nav="code"]'); await sleep(200);
     await p2.page.locator('#set-widgets').screenshot({ path: `${SHOTS}/settings-card-phone.png` });
     await p2.page.close();
   }

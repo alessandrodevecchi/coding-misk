@@ -1,7 +1,7 @@
 ---
 id: settings
 related: [export, radio, library, profiles]
-code: [src/theme-light.css, src/settings/settings.js, src/settings/backup.js, src/i18n.js, src/endless/song-presets.js, src/code-themes/themes.js, src/code-themes/install.js]
+code: [src/theme-light.css, src/settings/settings.js, src/settings/sections.js, src/settings/backup.js, src/i18n.js, src/endless/song-presets.js, src/code-themes/themes.js, src/code-themes/install.js]
 checks: [node --no-warnings tools/check-backup.mjs, node --no-warnings tools/check-settings.cjs, npm run check:code-themes, node tools/check-code-themes.cjs, npm run check:light-theme, node tools/check-light-theme.cjs]
 ---
 
@@ -13,6 +13,14 @@ The settings page holds the options used less often. It opens from the gear in t
 
 Every value is saved in the browser and goes into the backup.
 
+**Sections** (settings-index, `#44`, `src/settings/sections.js`). The options sit in nine sections grouped by what the person is doing, in this order: Appearance (theme, Follow the system, language), Code (the code panel's theme, font, size, dimmed lines, lit notes, code typing; Code widgets), Stage (Stage render; Texts on stage; Stage widgets; Code over; Oscilloscope; Stage videos), Listening and radio (Listening: volume; Radio: radio visual and defaults; AI assistant), Voices (Voices and phrases), Video and export (Audio export: format, MP3 quality, speed; Video; Vertical fragments; Live output), Decode (Deep beat analysis), Data and backup (Data; Library), Advanced (growth shapes, chooser on air). The full mapping from the old cards is in `openspec/changes/settings-index/design.md` (D2).
+
+- An index on the left lists the sections with a drawn icon and the number of changed options; one section shows at a time, the one open is remembered in `coding-misk-settings-sec` (working state, not in the backup). Under 640 px of tab width (container query) the index is a list and a section opens in its place with "‹ Sections".
+- An option is one stored value set by one control (154 today). `settingOptions()` lists each with its section, its control's selector and a test against the default from the module's own normaliser; the page marks the control's row (`data-opt`, `data-mod`, a "changed" tag drawn by CSS so the label's text stays as it is) and counts per section. The language is never "changed".
+- Search matches a row's label, help text, folded part and the choices of its control, ignoring case and accents, across every section; "Only changed" shows the changed options of every section. Folded parts opened by the search do not change what is remembered as open.
+- "Reset this section" (two presses, `resetSection()`) puts the section's options back to their defaults through the app's setters; never the language, never data (songs, stage video folders, direction presets, the fragment counter, model files).
+- `settingsPage.reveal(selector)` opens the section of a card or control: the AI row of the console, the radio's video gear, "Texts on stage" links and the Guide's "Show me" use it.
+
 ## How it connects
 
 - **Voices and phrases (my-phrases).** The card holds the save policy of the lines you write, the lifetime of unsaved samples, how often the director uses your phrases (Mai to Sempre) and the space of the samples with a link to the Voci tab ([phrases.md](phrases.md)).
@@ -23,7 +31,7 @@ Every value is saved in the browser and goes into the backup.
 
 ## Options
 
-The page has nine cards:
+The cards, by their old names (each now in its section, above):
 
 - **Appearance:** theme (NEON, HW, the hardware look, or LIGHT, it: CHIARO, the light variant of neon; `coding-misk-ui`), Follow the system (`coding-misk-ui-follow`, off by default: LIGHT or NEON from the system's light or dark preference, turned off by pressing a theme; see `docs/DESIGN-SYSTEM.md`, Light theme), language (IT or EN), the radio visual, and the code theme: Code theme, Code font, Code size, Dim muted lines (see Code themes below).
   Also in Appearance: the stage's Render (`coding-misk-render`, also in the menu beside the looks) and Render on slow devices (`coding-misk-render-light`: automatic, the default and not stored; always light; never light) ([visuals.md](visuals.md)), and the code theme: Code theme, Code font, Code size, Dim muted lines (see Code themes below).

@@ -526,6 +526,13 @@ const STR = {
     helpCapShow: 'Quali testi compaiono: narratore, traccia voce, righe scritte, righe dei passi, risposta del look a chat.',
     helpCapStep: 'Dove compare la riga del passo: piccola sotto il parlato, o al suo posto.',
     helpCapWhere: 'Dove stanno i testi: come preferisce il visual, in basso o in alto.',
+    // settings-index (#44): the index of Settings
+    setSecs: 'Sezioni delle impostazioni', setSearch: 'Cerca un\'opzione', setSearchPh: 'Cerca un\'opzione…', setOnlyMod: 'Solo le modificate', setOnlyModTip: 'Mostra, da tutte le sezioni, solo le opzioni diverse dal valore di serie.',
+    'setSec:look': 'Aspetto', 'setSec:code': 'Codice', 'setSec:stage': 'Palco', 'setSec:listen': 'Ascolto e radio', 'setSec:voices': 'Voci', 'setSec:video': 'Video ed export', 'setSec:decode': 'Decodifica', 'setSec:data': 'Dati e backup', 'setSec:advanced': 'Avanzate',
+    'setSecHint:look': 'Tema e lingua dell\'app.', 'setSecHint:code': 'Il pannello del codice: colori, carattere, scrittura e widget.', 'setSecHint:stage': 'Quello che si vede sul palco: render, testi, widget, codice sopra, oscilloscopio, video.', 'setSecHint:listen': 'Volume, valori di partenza della radio e l\'assistente della console.', 'setSecHint:voices': 'Le frasi che scrivi e i loro campioni.', 'setSecHint:video': 'Formati e velocità dell\'export, video, frammenti verticali, uscita live.', 'setSecHint:decode': 'Le opzioni della scheda Decodifica.', 'setSecHint:data': 'Quello che resta in questo browser: backup, import, azzeramento, brani nascosti.', 'setSecHint:advanced': 'Prove sul modo in cui i brani crescono e si guidano: i valori di serie vanno bene per quasi tutti.',
+    setBack: 'Sezioni', setResetSec: 'Ripristina questa scheda', setResetSecTip: 'Rimette ai valori di serie le opzioni di questa sezione. La lingua e i dati salvati non cambiano.', setResetSecConfirm: 'Premi di nuovo per rimettere ai valori di serie {n} opzioni di {name}.', setResetSecDone: 'Opzioni ripristinate: {n}',
+    setResults: 'Risultati', setFound: '{n} opzioni trovate', setNoResults: 'Nessuna opzione trovata. Prova con un\'altra parola.', setSecCount: '{n} opzioni · {m} modificate', setChanged: 'modificata', setNavChanged: '{m} modificate',
+    setCodeCard: 'Pannello del codice', setStageRender: 'Render del palco', setListen: 'Ascolto', setAudioExport: 'Export audio',
   },
   en: {
     // ai-assistant: the console's request row and Settings → AI
@@ -1048,6 +1055,13 @@ const STR = {
     helpCapShow: 'Which texts appear: narrator, voice track, typed lines, step lines, the reply of the chat look.',
     helpCapStep: 'Where the line about the step shows: small under the spoken line, or in its place.',
     helpCapWhere: 'Where the texts sit: as the visual prefers, at the bottom or at the top.',
+    // settings-index (#44): the index of Settings
+    setSecs: 'Settings sections', setSearch: 'Search an option', setSearchPh: 'Search an option…', setOnlyMod: 'Only changed', setOnlyModTip: 'Show, from every section, only the options that differ from their default.',
+    'setSec:look': 'Appearance', 'setSec:code': 'Code', 'setSec:stage': 'Stage', 'setSec:listen': 'Listening and radio', 'setSec:voices': 'Voices', 'setSec:video': 'Video and export', 'setSec:decode': 'Decode', 'setSec:data': 'Data and backup', 'setSec:advanced': 'Advanced',
+    'setSecHint:look': 'The app\'s theme and language.', 'setSecHint:code': 'The code panel: colours, font, typing and widgets.', 'setSecHint:stage': 'What the stage shows: render, texts, widgets, code over, oscilloscope, videos.', 'setSecHint:listen': 'Volume, the radio\'s starting values and the console\'s assistant.', 'setSecHint:voices': 'The lines you write and their samples.', 'setSecHint:video': 'Export formats and speed, videos, vertical fragments, live output.', 'setSecHint:decode': 'The options of the Decode tab.', 'setSecHint:data': 'What stays in this browser: backup, import, reset, hidden songs.', 'setSecHint:advanced': 'Experiments with how songs grow and are steered: the defaults suit almost everyone.',
+    setBack: 'Sections', setResetSec: 'Reset this section', setResetSecTip: 'Puts the options of this section back to their defaults. The language and your saved data do not change.', setResetSecConfirm: 'Press again to put {n} options of {name} back to their defaults.', setResetSecDone: 'Options reset: {n}',
+    setResults: 'Results', setFound: '{n} options found', setNoResults: 'No option found. Try another word.', setSecCount: '{n} options · {m} changed', setChanged: 'changed', setNavChanged: '{m} changed',
+    setCodeCard: 'Code panel', setStageRender: 'Stage render', setListen: 'Listening', setAudioExport: 'Audio export',
   },
 };
 
@@ -1055,11 +1069,15 @@ let lang = 'en';
 try { lang = localStorage.getItem('coding-misk-lang') || 'en'; } catch (e) {}
 if (!STR[lang]) lang = 'en';
 
+// the event a language change sends on document (settings-index)
+export const LANG_EVENT = 'coding-misk-lang';
 export const getLang = () => lang;
 export function setLang(l) {
   lang = STR[l] ? l : 'en';
   document.documentElement.lang = lang;
   try { localStorage.setItem('coding-misk-lang', lang); } catch (e) {}
+  // views that draw their own texts (Settings, settings-index) redraw on this, whatever changed the language
+  try { document.dispatchEvent(new CustomEvent(LANG_EVENT, { detail: { lang } })); } catch (e) { /* no DOM */ }
 }
 export const t = (key, vars = {}) =>
   (STR[lang][key] ?? STR.it[key] ?? key).replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? '');

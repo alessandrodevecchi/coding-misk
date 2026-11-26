@@ -110,7 +110,7 @@ const probe = f => { try { return JSON.parse(execFileSync('ffprobe', ['-v', 'err
 
   // the live preview in the settings
   await setVideo({ layout: 'code', quality: '1080p30', card: 'always', soulPanel: true });
-  await page.click('#open-settings'); await sleep(1200);
+  await page.click('#open-settings'); await sleep(1200); await page.click('[data-set-nav="video"]'); await sleep(200);
   const px = await page.evaluate(() => { const c = document.querySelector('#set-vid-preview'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 16) if (d[i] + d[i + 1] + d[i + 2] > 60) n++; return n; });
   check(px > 2000, 'the settings show a live preview of the layout', `${px} lit samples`);
   if (SHOTS) await (await page.$('.set-card:has(#set-vid-preview)')).screenshot({ path: path.join(SHOTS, 'settings-preview.png') });
