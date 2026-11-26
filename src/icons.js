@@ -85,3 +85,53 @@ export const VIDEO_FILE = svg('0 0 16 16', '<rect x="1.8" y="4" width="8.6" heig
 export const NO_SOUND = svg('0 0 16 16', '<path d="M2 6h2.6L8 3v10L4.6 10H2z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M10.5 6l4 4M14.5 6l-4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>', 'ico-no-sound');
 // an arc with a lightning tip: a knob that acts while the song plays (sound-modulation D8, D16; no "Live" text)
 export const KNOB_LIVE = svg('0 0 16 16', '<path d="M3.2 12.2A6 6 0 1 1 12.8 12.2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M8.9 4.2L6.3 8.6h2.4L7.1 12.4l3.1-5H7.8z" fill="currentColor"/>', 'ico-knob-live');
+
+// controls-polish (P1): drawn icons for the buttons that showed text symbols (▶ ❚❚ ⏮ ⏭ ⬇ ✂ ⚗ ☰ ▦ ▣ ★ ◉ ▲ ▼ ⇥ ↗ ● ↺).
+// Same 16 x 16 grid, about 1.5 stroke, the text colour.
+const line16 = (d, cls, w = 1.5) => svg('0 0 16 16', `<path d="${d}" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`, cls);
+// two bars (pause)
+export const PAUSE = svg('0 0 16 16', '<rect x="3.5" y="3" width="3" height="10" rx=".9" fill="currentColor"/><rect x="9.5" y="3" width="3" height="10" rx=".9" fill="currentColor"/>', 'ico-pause');
+// a bar and a triangle (previous / next song)
+export const PREV = svg('0 0 16 16', '<rect x="2.8" y="3" width="2" height="10" rx=".8" fill="currentColor"/><path d="M13 3.2v9.6L5.6 8z" fill="currentColor"/>', 'ico-prev');
+export const NEXT = svg('0 0 16 16', '<rect x="11.2" y="3" width="2" height="10" rx=".8" fill="currentColor"/><path d="M3 3.2v9.6L10.4 8z" fill="currentColor"/>', 'ico-next');
+// an arrow down onto a line (export a file)
+export const EXPORT = line16('M8 2v8.2M4.6 7l3.4 3.4L11.4 7M2.8 13.6h10.4', 'ico-export');
+// scissors (vertical fragments)
+export const SCISSORS = svg('0 0 16 16', '<circle cx="4.2" cy="11.6" r="2.1" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="11.8" cy="11.6" r="2.1" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M5.6 10.1L12 2M10.4 10.1L4 2" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>', 'ico-scissors');
+// three lines (a list view)
+export const LIST = line16('M3 4h10M3 8h10M3 12h10', 'ico-list', 1.6);
+// a 3 x 3 grid of pads
+export const PADS = svg('0 0 16 16', '<g fill="currentColor">' + [2, 6.5, 11].flatMap(y => [2, 6.5, 11].map(x => `<rect x="${x}" y="${y}" width="3.2" height="3.2" rx=".7"/>`)).join('') + '</g>', 'ico-pads');
+// a star outline (favourites)
+// a filled star (a favourite)
+export const STAR_FULL = svg('0 0 16 16', '<path d="M8 1.8l1.9 4 4.3.5-3.2 2.9.9 4.3L8 11.3l-3.9 2.2.9-4.3-3.2-2.9 4.3-.5z" fill="currentColor" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/>', 'ico-star');
+export const STAR = svg('0 0 16 16', '<path d="M8 1.8l1.9 4 4.3.5-3.2 2.9.9 4.3L8 11.3l-3.9 2.2.9-4.3-3.2-2.9 4.3-.5z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>', 'ico-star');
+// a target (Guide: show me where it is)
+export const TARGET = svg('0 0 16 16', '<circle cx="8" cy="8" r="5.8" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="8" cy="8" r="2.2" fill="currentColor"/>', 'ico-target');
+// chevrons (move up, down, left, right)
+export const ARROW_UP = line16('M3.5 10.2L8 5.7l4.5 4.5', 'ico-up', 1.7);
+export const ARROW_DOWN = line16('M3.5 5.8L8 10.3l4.5-4.5', 'ico-down', 1.7);
+export const ARROW_LEFT = line16('M10.2 3.5L5.7 8l4.5 4.5', 'ico-left', 1.7);
+export const ARROW_RIGHT = line16('M5.8 3.5L10.3 8l-4.5 4.5', 'ico-right', 1.7);
+// an arrow into a bar on the right (fold the code column away)
+export const CODE_HIDE = line16('M2.5 8h8M7.5 4.8L10.7 8l-3.2 3.2M13.5 3v10', 'ico-code-hide');
+// an arrow out of a box (open on another site)
+export const EXTERNAL = line16('M9.5 2.5h4v4M13.5 2.5L7.5 8.5M11.5 9.5v3.2a.8.8 0 0 1-.8.8H3.3a.8.8 0 0 1-.8-.8V5.3a.8.8 0 0 1 .8-.8h3.2', 'ico-external');
+// a filled dot (record)
+export const RECORD = svg('0 0 16 16', '<circle cx="8" cy="8" r="4.6" fill="currentColor"/>', 'ico-record');
+// a circular arrow with a triangle inside (listen again)
+export const REPLAY = svg('0 0 16 16', '<path d="M3.2 9.2A4.9 4.9 0 1 0 4.5 4.4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M4.3 1.6l.3 2.9-2.9.4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M7 5.8v4.4L10.4 8z" fill="currentColor"/>', 'ico-replay');
+// a mast with waves (continue in the radio, listen in the radio)
+export const RADIO = svg('0 0 16 16', '<circle cx="8" cy="7" r="1.5" fill="currentColor"/><path d="M8 8.5V14M5.5 14h5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M5.2 4.4a3.8 3.8 0 0 0 0 5.2M10.8 4.4a3.8 3.8 0 0 1 0 5.2M3 2.4a6.6 6.6 0 0 0 0 9.2M13 2.4a6.6 6.6 0 0 1 0 9.2" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>', 'ico-radio');
+// a flask (Groove Lab) is FLASK; a play triangle in a ring (the Listen mode)
+export const LISTEN_MODE = svg('0 0 16 16', '<circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M6.4 5.2v5.6L11 8z" fill="currentColor"/>', 'ico-listen-mode');
+// four corners pulled out (full screen)
+export const FULL = line16('M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10', 'ico-full');
+// a sloped line (an automation to the end of the section)
+export const RAMP = line16('M2.5 12.5L13.5 3.5M9.5 3.5h4v4', 'ico-ramp');
+// an icon before a label: the label stays a text node of its own (short labels wrap cleanly, checks read the text)
+export const iconLabel = (icon, text) => `${icon}<span class="ico-l">${String(text).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))}</span>`;
+// icons by name, for static buttons in index.html: data-ico="play" (main.js renderStatic draws it before the data-i18n label)
+export const ICON_BY_NAME = { play: PLAY, pause: PAUSE, stop: STOP, prev: PREV, next: NEXT, export: EXPORT, scissors: SCISSORS, radio: RADIO,
+  gear: GEAR, lab: FLASK, listen: LISTEN_MODE, left: ARROW_LEFT, right: ARROW_RIGHT, up: ARROW_UP, down: ARROW_DOWN, 'code-hide': CODE_HIDE,
+  external: EXTERNAL, record: RECORD, replay: REPLAY, list: LIST, pads: PADS, cards: CARDS, star: STAR, target: TARGET, ramp: RAMP, cross: CROSS, full: FULL };

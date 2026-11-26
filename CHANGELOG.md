@@ -10,6 +10,8 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 - Decode: level B writes a held chord section with a Pump or a filter LFO whose rate, phase and depth are measured from the file, when the original's chords move that way.
 - Decode: level B writes a volume Path on the chords where a held pad fades in or out.
 - Decode: level B writes a gate over two bars on held chords that dip every two bars, and a Pump that climbs back faster when the original's dip does.
+- Keyboard: a "Skip to content" link as the first Tab stop, a main region and a page heading that names the open tab.
+- Keyboard: Left, Right, Home and End move along every row of tabs and between the two modes.
 - Compose: each rack device shows as one row with its switch, name, a small live graph, its main control and drawn icons; its details hold the large graph, the other values and the code.
 - Compose: the rack remembers which devices are open per song and track, opens a device just added and has Open all and Close all.
 - Compose: a main control for every rack device with values (for example Envelope sustain, filter cutoff, Echo count).
@@ -166,6 +168,11 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 - Hardware theme: the Patterns tab's Tempo is a fader.
 - Hardware theme: amber menus stay on one line and end with an ellipsis.
 - Hardware theme: the player bar is 52 px tall, as in neon.
+- Buttons show drawn icons instead of text symbols, and button labels and their names no longer start with a symbol.
+- Controls use three heights (28, 36 and 44 px), four corner radii and six text sizes; no interface text is smaller than 11 px.
+- Disabled buttons show muted text without a fill instead of fading out, and toggles that are on show an accent border with a light accent fill.
+- The Italian player bar says "battuta" for the bar counter, like the stage.
+- The guitar track mark is a plain text mark instead of a lightning emoji.
 - Compose: an empty rack takes one line, and the movement map is shorter, in two columns.
 - Compose: a movement device's large graph moved from under its knob into the device's details.
 - Compose: the Path card draws its path as a graph, the written line dashed and the line after Strength solid.

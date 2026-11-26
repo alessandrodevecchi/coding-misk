@@ -2,6 +2,7 @@
 // remove, play from a song, export and import. The store and the queue live in playlists.js.
 import { FAV_ID, exportPlaylist, importPlaylist } from './playlists.js';
 import { downloadJson, pickJsonFiles } from './library.js';
+import { iconLabel, PLAY, STAR_FULL as STAR, EXPORT } from '../icons.js'; // controls-polish (P1)
 
 // songs(): the library as [{ id, title, kind, seconds }]; play(listId, ids, startId): start a playlist;
 // userSong(id): the user's song with that id or null; addSongs(list): add imported user songs to the library, returns a map old → new id
@@ -24,8 +25,8 @@ export function createPlaylistsTab({ root, t, esc, clock, playlists, songs, play
         ${s && s.kind === 'session' ? `<span class="badge kind-session" title="${esc(t('plSession'))}">📻 ${esc(s.frozen ? t('plFrozen') : t('plSession'))}</span><span class="pl-len">${esc(t(s.count === 1 ? 'plSessionLen1' : 'plSessionLen', { n: s.count }))}${s.old ? ` <span class="pl-old" title="${esc(t('plSessionOldTip'))}">⚠ ${esc(t('plSessionOld'))}</span>` : ''}</span>`
           : s ? `<span class="badge kind-${s.kind}">${esc(t(`k:${s.kind}`))}</span><span class="pl-len">${clock(s.seconds)}</span>` : '<span></span><span></span>'}
         <span class="pl-acts">
-          ${s ? `<button class="mini" data-pl-from="${i}" title="${esc(t('plPlayFrom'))}" aria-label="${esc(t('plPlayFrom'))}">▶</button>` : ''}
-          ${s && s.kind === 'session' ? `<button class="mini" data-pl-video="${esc(id)}" data-export-mini="${esc(id)}" title="${esc(t('plExportTip'))}" aria-label="${esc(t('plExportTip'))}">⬇</button><button class="mini" data-frag="${esc(id)}" title="${esc(t('fragTip'))}" aria-label="${esc(t('fragTip'))}">✂</button>` : ''}
+          ${s ? `<button class="mini" data-pl-from="${i}" title="${esc(t('plPlayFrom'))}" aria-label="${esc(t('plPlayFrom'))}">${PLAY}</button>` : ''}
+          ${s && s.kind === 'session' ? `<button class="mini" data-pl-video="${esc(id)}" data-export-mini="${esc(id)}" title="${esc(t('plExportTip'))}" aria-label="${esc(t('plExportTip'))}">${EXPORT}</button><button class="mini" data-frag="${esc(id)}" title="${esc(t('fragTip'))}" aria-label="${esc(t('fragTip'))}">✂</button>` : ''}
           ${s && s.kind === 'session' && !s.frozen ? `<button class="mini" data-pl-freeze="${esc(id)}" title="${esc(t('plFreezeTip'))}" aria-label="${esc(t('plFreeze'))}">❄</button>` : ''}
           <button class="mini" data-pl-up="${i}" title="${esc(t('plUp'))}" aria-label="${esc(t('plUp'))}"${i ? '' : ' disabled'}>↑</button>
           <button class="mini" data-pl-down="${i}" title="${esc(t('plDown'))}" aria-label="${esc(t('plDown'))}"${i < cur.songs.length - 1 ? '' : ' disabled'}>↓</button>
@@ -38,13 +39,13 @@ export function createPlaylistsTab({ root, t, esc, clock, playlists, songs, play
       <div class="pl-tools"><button class="btn" id="pl-new">${esc(t('plNew'))}</button><button class="btn" id="pl-import">${esc(t('plImport'))}</button></div>
       <div class="pl-layout">
         <div class="pl-lists">${lists.map(l => `<button class="card pl-card" data-pl-open="${esc(l.id)}" aria-pressed="${l.id === open}">
-          <strong>${l.id === FAV_ID ? '★ ' : ''}${esc(name(l))}</strong><span class="muted">${esc(t('plSongs', { n: l.songs.length, time: clock(length(l, map)) }))}</span></button>`).join('')}</div>
+          <strong>${l.id === FAV_ID ? STAR : ''}${esc(name(l))}</strong><span class="muted">${esc(t('plSongs', { n: l.songs.length, time: clock(length(l, map)) }))}</span></button>`).join('')}</div>
         <div class="card pl-open">
           <div class="pl-head">
-            ${cur.id === FAV_ID ? `<h3>★ ${esc(name(cur))}</h3>` : `<input class="pl-name" id="pl-name" value="${esc(cur.name)}" aria-label="${esc(t('plRename'))}" data-no-knob>`}
+            ${cur.id === FAV_ID ? `<h3>${STAR} ${esc(name(cur))}</h3>` : `<input class="pl-name" id="pl-name" value="${esc(cur.name)}" aria-label="${esc(t('plRename'))}" data-no-knob>`}
             <span class="muted">${esc(t('plSongs', { n: cur.songs.length, time: clock(length(cur, map)) }))}</span>
             <span class="pl-head-acts">
-              <button class="btn primary" id="pl-play"${cur.songs.some(id => map.has(id)) ? '' : ' disabled'}>${esc(t('plPlay'))}</button>
+              <button class="btn primary" id="pl-play"${cur.songs.some(id => map.has(id)) ? '' : ' disabled'}>${iconLabel(PLAY, t('plPlay'))}</button>
               <button class="btn" id="pl-export">${esc(t('plExport'))}</button>
               ${cur.id === FAV_ID ? '' : `<button class="btn danger" id="pl-delete">${esc(t('plDelete'))}</button>`}
             </span>

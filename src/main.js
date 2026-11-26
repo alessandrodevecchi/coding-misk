@@ -107,6 +107,7 @@ import { tempoClock } from './render/tempo.js';
 import { createSoulScene } from './soul/scene.js';
 import { createSoulDisplay } from './soul/display.js';
 import { FOLLOW, LOCK, DICE, REVERT, BIN, COMPOSE, RHYTHM, NOTES, LISTEN, KEEP, RESET_CONFIG, GROWING, FLASK, STOP, POWER, PLUS, CHEVRON, EYE_CLOSED, EYE_HALF, EYE_OPEN, KNOB_LIVE } from './icons.js';
+import { ICON_BY_NAME, iconLabel, PLAY, PAUSE, EXPORT, SCISSORS, RADIO, ARROW_UP, ARROW_DOWN, TARGET, RAMP } from './icons.js'; // controls-polish (P1)
 import { createPreview, previewOrbit } from './player/preview.js';
 import { createPatternsTab } from './library/patterns-tab.js';
 import { patternStore, savedFromTrack, fallbackStyles, addToSong as addPatternToSong, kindOfPreset, forRadio, soundKey, PATTERN_TYPES, KIND_DEFAULTS, KIND_TYPE, loopSong } from './library/patterns.js';
@@ -2756,7 +2757,7 @@ function renderSectionPanel(total) {
   $('#sc-loop').checked = loopIdx >= 0 && mode === 'track';
   renderTrackPick();
 }
-const TYPE_ICON = { drums: '◉', bass: '▁', guitar: '⚡', arp: '⋰', hook: '♪', pad: '▒', texture: '∿', riser: '↗', code: '{}', voice: '❝', spoken: '❞' };
+const TYPE_ICON = { drums: '◉', bass: '▁', guitar: 'ϟ', arp: '⋰', hook: '♪', pad: '▒', texture: '∿', riser: '↗', code: '{}', voice: '❝', spoken: '❞' };
 
 // clic sulla griglia: nome traccia, mute, solo, cella (seleziona sezione e traccia; se suona salta lì)
 $('#arr-grid').addEventListener('click', e => {
@@ -3942,7 +3943,7 @@ function settingHtml([type, key, label, o]) {
   // hardware theme (hardware-compact D8): a knob in its cluster on desktop, a fader row on a phone
   const slider = (sid, k) => `<input type="range" id="${sid}" data-set="${k}" ${attrs} data-fader="phone">`;
   const pin = `<button type="button" class="pin" data-pin="${key}" hidden>📌</button>`;
-  const ramp = opt.ramp ? `<button type="button" class="ramp" data-set-ramp="${key}" aria-label="${esc(t('rampToggle'))}" title="${esc(t('rampToggle'))}">↗</button>` : '';
+  const ramp = opt.ramp ? `<button type="button" class="ramp" data-set-ramp="${key}" aria-label="${esc(t('rampToggle'))}" title="${esc(t('rampToggle'))}">${RAMP}</button>` : '';
   const end = opt.ramp ? `<div class="end" data-end-for="${key}" hidden><div class="row"><label class="lbl" for="${id}End">${esc(t('endOf', { name: t(label) }))}</label><output id="${id}End-o"></output></div>${slider(id + 'End', key + 'End')}</div>` : '';
   return `<div class="ctrl" data-ctl="${key}"><div class="row"><label class="lbl" for="${id}">${t(label)}</label>${pin}${ramp}<output id="${id}-o"></output></div>${slider(id, key)}${end}</div>`;
 }
@@ -4467,8 +4468,8 @@ function panelHtml(ti) {
       <span class="trk-type big">${esc(TYPE_ICON[tr.type] || '·')}</span>
       <div class="ctrl grow"><label class="lbl" for="tk-name">${t('trackName')} · ${esc(t(tr.type))}</label><input id="tk-name" type="text" maxlength="40" autocomplete="off"></div>
       <div class="actions">
-        <button class="btn icon" id="tk-up" aria-label="${esc(t('moveUp'))}" ${ti === 0 ? 'disabled' : ''}>▲</button>
-        <button class="btn icon" id="tk-down" aria-label="${esc(t('moveDown'))}" ${ti === T.tracks.length - 1 ? 'disabled' : ''}>▼</button>
+        <button class="btn icon" id="tk-up" aria-label="${esc(t('moveUp'))}" ${ti === 0 ? 'disabled' : ''}>${ARROW_UP}</button>
+        <button class="btn icon" id="tk-down" aria-label="${esc(t('moveDown'))}" ${ti === T.tracks.length - 1 ? 'disabled' : ''}>${ARROW_DOWN}</button>
         <button class="btn" id="tk-dup">${t('duplicate')}</button>
         <button class="btn danger" id="tk-del">${t('removeTrack')}</button>
       </div>
@@ -5088,8 +5089,29 @@ function showTab(name) {
 // for the browser checks (tools/check-radio.cjs)
 globalThis.codingMiskRadio = radio;
   store.set('coding-misk-tab', name);
+  pageHeading(name);
 }
 $$('.tab').forEach(tb => tb.addEventListener('click', () => showTab(tb.dataset.tab)));
+// the page's one h1 (controls-polish D5): hidden on screen, it names the open tab for screen readers
+function pageHeading(name = curTab) {
+  const h = $('#page-h1'), b = $(`.tab[data-tab="${name}"]`);
+  if (h) h.textContent = !name ? 'coding-misk' : `coding-misk · ${name === 'impostazioni' ? t('settings') : b ? b.textContent.trim() : name}`;
+}
+// arrow keys on every row of tabs and on the two mode buttons (controls-polish D5): Left / Right open the previous /
+// next visible tab, Home / End the first / last; the row may draw itself again on the click, so focus goes to the
+// element with the same data attribute afterwards
+document.addEventListener('keydown', e => {
+  if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
+  const row = e.target.closest && e.target.closest('[role="tablist"], .modes'); if (!row) return;
+  const ITEM = '[role="tab"], .mode-btn', items = [...row.querySelectorAll(ITEM)].filter(x => !x.hidden && !x.disabled && x.offsetParent !== null);
+  const cur = e.target.closest(ITEM), i = items.indexOf(cur); if (i < 0 || items.length < 2) return;
+  e.preventDefault();
+  const j = e.key === 'Home' ? 0 : e.key === 'End' ? items.length - 1 : (i + (e.key === 'ArrowRight' ? 1 : -1) + items.length) % items.length;
+  const next = items[j], attr = [...next.attributes].find(a => a.name.startsWith('data-') && !a.name.startsWith('data-i18n') && a.name !== 'data-ico');
+  next.click();
+  const again = next.isConnected || !attr ? next : document.querySelector(`[${attr.name}="${CSS.escape(attr.value)}"]`);
+  if (again) again.focus();
+});
 
 // ---------- guide (#48) ----------
 // one card per feature (src/guide.js); "Show me" opens the feature and flashes its control; a "?" next to each
@@ -5104,7 +5126,7 @@ function renderGuide() {
       <h3>${esc(tx(c.title))}${c.mode ? `<span class="g-mode">${esc(t(MODE_NAME[c.mode]))}</span>` : ''}</h3>
       <dl class="g-row">${row('guideWhat', c.what)}${row('guideHow', c.how)}${row('guideKnow', c.know)}</dl>
       ${(c.parts || []).map(part).join('')}${scope(c)}
-      <div class="g-actions"><button class="btn" data-g-show="${c.id}">${esc(t('guideShow'))}</button></div>
+      <div class="g-actions"><button class="btn" data-g-show="${c.id}">${iconLabel(TARGET, t('guideShow'))}</button></div>
     </article>`).join('')}</div>`;
 }
 function flash(el) { if (!el) return; el.scrollIntoView({ block: 'center', behavior: 'smooth' }); el.classList.add('g-flash'); setTimeout(() => el.classList.remove('g-flash'), 2000); }
@@ -5139,7 +5161,7 @@ function renderLessons() {
       <h3>${esc(title)}</h3><p>${esc(text)}</p>
       <pre><code>${esc(l.code)}</code></pre>
       <p class="try">${t('tryIt')} ${esc(tryit)}</p>
-      <div><button class="btn primary" data-lesson="${i}">${t('loadPlay')}</button></div>
+      <div><button class="btn primary" data-lesson="${i}">${iconLabel(PLAY, t('loadPlay'))}</button></div>
     </article>`;
   }).join('');
 }
@@ -5172,15 +5194,15 @@ function songCard(c, i) {
     </div>
     <div class="songbar">
       <span class="btn-cluster">
-        <button class="btn primary" data-act="play">${t('songPlay')}</button>
+        <button class="btn primary" data-act="play">${iconLabel(PLAY, t('songPlay'))}</button>
         <button class="btn" data-act="pause" hidden></button>
-        <button class="btn" data-act="stop" hidden>${t('stop')}</button>
+        <button class="btn" data-act="stop" hidden>${iconLabel(STOP, t('stop'))}</button>
       </span>
-      ${outCombo(`<button class="btn" data-act="export" data-export="${esc(tr.id)}">${t('exportWav')}</button>`)}
-      ${composed ? `<button class="btn" data-frag="${esc(tr.id)}" title="${esc(t('fragTip'))}">${esc(t('fragBtn'))}</button>` : ''}
+      ${outCombo(`<button class="btn" data-act="export" data-export="${esc(tr.id)}">${iconLabel(EXPORT, t('exportWav'))}</button>`)}
+      ${composed ? `<button class="btn" data-frag="${esc(tr.id)}" title="${esc(t('fragTip'))}">${iconLabel(SCISSORS, t('fragBtn'))}</button>` : ''}
       <span class="btn-cluster">
         <button class="btn" data-act="playlist" aria-expanded="false">${t('addToPlaylist')}</button>
-        ${composed && continuable(tr) ? `<button class="btn" data-act="radio" title="${esc(t('continueRadioTip'))}">${t('continueRadio')}</button>` : ''}
+        ${composed && continuable(tr) ? `<button class="btn" data-act="radio" title="${esc(t('continueRadioTip'))}">${iconLabel(RADIO, t('continueRadio'))}</button>` : ''}
         ${composed ? `<button class="btn" data-act="open">${t('openInCompose')}</button>` : `<button class="btn" data-act="code">${t('editCode')}</button>${user.code[tr.id] && !tr.version ? `<button class="btn danger" data-act="restore">${t('restoreOrig')}</button>` : ''}`}
       </span>
       <span class="time">${t('songTime', { t: '0:00', total: clock(L.seconds), bar: 1, bars: L.bars })}</span>
@@ -5605,8 +5627,8 @@ const songsTab = $('#tab-brani');
   const job = rec || fastJob;
   const recLabel = rec ? t('exporting', { t: clock(song && s ? song.meta.secondsAt(s.now()) : 0), total: clock(rec.total) })
     : fastJob ? t(`fast:${fastJob.phase}`, { p: Math.round(fastJob.progress * 100) }) : null;
-  $$('[data-export-mini]').forEach(b => { const on = (fastJob && fastJob.id === b.dataset.exportMini) || (sessionVid && sessionVid.id === b.dataset.exportMini), l = !on ? '⬇' : fastJob ? `${Math.round(fastJob.progress * 100)}%` : '●'; if (b.textContent !== l) b.textContent = l; b.classList.toggle('rec', !!on); });
-  $$('[data-export]').forEach(b => { const l = job && (b.dataset.export === job.id || (b.id === 'tr-export' && (rec || fastJob.id === compiled.id))) ? recLabel : t('exportWav'); if (b.textContent !== l) b.textContent = l; b.classList.toggle('rec', !!(job && l === recLabel)); });
+  $$('[data-export-mini]').forEach(b => { const on = (fastJob && fastJob.id === b.dataset.exportMini) || (sessionVid && sessionVid.id === b.dataset.exportMini), l = !on ? '' : fastJob ? `${Math.round(fastJob.progress * 100)}%` : '●'; if (b.textContent !== l || (!l && !b.querySelector('.ico'))) b.innerHTML = l ? esc(l) : EXPORT; b.classList.toggle('rec', !!on); });
+  $$('[data-export]').forEach(b => { const l = job && (b.dataset.export === job.id || (b.id === 'tr-export' && (rec || fastJob.id === compiled.id))) ? recLabel : t('exportWav'); if (b.textContent !== l) b.innerHTML = l === recLabel ? esc(l) : iconLabel(EXPORT, l); b.classList.toggle('rec', !!(job && l === recLabel)); });
   // the audio or video displays next to Export and Record; locked while anything records
   { const txt = outLabel(), busy = !!(rec || capture || fastJob);
     $$('[data-out-lcd]').forEach(el => { if (el.textContent !== txt) el.textContent = txt; const b = el.parentElement; if (b.disabled !== busy) b.disabled = busy; }); }
@@ -5615,8 +5637,8 @@ const songsTab = $('#tab-brani');
   if (playBtn.dataset.state !== state) {
     playBtn.dataset.state = state;
     playBtn.setAttribute('aria-pressed', state === 'playing');
-    playBtn.textContent = state === 'playing' ? t('pause') : paused ? t('resume') : '▶ Play';
-    $('#sc-pause').textContent = pauseLabel();
+    playBtn.innerHTML = state === 'playing' ? iconLabel(PAUSE, t('pause')) : iconLabel(PLAY, paused ? t('resume') : 'Play');
+    $('#sc-pause').innerHTML = iconLabel(isPlaying() || !paused ? PAUSE : PLAY, pauseLabel());
     $('#sc-pause').disabled = state === 'stopped';
   }
   // the captions of what is heard over the stage (spoken-text-on-stage D3): the lane, hidden on the "Claude" look that
@@ -5661,7 +5683,7 @@ const songsTab = $('#tab-brani');
     const pb = card.querySelector('[data-act=pause]'), sb = card.querySelector('[data-act=stop]');
     pb.hidden = sb.hidden = !(active || isPaused);
     const pl = active ? t('pause') : t('resume');
-    if (pb.textContent !== pl) pb.textContent = pl;
+    if (pb.textContent !== pl) pb.innerHTML = iconLabel(active ? PAUSE : PLAY, pl);
   });
 })();
 
@@ -6239,7 +6261,13 @@ function renderRefs() {
 
 // ---------- lingua ----------
 function renderStatic() {
-  $$('[data-i18n]').forEach(x => { x.textContent = t(x.dataset.i18n); });
+  // a static button with data-ico draws its drawn icon before the label (controls-polish)
+  $$('[data-i18n]').forEach(x => {
+    if (x.dataset.ico) x.innerHTML = iconLabel(ICON_BY_NAME[x.dataset.ico] || '', t(x.dataset.i18n));
+    else if (x.dataset.icoEnd) x.innerHTML = `<span class="ico-l">${esc(t(x.dataset.i18n))}</span>${ICON_BY_NAME[x.dataset.icoEnd] || ''}`;
+    else x.textContent = t(x.dataset.i18n);
+  });
+  $$('[data-ico]:not([data-i18n])').forEach(x => { if (!x.querySelector('.ico')) x.innerHTML = ICON_BY_NAME[x.dataset.ico] || ''; });
   $$('[data-i18n-html]').forEach(x => { x.innerHTML = t(x.dataset.i18nHtml); });
   $$('[data-i18n-aria]').forEach(x => { x.setAttribute('aria-label', t(x.dataset.i18nAria)); });
   $$('[data-i18n-title]').forEach(x => { x.title = t(x.dataset.i18nTitle); });
@@ -6259,6 +6287,7 @@ function renderStatic() {
   $('#renders').innerHTML = RENDERS.map(([k, l]) => `<option value="${k}">${esc(tx(l))}</option>`).join('');
   $('#renders').value = render;
   $('#play').dataset.state = '';
+  pageHeading();
 }
 function renderAll() {
   renderStatic(); renderLessons(); renderGuide(); renderSongs(); renderSounds(); renderRefs(); renderSource(); renderArranger(); renderTrackPanel();

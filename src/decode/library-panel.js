@@ -10,6 +10,7 @@ import { buildRows, filterRows, sortRows, listPrefs, windowOf, fileKey, usedSnap
 import { createMixtape, addRows, moveRow, removeRow, renameMixtape, setRepeat, relinkSingle, rowStatus, relinkFolder, exportMixtapes, mergeMixtapes } from './mixtapes.js';
 import { AUDIO_EXT, VIDEO_EXT } from './folders.js';
 import { AUDIO_FILE, VIDEO_FILE, NO_SOUND } from '../icons.js';
+import { iconLabel, PLAY } from '../icons.js'; // controls-polish (P1)
 
 const ls = {
   get(k, d) { try { const v = JSON.parse(localStorage.getItem(k)); return v ?? d; } catch (e) { return d; } },
@@ -373,7 +374,7 @@ export function createLibraryPanel({ app, store, hooks }) {
       return `<li class="dcl-mrow${on ? ' on' : ''}${r.status === 'missing' ? ' miss' : ''}${r.status === 'waiting' ? ' wait' : ''}${r.silent ? ' vonly' : ''}" draggable="true" data-i="${i}" data-dcl-mrow="${esc(r.id)}" title="${esc(t('plDrag'))}"><span class="dcl-grip">${LIB_ICON.grip}</span><span class="dcl-n">${i + 1}</span>${kindHtml(r.video, r.silent)}<span class="dcl-name">${esc(r.name)}</span><span class="dcl-folder">${esc(r.ref.folderName || r.ref.fileName || '')}</span>${state}<span class="dcl-macts"><button class="btn icon mini-btn" data-dcl-up="${i}" aria-label="${esc(t('dclUp'))}" title="${esc(t('dclUp'))}"${i ? '' : ' disabled'}>${LIB_ICON.up}</button><button class="btn icon mini-btn" data-dcl-down="${i}" aria-label="${esc(t('dclDown'))}" title="${esc(t('dclDown'))}"${i < src.rows.length - 1 ? '' : ' disabled'}>${LIB_ICON.down}</button><button class="btn icon mini-btn" data-dcl-rmrow="${esc(r.id)}" aria-label="${esc(t('dclRemoveRow'))}" title="${esc(t('dclRemoveRow'))}">${LIB_ICON.x}</button></span></li>`;
     }).join('');
     return `<div class="dcl-mixhead"><button class="btn icon" id="dcl-back" aria-label="${esc(t('dclBack'))}" title="${esc(t('dclBack'))}">${LIB_ICON.back}</button><input type="text" id="dcl-mix-name" maxlength="80" value="${esc(m.name)}" aria-label="${esc(t('dclMixName'))}" data-no-knob>
-        <button class="btn primary" data-dcl-play="${esc(m.id)}">${esc(t('dcPlay'))}</button><button class="vswitch" id="dcl-repeat" aria-pressed="${!!m.repeat}" title="${esc(t('dclRepeatTip'))}"><span class="vs-lamp" aria-hidden="true"></span><span class="vs-txt">${esc(t('dclRepeat'))}</span></button>
+        <button class="btn primary" data-dcl-play="${esc(m.id)}">${iconLabel(PLAY, t('dcPlay'))}</button><button class="vswitch" id="dcl-repeat" aria-pressed="${!!m.repeat}" title="${esc(t('dclRepeatTip'))}"><span class="vs-lamp" aria-hidden="true"></span><span class="vs-txt">${esc(t('dclRepeat'))}</span></button>
         <button class="btn" id="dcl-files">${LIB_ICON.file} ${esc(t('dclFile'))}</button><button class="btn danger" id="dcl-delmix">${esc(t('dclDeleteMix'))}</button></div>
       ${rowsH ? `<ol class="dcl-mrows" id="dcl-mrows">${rowsH}</ol>` : `<p class="note">${esc(t('dclMixEmpty'))}</p>`}`;
   }

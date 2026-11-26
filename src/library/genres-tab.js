@@ -2,6 +2,7 @@
 // like it, and ways to hear it: the radio in its styles, or the Songs tab filtered on it.
 import { GENRES } from '../song/format.js';
 import { DICE, INVENT } from '../icons.js';
+import { iconLabel, RADIO } from '../icons.js'; // controls-polish (P1)
 import { randomGenre } from '../endless/artist-maker.js';
 import { freshSeed } from '../endless/random.js';
 
@@ -25,7 +26,7 @@ export function createGenresTab({ root, t, tx, esc, styles, songs, artists, onRa
         ${st.length ? `<div class="chips">${st.map(r => `<button class="chip small" data-genre-style="${esc(r.id)}" title="${esc(r.description || '')}">${esc(tx(r.name))}${r.invented ? ` · ${esc(t('inventBadgeShort'))}` : ''}</button>`).join('')}</div>` : `<p class="muted small">${esc(t('genreNoStyle'))}</p>`}
         ${fans.length ? `<div class="genre-fans">${fans.slice(0, 4).map(({ a }) => `<span class="genre-fan" title="${esc(a.name)}"><img class="portrait tiny" src="${face(a)}" alt=""> ${esc(a.name)}</span>`).join('')}</div>` : ''}
         <div class="actions">
-          ${st.length ? `<button class="btn primary" data-genre-radio="${g}">${esc(t('genreRadio'))}</button>` : ''}
+          ${st.length ? `<button class="btn primary" data-genre-radio="${g}">${iconLabel(RADIO, t('genreRadio'))}</button>` : ''}
           ${n ? `<button class="btn" data-genre-songs="${g}">${esc(t('genreSongs', { n }))}</button>` : ''}
         </div>
         ${st.length && onInvent ? `<div class="actions"><button class="btn dice-btn invent-btn" data-genre-invent="${g}" title="${esc(t('inventInGenreTip', { g: t(`g:${g}`) }))}">${INVENT} ${esc(t('inventInGenre'))}</button></div>` : ''}

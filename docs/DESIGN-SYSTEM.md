@@ -25,7 +25,16 @@ The UI is dark only, by design.
 
 - Logo: "coding" in `Mr Dafoe` (neon script, white with `--a2` glow) over "MISK" in `Russo One` (chrome gradient, skewed), on a perspective grid, with an 8-bar equalizer driven by the instruments.
 - UI: `Chakra Petch`. Code, numbers, readouts: `JetBrains Mono` (the code font is a setting, see Code themes). Hardware LCD: `VT323`.
-- Labels (`.lbl`): 11px, uppercase, letter-spacing .14em.
+- Labels (`.lbl`): 11px, uppercase, letter-spacing .14em. Sizes: see Controls.
+
+## Controls (`controls-polish`, P1 of the UI review)
+
+- **Icons:** drawn SVG icons from `src/icons.js` on a 16 × 16 grid, stroke about 1.5, in the text colour (`currentColor`); no text symbols that the system draws (▶ ■ ⬇ ✂ ⚙ …) on buttons. `iconLabel(icon, text)` puts an icon before a label; static buttons in `index.html` take `data-ico="name"` (`ICON_BY_NAME`), drawn by `renderStatic`. Labels in `src/i18n.js` carry no symbol.
+- **Heights:** `--ctl-s` 28 px (chips, `.btn.small`, `.mini`, dense rows), `--ctl-m` 36 px (`.btn`, fields, player keys), `--ctl-l` 44 px (Play, player keys on a phone). Icons `--ico-s` 14, `--ico-m` 16, `--ico-l` 18.
+- **Radii:** `--r-ctl` 4 px (controls), `--r-row` 8 px (rows, inner boxes), `--r-card` 14 px (cards, the stage), `--r-pill` (chips, Play). Marks under 4 px (bars, LEDs, steps) keep their own.
+- **Text:** `--fs-page` 30, `--fs-card` 17 (h2, h3, card titles), `--fs-body` 14 (body), `--fs-small` 13, `--fs-data` 12, `--fs-group` 11 (labels); nothing under 11 px except device imitations (Soul, LCDs) and SVG text in graphs.
+- **States:** hover is the accent border; focus is the `--a2` ring (2 px, offset 2); on (`aria-pressed="true"`) is the accent border with a 14 % accent fill; disabled is no fill, `--muted` text at full opacity and a `--line` border (never `opacity: .4`). Mute, solo, Play and Record keep their own "on" colours.
+- **Keyboard:** a "Skip to content" link is the first Tab stop (`.skip`, visible on focus); the tab column is `<main id="main">` with one visually hidden `h1` (`#page-h1`, the open tab's name); Left / Right / Home / End move along every `role="tablist"` and the two mode buttons.
 
 ## Components
 
