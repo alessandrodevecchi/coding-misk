@@ -293,7 +293,7 @@ const savePng = (file, url) => { if (SHOTS && url) fs.writeFileSync(`${SHOTS}/${
     for (const [ui, width] of [['neon', 1440], ['hw', 1440], ['neon', 400]]) {
       const { page, errors } = await open(browser, { ui, look: 'palco', width, height: width < 600 ? 860 : 900 });
       await setStorage(page, 'coding-misk-sw-open', ['general', 'widgets', 'instruments', 'video']);
-      await page.click('#open-settings');
+      await page.click('#open-settings'); await page.click('[data-set-nav="stage"]'); await sleep(200);
       await page.waitForSelector('#set-stage-widgets', { timeout: 8000 });
       const card = page.locator('#set-stage-widgets');
       await card.scrollIntoViewIfNeeded();
@@ -354,7 +354,7 @@ const savePng = (file, url) => { if (SHOTS && url) fs.writeFileSync(`${SHOTS}/${
       let v = await stored();
       const layer = await page.evaluate(() => globalThis.codingMiskLayerPanels && globalThis.codingMiskLayerPanels.kind);
       check(v && v.layer === 'strip' && await pressed() && layer === 'strip', 'spec scenario: one press on Sunset turns on Side panels', `${JSON.stringify(v && v.layer)} ${layer}`);
-      await page.click('#open-settings'); await page.waitForSelector('#set-stage-widgets', { timeout: 8000 });
+      await page.click('#open-settings'); await page.click('[data-set-nav="stage"]'); await sleep(200); await page.waitForSelector('#set-stage-widgets', { timeout: 8000 });
       const card = page.locator('#set-stage-widgets'), row = card.locator('.set-row').first();
       const rowText = async () => (await row.innerText()).replace(/\s+/g, ' ');
       check((await card.locator('[data-sw-layer="strip"]').getAttribute('aria-pressed')) === 'true' && /Widgets over the visual/i.test(await rowText()) && /Side panels/.test(await rowText()) && /Small panels at the sides of any visual/.test(await rowText()), 'Settings shows Side panels under "Widgets over the visual", with its explanation', await rowText());
@@ -414,7 +414,7 @@ const savePng = (file, url) => { if (SHOTS && url) fs.writeFileSync(`${SHOTS}/${
       const v = await page.evaluate(() => JSON.parse(localStorage.getItem('coding-misk-stage-widgets')));
       check(v.layer === 'palco' && v.v === 2 && v.widgets.hitgrid && v.widgets.tonecloud && !v.widgets.spiral, 'spec scenario: an old "Palco" keeps its meaning, the app widgets come on once', JSON.stringify({ layer: v.layer, v: v.v, w: v.widgets }));
       const kind = await page.evaluate(() => globalThis.codingMiskLayerPanels && globalThis.codingMiskLayerPanels.kind);
-      await page.click('#open-settings'); await page.waitForSelector('#set-stage-widgets', { timeout: 8000 });
+      await page.click('#open-settings'); await page.click('[data-set-nav="stage"]'); await sleep(200); await page.waitForSelector('#set-stage-widgets', { timeout: 8000 });
       const txt = (await page.locator('#set-stage-widgets .set-row').first().innerText()).replace(/\s+/g, ' ');
       check(kind === 'screen' && (await page.locator('[data-sw-layer="palco"]').getAttribute('aria-pressed')) === 'true' && /Big screen/.test(txt), 'the old setting shows Big screen and the stage draws the big screen', `${kind}; ${txt}`);
       check(!errors.length, 'no page errors (old setting)', errors.join('; '));

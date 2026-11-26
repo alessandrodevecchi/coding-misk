@@ -60,6 +60,8 @@ const ready = page => page.evaluate(() => !!(globalThis.codingMiskOscReady && gl
 async function settings(page, open = true) {
   const on = (await page.getAttribute('#open-settings', 'aria-pressed')) === 'true';
   if (on !== open) { await page.click('#open-settings'); await sleep(500); }
+  // the card lives in the Stage section (settings-index)
+  if (open) { await page.click('[data-set-nav="stage"]'); await sleep(200); }
 }
 
 // the smudged glass per song (oscilloscope-smudge D3, D5) and the stage panel (D8)

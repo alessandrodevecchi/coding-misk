@@ -365,7 +365,7 @@ const INIT = () => {
     check(states.join() === 'ok,ok,ok,ok', 'the file back in place and the folder read again: its row works', states.join());
     // the backup: 150 more analyses stored, the default export holds the 100 used last, no handle; all with the box
     await page.evaluate(async () => { const v = (await import('/src/decode/model.js')).ANALYSIS_VERSION; const list = Array.from({ length: 150 }, (_, i) => ({ fp: `seed-${i}`, title: `Seed ${i}`, fileName: `seed ${i}.wav`, used: 1000 + i, modelA: { version: v, level: 'A', bars: [] } })); await globalThis.codingMiskDecode.store.importMany(list); });
-    await page.click('#open-settings'); await sleep(700);
+    await page.click('#open-settings'); await sleep(700); await page.click('[data-set-nav="data"]'); await sleep(200);
     const tip = await page.getAttribute('label.set-dc-all', 'title');
     check(!(await page.$eval('#set-decode-all', x => x.checked)) && /20 kB per minute/.test(tip), '"Include all Decode analyses": off, with its tooltip', tip);
     const dl = async () => { const [d] = await Promise.all([page.waitForEvent('download', { timeout: 20000 }), page.click('#set-export')]); const f = path.join(os.tmpdir(), `dcl-backup-${Date.now()}.json`); await d.saveAs(f); const j = JSON.parse(fs.readFileSync(f, 'utf8')); return { f, j }; };
@@ -383,7 +383,7 @@ const INIT = () => {
     // another computer: the library cleared, the backup imported, the rows "not found", linked again by adding the folder
     await page.evaluate(() => new Promise(r => { const q = indexedDB.deleteDatabase('coding-misk-decode-library'); q.onsuccess = q.onerror = q.onblocked = () => r(); }));
     await page.reload(); await sleep(2500);
-    if (!(await page.isVisible('#set-import').catch(() => false))) await page.click('#open-settings');
+    if (!(await page.isVisible('#set-import').catch(() => false))) { if (await page.evaluate(() => document.querySelector('#tab-impostazioni').hidden)) await page.click('#open-settings'); await page.click('[data-set-nav="data"]'); }
     await page.waitForSelector('#set-import', { state: 'visible' });
     const [fc] = await Promise.all([page.waitForEvent('filechooser'), page.click('#set-import')]);
     await fc.setFiles(one.f); await sleep(3500);

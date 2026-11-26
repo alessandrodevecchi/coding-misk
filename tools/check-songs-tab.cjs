@@ -290,7 +290,7 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
   await page.click('#sv-trash-back'); await sleep(300);
   st = await saved();
   check(!(await page.$(solo)) && !st.lib.trash.some(e => e.id === 'prova-solo-synth') && (st.lib.hidden || []).join() === 'prova-solo-synth', 'deleted for good: not in the list nor in the trash, still hidden');
-  await page.click('#open-settings'); await sleep(400);
+  await page.click('#open-settings'); await sleep(400); await page.click('[data-set-nav="data"]'); await sleep(200);
   check(/\(1\)/.test(await page.innerText('#set-show-hidden').catch(() => '')), 'Settings → Library: Show hidden built-in songs (1)');
   await page.click('#set-show-hidden'); await sleep(200);
   check(await page.isVisible('#set-library .sv-confirm') && (await saved()).lib.hidden.length === 1, 'it asks inside the page first');

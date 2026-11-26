@@ -1,6 +1,8 @@
 // Browser checks for the settings page (#31): gear, theme and language, radio defaults, export format
 // (Opus export of a short song), the growth shapes tried and available (shape-search), the chooser on air
-// (radio-chooser-versions), backup export and import, reset.
+// (radio-chooser-versions), backup export and import, reset; the index of sections (settings-index): sections and
+// counts, one section at a time, changed marks, search, Only changed, Reset this section, the section remembered, the
+// phone list, the keyboard, a Guide link, every option's control found and every control row an option or an action.
 // Usage: PLAYWRIGHT_CORE=... PORT=5173 node tools/check-settings.cjs [shots-dir]   (dev server on PORT, default 5173)
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os');
@@ -10,12 +12,20 @@ const check = (ok, name, extra = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'}  
 const shots = process.argv[2], URL = `http://localhost:${process.env.PORT || 5173}/`;
 if (shots) fs.mkdirSync(shots, { recursive: true });
 
+// the sections and their options (settings-index D1), the rows with a control that are actions or information
+const COUNTS = { look: 3, code: 49, stage: 53, listen: 9, voices: 3, video: 30, decode: 1, data: 0, advanced: 6 };
+const NOT_OPTIONS = ['set-phrases/Space of the samples', 'set-video/Texts on stage', 'set-video/Direction presets', 'set-fragments/Next number'];
+
 (async () => {
   const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--autoplay-policy=no-user-gesture-required'] });
   const ctx = await browser.newContext({ viewport: { width: 1300, height: 1100 }, acceptDownloads: true });
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
+  // Settings open on a section (settings-index): the page's gear first when it is closed
+  // the language from Settings' own keys, whatever section is open
+  const setLang = l => page.evaluate(x => document.querySelector(`#tab-impostazioni [data-set-lang="${x}"]`).click(), l);
+  const nav = async (id, pg = page) => { if (await pg.evaluate(() => document.querySelector('#tab-impostazioni').hidden)) { await pg.click('#open-settings'); await sleep(400); } await pg.click(`[data-set-nav="${id}"]`); await sleep(200); };
   await page.goto(URL); await sleep(2500);
   await page.evaluate(async () => {
     localStorage.clear();
@@ -62,9 +72,12 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
   check(await page.isVisible('[data-uitheme="hw"]') && await page.isVisible('[data-lang="it"]'), 'theme and language stay in the top bar');
 
   // radio defaults and export format
+  await nav('listen');
   await page.selectOption('#tab-impostazioni [data-radio-opt="transition"]', 'morph'); await sleep(100);
   await page.selectOption('#set-radio-look', 'sonar'); await sleep(100);
+  await nav('video');
   await page.selectOption('#set-format', 'opus'); await sleep(100);
+  await nav('listen');
   // the material source (material-generator, radio-variation 6.1): Settings keeps the default the radio starts from (6.2)
   await page.selectOption('#tab-impostazioni [data-radio-opt="material"]', 'varied'); await sleep(100);
   check((await page.evaluate(() => JSON.parse(localStorage.getItem('coding-misk-radio') || '{}').materialDefault)) === 'varied', 'the default material source is saved from the settings');
@@ -76,7 +89,7 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
   check((await page.getAttribute('.radio-ctrls .mat-source [data-material="varied"]', 'aria-pressed')) === 'true', 'the console starts from the default of the settings');
 
   // the growth shapes tried (shape-search D3): Advanced card, kept within 4 and 32, the default 8 not stored
-  await page.click('#open-settings'); await sleep(300);
+  await nav('advanced');
   check(await page.isVisible('#set-advanced #set-shape-cap') && (await page.inputValue('#set-shape-cap')) === '8', 'Growth shapes tried in Advanced, 8 by default');
   check(/growth shapes a Live coder song tries/.test(await page.innerText('#set-advanced')), 'its hint');
   const capOf = () => page.evaluate(() => localStorage.getItem('coding-misk-shape-cap'));
@@ -87,9 +100,9 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
   await page.fill('#set-shape-cap', '8'); await page.press('#set-shape-cap', 'Tab'); await sleep(150);
   check((await capOf()) === null, 'the default is not stored', String(await capOf()));
   await page.fill('#set-shape-cap', '12'); await page.press('#set-shape-cap', 'Tab'); await sleep(150);
-  await page.click('#tab-impostazioni [data-set-lang="it"]'); await sleep(300);
+  await setLang('it'); await sleep(300);
   check(/forme di crescita provate/i.test(await page.innerText('#set-advanced')) && (await page.inputValue('#set-shape-cap')) === '12', 'in Italian, the value kept');
-  await page.click('#tab-impostazioni [data-set-lang="en"]'); await sleep(300);
+  await setLang('en'); await sleep(300);
   // Try all, Keep, Random order, Long song from (shape-search D6, D7): defaults not stored, Keep and the cap follow Try all
   const ls = k => page.evaluate(x => localStorage.getItem(x), k);
   check(!(await page.isChecked('#set-shape-all')) && (await page.isDisabled('#set-shape-keep')) && (await page.inputValue('#set-shape-keep')) === 'first', 'Try all off by default, Keep first good one and disabled');
@@ -130,12 +143,13 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
   check((await ls('coding-misk-air-chooser')) === null, 'Chooser on air: the default is not stored');
   await page.evaluate(() => localStorage.setItem('coding-misk-air-chooser', '"radio-9"'));
   await page.click('#open-settings'); await sleep(300); await page.click('#open-settings'); await sleep(300);
+  check(await page.isVisible('#set-advanced'), 'the section last open shows again when Settings opens');
   check((await page.inputValue('#set-air-chooser')) === 'normal-1' && !('chooser' in (await clipRecipe())), 'an unknown stored chooser reads as Normal v1');
   await page.selectOption('#set-air-chooser', 'radio-1'); await sleep(150);
-  await page.click('#tab-impostazioni [data-set-lang="it"]'); await sleep(300);
+  await setLang('it'); await sleep(300);
   check((await page.innerText('#set-shape-count')).startsWith(`Forme di crescita disponibili: ${counts.len} (`) && (await page.$$eval('#set-air-chooser option', o => o.map(x => x.textContent))).includes('Normale v1 (attuale)') && /Scelta delle mosse in onda/i.test(await page.innerText('#set-advanced')), 'in Italian: the shapes line and the chooser');
   if (shots) await (await page.$('#set-advanced')).screenshot({ path: path.join(shots, 'advanced-it.png') });
-  await page.click('#tab-impostazioni [data-set-lang="en"]'); await sleep(300);
+  await setLang('en'); await sleep(300);
   await page.click('#open-settings'); await sleep(300);
 
   // Opus export of a short song
@@ -147,7 +161,7 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
 
   // backup: export, then import into a clean browser (the library is saved a moment after a change: wait for it)
   for (let i = 0; i < 40 && !(await page.evaluate(() => /u-short/.test(localStorage.getItem('coding-misk-library') || ''))); i++) await sleep(250);
-  await page.click('#open-settings'); await sleep(300);
+  await nav('data');
   // (the export above also saves its timeline, a JSON file, 400 ms after the audio: the backup is taken by its name)
   const [bk] = await Promise.all([page.waitForEvent('download', { predicate: d => /backup/.test(d.suggestedFilename()), timeout: 30000 }), page.click('#set-export')]);
   const file = path.join(os.tmpdir(), `coding-misk-backup-${Date.now()}.json`);
@@ -157,7 +171,7 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
   const p2 = await (await browser.newContext({ viewport: { width: 1300, height: 1100 } })).newPage();
   p2.on('pageerror', e => errors.push(e.message));
   await p2.goto(URL); await sleep(3000);
-  await p2.click('#open-settings'); await sleep(300);
+  await nav('data', p2);
   const [chooser] = await Promise.all([p2.waitForEvent('filechooser'), p2.click('#set-import')]);
   await chooser.setFiles(file);
   // the import writes the storage, then reloads the page: read it until the songs are there (a read during the reload
@@ -169,11 +183,11 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
 
   // "Include all Decode analyses" (decode-library D14): off, its tooltip, off again after a reload
   {
-    if (!(await page.isVisible('#set-decode-all'))) { await page.click('#open-settings'); await sleep(300); }
+    await nav('data');
     const tip = await page.getAttribute('label.set-dc-all', 'title'), off = !(await page.isChecked('#set-decode-all'));
     await page.check('#set-decode-all');
     await page.reload(); await sleep(2500);
-    if (!(await page.isVisible('#set-decode-all'))) { await page.click('#open-settings'); await sleep(300); }
+    await nav('data');
     check(off && /every stored Decode analysis/.test(tip) && /20 kB per minute/.test(tip) && !(await page.isChecked('#set-decode-all')), '"Include all Decode analyses": off by default, its tooltip, off again after a reload', tip);
   }
 
@@ -183,14 +197,124 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
   await Promise.all([page.waitForNavigation(), page.click('#set-reset')]); await sleep(2500);
   check(await page.evaluate(() => !localStorage.getItem('coding-misk-library') || !JSON.parse(localStorage.getItem('coding-misk-library')).tracks.some(x => x.id === 'u-short')), 'second press clears the data');
 
+  // the index of sections (settings-index), after the reset: every value at its default
+  {
+    await nav('look');
+    const idx = () => page.evaluate(() => ({ ids: [...document.querySelectorAll('[data-set-nav]')].map(b => b.dataset.setNav), counts: Object.fromEntries([...document.querySelectorAll('[data-set-nav]')].map(b => [b.dataset.setNav, [+b.dataset.count, +b.dataset.changed]])), missing: document.querySelector('.set-shell').dataset.missing, shown: [...document.querySelectorAll('[data-set-sec]')].filter(s => !s.hidden).map(s => s.dataset.setSec), current: (document.querySelector('[data-set-nav][aria-current="true"]') || {}).dataset?.setNav, unmarked: [...document.querySelectorAll('#tab-impostazioni .set-row')].filter(r => !r.dataset.opt && r.querySelector('input,select,button')).map(r => `${r.closest('.set-card').id}/${r.querySelector('.lbl').textContent}`) }));
+    await setLang('en'); await sleep(300);
+    let x = await idx();
+    check(x.ids.join() === Object.keys(COUNTS).join(), 'index: nine sections in order', x.ids.join());
+    check(Object.entries(COUNTS).every(([k, n]) => x.counts[k][0] === n && x.counts[k][1] === 0), 'index: options per section, none changed after a reset', JSON.stringify(x.counts));
+    check(!x.missing, 'every option finds its control in its section', x.missing);
+    check(JSON.stringify(x.unmarked) === JSON.stringify(NOT_OPTIONS), 'every row with a control is an option or a known action', x.unmarked.join('; '));
+    check(x.shown.join() === 'look' && x.current === 'look', 'one section shown, its index entry current', `${x.shown} ${x.current}`);
+    // a section from the index: the others hide, the focus on its heading
+    await page.click('[data-set-nav="code"]'); await sleep(250);
+    x = await idx();
+    check(x.shown.join() === 'code' && x.current === 'code' && (await page.evaluate(() => document.activeElement.id)) === 'set-title' && (await page.innerText('#set-title')) === 'Code', 'Code opens alone, its heading focused', x.shown.join());
+    check(await page.isVisible('#set-code-theme') && await page.isVisible('#set-widgets') && await page.isVisible('#set-typing') && !(await page.isVisible('#set-render')), 'Code holds the code theme, the typing and the code widgets, not the render');
+    if (shots) await page.screenshot({ path: path.join(shots, 'index-code.png') });
+    // a changed option: the counter, the mark, the header
+    await page.selectOption('#set-code-font', 'vt323'); await sleep(250);
+    x = await idx();
+    const fontRow = await page.evaluate(() => { const r = document.querySelector('#set-code-font').closest('.set-row'); return { mod: r.dataset.mod, label: r.querySelector('.lbl').textContent, after: getComputedStyle(r.querySelector('.lbl'), '::after').content }; });
+    check(x.counts.code[1] === 1 && await page.isVisible('[data-set-nav="code"] .set-badge') && (await page.innerText('[data-set-nav="code"] .set-badge')) === '1', 'the Code entry counts one changed option', JSON.stringify(x.counts.code));
+    check(fontRow.mod === '1' && fontRow.label === 'Code font' && /changed/.test(fontRow.after), 'the Code font row is marked changed, its label text unchanged', JSON.stringify(fontRow));
+    check(/49 options · 1 changed/.test(await page.innerText('#set-count')), 'the header counts options and changes', await page.innerText('#set-count'));
+    // remembered after a reload
+    await page.reload(); await sleep(2500);
+    if (await page.evaluate(() => document.querySelector('#tab-impostazioni').hidden)) { await page.click('#open-settings'); await sleep(400); }
+    x = await idx();
+    check(x.shown.join() === 'code' && x.current === 'code', 'the open section is remembered after a reload', x.shown.join());
+    // keyboard: arrows move along the index, Enter opens
+    await page.focus('[data-set-nav="code"]'); await page.keyboard.press('ArrowDown');
+    const f1 = await page.evaluate(() => document.activeElement.dataset.setNav);
+    await page.keyboard.press('End'); const f2 = await page.evaluate(() => document.activeElement.dataset.setNav);
+    await page.keyboard.press('ArrowDown'); const f3 = await page.evaluate(() => document.activeElement.dataset.setNav);
+    await page.keyboard.press('ArrowUp'); await page.keyboard.press('Enter'); await sleep(200);
+    x = await idx();
+    check(f1 === 'stage' && f2 === 'advanced' && f3 === 'look' && x.current === 'advanced', 'keyboard: arrows, End and Enter on the index', `${f1} ${f2} ${f3} ${x.current}`);
+    const ring = await page.evaluate(() => { const b = document.querySelector('[data-set-nav="look"]'); b.focus(); return getComputedStyle(b).outlineStyle; });
+    // (focus() from a script does not always count as keyboard focus: Tab into it instead)
+    await page.focus('#set-q'); await page.keyboard.press('Shift+Tab'); await page.keyboard.press('Tab'); await page.keyboard.press('Tab'); await page.keyboard.press('Tab');
+    const ring2 = await page.evaluate(() => ({ on: document.activeElement.dataset.setNav || document.activeElement.id, style: getComputedStyle(document.activeElement).outlineStyle, colour: getComputedStyle(document.activeElement).outlineColor }));
+    check(ring2.style === 'solid', 'a key of the index shows the focus ring', JSON.stringify({ ring, ring2 }));
+    // search across sections
+    await page.fill('#set-q', 'opus'); await sleep(250);
+    const res = await page.evaluate(() => ({ secs: [...document.querySelectorAll('[data-set-sec]')].filter(s => !s.hidden).map(s => s.dataset.setSec), rows: [...document.querySelectorAll('#tab-impostazioni .set-row')].filter(r => r.offsetParent).map(r => r.querySelector('.lbl').textContent), found: document.querySelector('#set-found').textContent, head: document.querySelector('.set-sec-h:not([hidden])') && [...document.querySelectorAll('[data-set-sec]')].filter(s => !s.hidden).map(s => s.querySelector('.set-sec-h').offsetParent ? s.querySelector('.set-sec-h').textContent : '') }));
+    check(res.secs.join() === 'video' && res.rows.includes('Export format') && res.head.join() === 'Video and export', 'search "opus" finds Export format under Video and export', JSON.stringify(res));
+    if (shots) await page.screenshot({ path: path.join(shots, 'index-search.png') });
+    await page.fill('#set-q', 'zzqqxx'); await sleep(200);
+    check(await page.isVisible('#set-empty'), 'a search with no match says so');
+    await page.fill('#set-q', 'widget'); await sleep(250);
+    const wid = await page.evaluate(() => ({ secs: [...document.querySelectorAll('[data-set-sec]')].filter(s => !s.hidden).map(s => s.dataset.setSec), openDet: [...document.querySelectorAll('details[data-search-open]')].length, stored: localStorage.getItem('coding-misk-cw-open') }));
+    check(wid.secs.includes('code') && wid.secs.includes('stage'), 'search "widget" finds code and stage widgets', JSON.stringify(wid));
+    await page.press('#set-q', 'Escape'); await sleep(250);
+    x = await idx();
+    const after = await page.evaluate(() => localStorage.getItem('coding-misk-cw-open'));
+    check(x.shown.join() === 'advanced' && x.current === 'advanced' && (await page.inputValue('#set-q')) === '', 'Escape clears the search and shows the open section again', x.shown.join());
+    check(after === wid.stored, 'folded parts opened by the search leave the remembered ones alone', `${wid.stored} → ${after}`);
+    // Only changed: the code font and a changed oscilloscope screen, nothing else
+    await nav('stage');
+    await page.selectOption('#set-oscilloscope [data-osc-opt="overlay"]', 'vector'); await sleep(250);
+    await page.selectOption('#set-render', 'led'); await sleep(200);
+    await page.click('#set-only-mod'); await sleep(250);
+    const only = await page.evaluate(() => [...document.querySelectorAll('#tab-impostazioni .set-row, #tab-impostazioni .cw-inst, #tab-impostazioni .cw-checks')].filter(r => r.offsetParent && !r.parentElement.closest('.set-row')).map(r => (r.querySelector('.lbl') || r).textContent.trim()));
+    check(JSON.stringify(only.sort()) === JSON.stringify(['Code font', 'Render', 'Screen']), 'Only changed: the code font, the render and the screen', JSON.stringify(only));
+    if (shots) await page.screenshot({ path: path.join(shots, 'index-only-changed.png') });
+    await page.click('#set-only-mod'); await sleep(200);
+    // Reset this section: two presses, the stage's options back, the code font and the language kept
+    check(!(await page.isDisabled('#set-reset-sec')), 'Reset this section enabled with changes');
+    await page.click('#set-reset-sec'); await sleep(200);
+    check((await page.evaluate(() => localStorage.getItem('coding-misk-oscilloscope'))) !== null, 'the first press resets nothing');
+    await page.click('#set-reset-sec'); await sleep(400);
+    const rs = await page.evaluate(() => ({ osc: localStorage.getItem('coding-misk-oscilloscope'), render: JSON.parse(localStorage.getItem('coding-misk-render') || '"normal"'), font: JSON.parse(localStorage.getItem('coding-misk-code-theme') || '{}').font, lang: document.documentElement.lang, stage: document.querySelector('[data-set-nav="stage"]').dataset.changed }));
+    check(rs.osc === null && rs.render === 'normal' && rs.font === 'vt323' && rs.lang === 'en' && rs.stage === '0' && (await page.isDisabled('#set-reset-sec')), 'two presses reset Stage only: the code font and the language kept', JSON.stringify(rs));
+    check((await page.inputValue('#set-render')) === 'normal' && (await page.inputValue('#set-oscilloscope [data-osc-opt="overlay"]')) === 'real', 'the Stage controls show their defaults');
+    await nav('data');
+    check(await page.isHidden('#set-reset-sec'), 'Data and backup has no Reset this section');
+    await nav('code'); await page.click('#set-reset-sec'); await page.click('#set-reset-sec'); await sleep(300);
+    check((await page.evaluate(() => JSON.parse(localStorage.getItem('coding-misk-code-theme') || '{}').font || 'jetbrains')) === 'jetbrains', 'Reset this section in Code: the font back to JetBrains Mono');
+    // Italian names
+    await setLang('it'); await sleep(300);
+    const itNames = await page.$$eval('[data-set-nav] .set-nav-name', b => b.map(x => x.textContent));
+    check(itNames.join('|') === 'Aspetto|Codice|Palco|Ascolto e radio|Voci|Video ed export|Decodifica|Dati e backup|Avanzate' && /Ripristina questa scheda/.test(await page.innerText('#set-reset-sec')) && (await page.getAttribute('#set-q', 'placeholder')) === 'Cerca un\'opzione…', 'the index in Italian', itNames.join('|'));
+    await setLang('en'); await sleep(300);
+    // the Guide's "Show me" opens the card's section
+    await page.click('[data-mode="lab"]'); await page.click('[data-tab="guida"]'); await sleep(400);
+    await page.click('[data-g-show="code-over"]'); await sleep(900);
+    x = await idx();
+    check(!(await page.evaluate(() => document.querySelector('#tab-impostazioni').hidden)) && x.current === 'stage' && await page.isVisible('#set-code-over'), 'the Guide\'s Show me opens Settings on the Stage section', `${x.current}`);
+    // a phone: the list first, a section in its place, Sections back
+    const ph = await (await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })).newPage();
+    ph.on('pageerror', e => errors.push(e.message));
+    await ph.goto(URL); await sleep(3000);
+    await ph.evaluate(() => localStorage.removeItem('coding-misk-settings-sec'));
+    await ph.click('#open-settings'); await sleep(400);
+    const vis = () => ph.evaluate(() => ({ list: !!document.querySelector('.set-nav').offsetParent, main: !!document.querySelector('.set-main').offsetParent, back: !!document.querySelector('#set-back').offsetParent, h: document.querySelector('[data-set-nav="voices"]').getBoundingClientRect().height, wide: document.documentElement.scrollWidth <= innerWidth }));
+    let v = await vis();
+    check(v.list && !v.main && v.h >= 44 && v.wide, 'phone: the list of sections first, entries at least 44 px, no sideways scroll', JSON.stringify(v));
+    if (shots) await ph.screenshot({ path: path.join(shots, 'index-phone-list.png') });
+    await ph.click('[data-set-nav="voices"]'); await sleep(300);
+    v = await vis();
+    check(!v.list && v.main && v.back && await ph.isVisible('#set-phrases') && v.wide, 'phone: Voices in place of the list, with Sections', JSON.stringify(v));
+    if (shots) await ph.screenshot({ path: path.join(shots, 'index-phone-voices.png') });
+    await ph.click('#set-back'); await sleep(250);
+    v = await vis();
+    check(v.list && !v.main && (await ph.evaluate(() => document.activeElement.dataset.setNav)) === 'voices', 'phone: Sections brings the list back, the focus on Voices', JSON.stringify(v));
+    await ph.fill('#set-q', 'tagline'); await sleep(250);
+    check(await ph.isVisible('#set-fragments') && !(await ph.evaluate(() => !!document.querySelector('.set-nav').offsetParent)), 'phone: search results under the field');
+    await ph.context().close();
+  }
+
   // help texts (settings-polish D3): every row has a help text as the tooltip of its label, in both languages; the two
   // languages differ; the stage widgets card names the Stage visual "Stage" in English
   {
     if (await page.evaluate(() => document.querySelector('#tab-impostazioni').hidden)) { await page.click('#open-settings'); await sleep(400); }
     const rows = () => page.evaluate(() => [...document.querySelectorAll('#tab-impostazioni .set-row')].map(r => { const l = r.querySelector('.lbl'); return { label: l ? l.textContent.trim() : '', title: l ? (l.getAttribute('title') || '').trim() : '', card: (r.closest('.set-card') || {}).id || (r.closest('.set-card') && r.closest('.set-card').querySelector('h3, h2') ? r.closest('.set-card').querySelector('h3, h2').textContent.trim() : '') }; }));
-    await page.click('#tab-impostazioni [data-set-lang="en"]'); await sleep(400);
+    await setLang('en'); await sleep(400);
     const en = await rows();
-    await page.click('#tab-impostazioni [data-set-lang="it"]'); await sleep(400);
+    await setLang('it'); await sleep(400);
     const it = await rows();
     const bare = r => !r.title || r.title === r.label;
     check(en.length > 60, 'help texts: the settings page has its rows', String(en.length));
@@ -203,7 +327,7 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
     check(it.filter(r => r.label === 'Note accese').length === 1 && it.some(r => r.label === 'Stringhe accese'), 'help texts: Lit notes and Lit tokens have different Italian labels');
     const hg = en.find(r => r.label === 'Variants apart');
     check(hg && /hi-hat/.test(hg.title) && /own row/.test(hg.title), 'help texts: "Variants apart" says what it does', hg && hg.title);
-    await page.click('#tab-impostazioni [data-set-lang="en"]'); await sleep(400);
+    await setLang('en'); await sleep(400);
     const stage = await page.evaluate(() => { const c = [...document.querySelectorAll('#tab-impostazioni .set-card')].find(x => x.querySelector('[data-sw-layer]')); return c ? { text: c.textContent, titles: [...c.querySelectorAll('[title]')].map(x => x.getAttribute('title')).join(' '), layers: [...c.querySelectorAll('[data-sw-layer]')].map(x => x.textContent.trim()) } : null; });
     check(stage && !/Palco/.test(stage.text + stage.titles) && stage.layers.join() === 'Off,Side panels,Big screen', 'English stage widgets card: Off, Side panels, Big screen (stage-app-widgets D6) and no "Palco"', stage && stage.layers.join());
     const kind = await page.evaluate(() => (document.querySelector('[data-out-kind]') || {}).title || '');

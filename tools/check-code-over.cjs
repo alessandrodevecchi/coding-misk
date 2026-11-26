@@ -130,7 +130,7 @@ const state = page => page.evaluate(() => {
     const { page, ctx, errors } = await open(browser);
     await page.locator('#track-pick').selectOption('kellerlicht'); await sleep(500);
     await page.click('#play'); await sleep(2500);
-    await page.click('#open-settings'); await sleep(1200);
+    await page.click('#open-settings'); await sleep(1200); await page.click('[data-set-nav="stage"]'); await sleep(200);
     await page.locator('#set-code-over').scrollIntoViewIfNeeded(); await sleep(800);
     const ink = await page.evaluate(() => { const c = document.querySelector('#set-co-preview'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 16) if (d[i] + d[i + 1] + d[i + 2] > 60) n++; return n; });
     check(ink > 500, 'the Code over card draws its preview', `${ink}`);

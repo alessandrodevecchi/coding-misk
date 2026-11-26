@@ -58,7 +58,8 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
   await clean();
   await page.reload(); await sleep(3000);
   const card = () => page.evaluate(() => { const c = document.querySelector('#set-beat-tracker'); return c ? { text: c.innerText, buttons: [...c.querySelectorAll('button')].map(b => b.id || `use:${b.dataset.btUse}:${b.getAttribute('aria-pressed')}`) } : null; });
-  const openSettings = async () => { if (!(await page.evaluate(() => { const t = document.querySelector('#tab-impostazioni'); return t && !t.hidden; }))) await page.click('#open-settings'); await sleep(600); };
+  // the card lives in the Decode section (settings-index)
+  const openSettings = async () => { if (!(await page.evaluate(() => { const t = document.querySelector('#tab-impostazioni'); return t && !t.hidden; }))) await page.click('#open-settings'); await sleep(600); await page.click('[data-set-nav="decode"]'); await sleep(200); };
   const stored = () => page.evaluate(async () => { const k = await (await caches.open('coding-misk-models-v1')).keys(); return { n: k.length, flag: localStorage.getItem('coding-misk-beat-this'), opt: localStorage.getItem('coding-misk-beat-this-opt') }; });
   const disclaimer = c => c && /Beat This!/.test(c.text) && /MIT/.test(c.text) && /copyright/i.test(c.text) && /huggingface\.co/.test(c.text) && /88 MB/.test(c.text) && /this device only|solo su questo dispositivo/.test(c.text);
 
