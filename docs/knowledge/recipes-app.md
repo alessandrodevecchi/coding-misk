@@ -55,9 +55,9 @@ Step by step for checks, Strudel updates, texts, settings, visuals, exports and 
 
 ### Add a setting
 
-**Files:** `src/settings/settings.js` (the row), a `coding-misk-*` key in `localStorage`, `src/settings/backup.js` (the backup must carry it), `src/i18n.js`, `src/guide.js`.
+**Files:** `src/settings/settings.js` (the row, in the card of the right section), `src/settings/sections.js` (the option: section, control selector, changed test, reset), a `coding-misk-*` key in `localStorage`, `src/settings/backup.js` (the backup must carry it), `src/i18n.js`, `src/guide.js`.
 
-**Steps:** add the row with its help text, read the value where it is used, include the key in the backup, describe it in [settings.md](settings.md).
+**Steps:** add the row with its help text in the card of the section where the person would look for it (settings-index D1), add the option to `settingOptions()` and its key to `resetSection()`, read the value where it is used, include the key in the backup, raise the section's count in `tools/check-settings.cjs` (`COUNTS`), describe it in [settings.md](settings.md).
 
 **Checks:** `node --no-warnings tools/check-backup.mjs`, `node tools/check-settings.cjs` (dev server), `npm run check:guide`.
 

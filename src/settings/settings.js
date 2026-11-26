@@ -1,5 +1,6 @@
-// The settings page (#31): appearance, audio, radio defaults and the data kept in this browser.
-// It is opened from the gear in the top bar; theme and language stay in the top bar too, for quick tests.
+// The settings page (#31): appearance, code, stage, radio, voices, video, Decode, data and advanced options, in sections
+// with an index (settings-index, #44). It is opened from the gear in the top bar; theme and language stay in the top
+// bar too, for quick tests.
 import { makeBackup, mergeBackup, backupParts } from './backup.js';
 import { DECODES_KEY, BACKUP_RECENT } from '../decode/store.js';
 import { MIXTAPES_KEY } from '../decode/mixtapes.js';
@@ -12,7 +13,8 @@ import { CODE_COLORS, REAL_SCOPES, LAYOUTS, QUALITIES, CARDS, VIDEO_DEFAULTS, SO
 import { FORMATS, MP3_RATES, formatOf } from '../export/encode.js';
 import { VIEWS as SOUL_VIEWS, VIEW_NAMES as SOUL_VIEW_NAMES } from '../soul/data.js';
 import { nextTagline } from '../video/fragments.js';
-import { DICE, REVERT, VIDEO_FILE, BIN, PLUS, LOCK } from '../icons.js';
+import { DICE, REVERT, VIDEO_FILE, BIN, PLUS, LOCK, SET_ICONS, SEARCH, CHANGED, BACK } from '../icons.js';
+import { SECTIONS, SECTION_KEY, CARD_SECTION, AW_PARAMS, settingOptions, resetSection } from './sections.js';
 import { SV_KEY, SIZE_MODES, sizeOf as svSizeOf } from '../visuals/stage-video-rules.js';
 import { OSC_KEY, oscSettings } from '../visuals/oscilloscope-rules.js';
 import { oscRows, oscHandle, oscSync, OSC_EVENT } from '../visuals/osc-controls.js';
@@ -29,8 +31,6 @@ import { SAVE, TEMP, SHARE_LEVELS, SETTINGS_DEFAULT } from '../voices/phrases.js
 import { SW_KEY, SW_OPEN, SW_LAYERS, SW_MAPPINGS, SW_COLOURS, SW_SILENT, SW_LIMITS, stageSettings } from '../visuals/stage-settings.js';
 import { CO_KEY, CO_DEFAULTS, CO_SIDES, CO_WIDTHS, CO_LITS, CO_LONG, codeOverSettings } from '../video/code-over.js';
 import { AW_KEY, APP_WIDGETS, APP_WIDGET_NAMES, appWidgetSettings, widgetFrame, widgetSize, paintWidget, widgetPalette } from '../widgets/app-widgets.js';
-import { HG_LIMITS } from '../widgets/hitgrid.js';
-import { TC_LIMITS } from '../widgets/tonecloud.js';
 import { overRoles } from '../code-themes/themes.js';
 import { AREAS, areaSettings, setArea, engineFor } from '../ai/areas.js';
 import { initialPrompts } from '../ai/generate.js';
@@ -54,31 +54,83 @@ export function createSettings({ root, t, tx, esc, store, looks, app, toast, con
   const seg = (attr, items, cur) => `<div class="langs" role="group">${items.map(([v, l]) => `<button ${attr}="${esc(v)}" aria-pressed="${v === cur}">${esc(l)}</button>`).join('')}</div>`;
   const row = (label, html, hint = '') => `<div class="set-row"><span class="lbl"${hint ? ` title="${esc(hint)}"` : ''}>${esc(label)}</span><div class="set-ctrl">${html}${hint ? `<p class="hint muted">${esc(hint)}</p>` : ''}</div></div>`;
 
+  // settings-index (#44): the page is an index of sections, one shown at a time (D3); search and "Only changed" show
+  // results from every section (D5). The state lives here; the open section is remembered
+  const S0 = { sec: SECTIONS.includes(store.get(SECTION_KEY, 'look')) ? store.get(SECTION_KEY, 'look') : 'look', view: 'index', q: '', onlyMod: false, lang: null, missing: [] };
+  const fold = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  function shell() {
+    if (S0.lang === app.lang() && root.querySelector(':scope > .set-shell')) return;
+    S0.lang = app.lang();
+    root.innerHTML = `<p class="intro">${esc(t('setIntro'))}</p>
+      <div class="set-shell" data-view="${S0.view}">
+        <nav class="set-index" aria-label="${esc(t('setSecs'))}">
+          <div class="set-tools">
+            <label class="set-search">${SEARCH}<input type="search" id="set-q" placeholder="${esc(t('setSearchPh'))}" aria-label="${esc(t('setSearch'))}" autocomplete="off" spellcheck="false" data-no-knob></label>
+            <button class="chip set-only" id="set-only-mod" aria-pressed="${S0.onlyMod}" title="${esc(t('setOnlyModTip'))}">${CHANGED}<span>${esc(t('setOnlyMod'))}</span><b class="set-only-n"></b></button>
+            <p class="set-found muted small" id="set-found" aria-live="polite"></p>
+          </div>
+          <ul class="set-nav" id="set-nav">${SECTIONS.map(id => `<li><button class="set-nav-btn" data-set-nav="${id}" title="${esc(t(`setSecHint:${id}`))}">${SET_ICONS[id]}<span class="set-nav-name">${esc(t(`setSec:${id}`))}</span><span class="set-badge" aria-hidden="true" hidden></span></button></li>`).join('')}</ul>
+        </nav>
+        <div class="set-main">
+          <div class="set-head">
+            <button class="btn small set-back" id="set-back">${BACK}<span>${esc(t('setBack'))}</span></button>
+            <div class="set-head-name"><h2 id="set-title" tabindex="-1"></h2><span class="set-count" id="set-count"></span></div>
+            <button class="btn small set-reset-sec" id="set-reset-sec" title="${esc(t('setResetSecTip'))}">${REVERT}<span>${esc(t('setResetSec'))}</span></button>
+          </div>
+          <p class="hint muted set-sec-hint" id="set-sec-hint"></p>
+          <div class="set-body" id="set-body"></div>
+          <p class="set-empty muted" id="set-empty" hidden>${esc(t('setNoResults'))}</p>
+        </div>
+      </div>`;
+    root.querySelector('#set-q').value = S0.q;
+    root.style.setProperty('--set-mod-text', JSON.stringify(t('setChanged')));
+  }
+
   function render() {
     if (root.hidden) return;
+    shell();
     const fmt = formatOf(store.get('coding-misk-export-format', 'wav')), r = app.radioSettings(), vid = { ...VIDEO_DEFAULTS, ...(store.get('coding-misk-video', {}) || {}) }, presets = store.get('coding-misk-video-presets', {}) || {}, fr = fragmentOpts(store.get('coding-misk-fragments', {}) || {}), shapeAll = store.get('coding-misk-shape-all', null) === true, counts = shapeCounts();
-    root.innerHTML = `<p class="intro">${esc(t('setIntro'))}</p>
-      <div class="set-grid">
-        <div class="card set-card"><h3>${esc(t('setLook'))}</h3>
+    // the cards in the sections' order (D2); a card's section comes from its id
+    const cards = [
+      `<div class="card set-card" id="set-look"><h3>${esc(t('setLook'))}</h3>
           ${row(t('setTheme'), seg('data-set-ui', [['neon', 'NEON'], ['hw', 'HW'], ['light', t('uiLight')]], app.ui()), t('setThemeHint'))}
           ${row(t('setUiFollow'), seg('data-set-ui-follow', [['1', t('cwYes')], ['0', t('cwNo')]], app.uiFollow() ? '1' : '0'), t('setUiFollowHint'))}
           ${row(t('setLang'), seg('data-set-lang', [['it', 'IT'], ['en', 'EN']], app.lang()), t('helpLang'))}
-          ${row(t('setRadioLook'), `<select id="set-radio-look" data-no-knob>${looks.map(([k, l]) => opt(k, store.get('coding-misk-radio-look', 'palco'), tx(l))).join('')}</select>`, t('setRadioLookHint'))}
+        </div>`,
+      `<div class="card set-card" id="set-code"><h3>${esc(t('setCodeCard'))}</h3>
+          ${codeRows()}
+          ${row(t('setTyping'), `<select id="set-typing" data-no-knob>${['slow', 'normal', 'fast'].map(k => opt(k, store.get('coding-misk-typing', 'normal'), t(`setTyping:${k}`))).join('')}</select>`, t('setTypingHint'))}
+        </div>`,
+      widgetsCard(),
+      `<div class="card set-card" id="set-stage-render"><h3>${esc(t('setStageRender'))}</h3>
           ${row(t('setRender'), `<select id="set-render" data-no-knob>${RENDERS.map(([k, l]) => opt(k, store.get('coding-misk-render', 'normal'), tx(l))).join('')}</select>`, t('setRenderHint'))}
           ${row(t('setRenderLight'), `<select id="set-render-light" data-no-knob>${['auto', 'on', 'off'].map(k => opt(k, store.get('coding-misk-render-light', 'auto'), t(`setRenderLight:${k}`))).join('')}</select>`, t('setRenderLightHint'))}
           ${row(t('setRenderDensity'), `<select id="set-render-density" data-no-knob>${DENSITIES.map(k => opt(k, densityOf(store.get(DENSITY_KEY, 'normal')), t(`setRenderDensity:${k}`))).join('')}</select>`, t('setRenderDensityHint'))}
-          ${codeRows()}
-        </div>
-        ${captionsCard()}
-        ${phrasesCard()}
-        <div class="card set-card"><h3>${esc(t('setAudio'))}</h3>
+        </div>`,
+      captionsCard(),
+      stageCard(),
+      codeOverCard(),
+      oscilloscopeCard(),
+      stageVideosCard(),
+      `<div class="card set-card" id="set-listen"><h3>${esc(t('setListen'))}</h3>
           ${row(t('setVolume'), `<span class="set-vol"><input type="range" id="set-volume" min="0" max="100" step="1" value="${app.volume()}" data-no-knob><output>${app.volume()}%</output></span>`, t('helpVolume'))}
+        </div>`,
+      `<div class="card set-card" id="set-radio"><h3>${esc(t('setRadio'))}</h3>
+          ${row(t('setRadioLook'), `<select id="set-radio-look" data-no-knob>${looks.map(([k, l]) => opt(k, store.get('coding-misk-radio-look', 'palco'), tx(l))).join('')}</select>`, t('setRadioLookHint'))}
+          ${row(t('radioTransition'), `<select data-radio-opt="transition" data-no-knob>${['artist', ...TRANSITION_KINDS].map(k => opt(k, r.transition, t(k === 'artist' ? 'byArtist' : `tx:${k}`))).join('')}</select>`, t('helpRadioTransition'))}
+          ${row(t('radioHarmony'), `<select data-radio-opt="harmony" data-no-knob>${['artist', ...HARMONY_MODES].map(k => opt(k, r.harmony, t(k === 'artist' ? 'byArtist' : `harmony:${k}`))).join('')}</select>`, t('helpRadioHarmony'))}
+          ${row(t('radioProfile'), `<select data-radio-opt="profile" data-no-knob>${['artist', 'classic', 'crescendo', 'switch'].map(k => opt(k, r.profile || 'artist', t(k === 'artist' ? 'byArtistStyle' : `profile:${k}`))).join('')}</select>`, t('radioProfileTip'))}
+          ${row(t('setScope'), `<select data-radio-opt="scope" data-no-knob>${opt('song', r.scope, t('steerScopeSong'))}${opt('session', r.scope, t('steerScopeSession'))}</select>`, t('helpRadioScope'))}
+          ${row(t('matDefault'), `<select data-radio-opt="material" data-no-knob>${['mix', 'patterns', 'varied', 'composed'].map(k => opt(k, r.material || 'mix', t(`mat:${k}`))).join('')}</select>`, t('helpRadioMaterial'))}
+        </div>`,
+      aiCard(),
+      phrasesCard(),
+      `<div class="card set-card" id="set-audio"><h3>${esc(t('setAudioExport'))}</h3>
           ${row(t('setFormat'), `<select id="set-format" data-no-knob>${FORMATS.map(f => opt(f, fmt, t(`set${f[0].toUpperCase()}${f.slice(1)}`))).join('')}</select>`, t('setFormatHint'))}
           ${fmt === 'mp3' ? row(t('setMp3Rate'), seg('data-set-mp3', MP3_RATES.map(r => [String(r), `${r} kbps`]), String(store.get('coding-misk-export-mp3', 320))), t('helpMp3')) : ''}
-          ${row(t('setTyping'), `<select id="set-typing" data-no-knob>${['slow', 'normal', 'fast'].map(k => opt(k, store.get('coding-misk-typing', 'normal'), t(`setTyping:${k}`))).join('')}</select>`, t('setTypingHint'))}
           ${row(t('setSpeed'), `<select id="set-speed" data-no-knob>${opt('fast', store.get('coding-misk-export-speed', 'fast'), t('setSpeedFast'))}${opt('real', store.get('coding-misk-export-speed', 'fast'), t('setSpeedReal'))}</select>`, t('setSpeedHint'))}
-        </div>
-        <div class="card set-card" id="set-video"><h3>${esc(t('setVideo'))}</h3>
+        </div>`,
+      `<div class="card set-card" id="set-video"><h3>${esc(t('setVideo'))}</h3>
           <figure class="vid-preview"><canvas id="set-vid-preview" width="480" height="270" aria-label="${esc(t('vidPreview'))}"></canvas><figcaption class="hint muted">${esc(t('vidPreviewHint'))}</figcaption></figure>
           ${row(t('setVidLayout'), `<select data-vid-opt="layout" data-no-knob>${LAYOUTS.map(k => opt(k, vid.layout, t(`vidLayout:${k}`))).join('')}</select>`, t(`vidLayoutHint:${vid.layout}`))}
           ${row(t('setVidQuality'), `<select data-vid-opt="quality" data-no-knob>${Object.keys(QUALITIES).map(k => opt(k, vid.quality, t(`vidQuality:${k}`))).join('')}</select>`, t('setVidQualityHint'))}
@@ -91,8 +143,8 @@ export function createSettings({ root, t, tx, esc, store, looks, app, toast, con
           ${vid.layout === 'code' && vid.soul !== 'off' && vid.soul !== 'full' ? row(t('setVidSoul'), seg('data-vid-soul', [['1', t('vidSoulShown')], ['0', t('vidSoulFolded')]], vid.soulPanel ? '1' : '0'), t('setVidSoulHint')) : ''}
           ${row(t('setCap'), `<span class="muted">${esc(t(captionSettings(store.get(CAPTIONS_KEY, null)).on && captionSettings(store.get(CAPTIONS_KEY, null)).videos ? 'capExportOn' : 'capExportOff'))} · <a href="#set-captions" data-cap-link>${esc(t('capExportLink'))}</a></span>${app.capsSkipNext ? ` <label class="rx-opt"><input type="checkbox" data-cap-skip${app.capsSkipNext() ? ' checked' : ''} data-no-knob> <span>${esc(t('capExportNone'))}</span></label>` : ''}`, t('helpVidTexts'))}
           ${row(t('setVidPreset'), `<span class="vid-presets"><select id="set-vid-preset" data-no-knob><option value="">${esc(t('vidPresetPick'))}</option>${Object.keys(presets).sort().map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('')}</select><input id="set-vid-preset-name" type="text" maxlength="40" placeholder="${esc(t('vidPresetName'))}" aria-label="${esc(t('vidPresetName'))}"><button class="btn small" id="set-vid-preset-save">${esc(t('vidPresetSave'))}</button>${Object.keys(presets).length ? `<button class="btn small danger" id="set-vid-preset-del">${esc(t('vidPresetDel'))}</button>` : ''}</span>`, t('setVidPresetHint'))}
-        </div>
-        <div class="card set-card" id="set-fragments"><h3>${esc(t('setVertical'))}</h3>
+        </div>`,
+      `<div class="card set-card" id="set-fragments"><h3>${esc(t('setVertical'))}</h3>
           <p class="muted">${esc(t('setVerticalIntro'))}</p>
           <figure class="vid-preview v"><canvas id="set-frag-preview" width="270" height="270" aria-label="${esc(t('vidPreview'))}"></canvas></figure>
           ${row(t('fragFormat'), `<select data-frag-opt="format" data-no-knob>${Object.keys(F_FORMATS).map(k => opt(k, fr.format, t(`fragFormat:${k}`))).join('')}</select>`, t('helpFragFormat'))}
@@ -115,31 +167,24 @@ export function createSettings({ root, t, tx, esc, store, looks, app, toast, con
           ${row(t('setFragGlitch'), seg('data-fb-glitch', [['1', t('fragOn')], ['0', t('fragOff')]], fr.glitch ? '1' : '0'), t('helpFragGlitch'))}
           ${row(t('setFragLength'), `<input type="number" data-frag-opt="vLength" min="5" max="180" value="${fr.vLength}" data-no-knob> s`, t('helpFragLength'))}
           <div class="actions"><button class="btn" id="set-frag-recipe">${esc(t('setFragRecipe'))}</button></div>
-        </div>
-        <div class="card set-card" id="set-live"><h3>${esc(t('setLive'))}</h3>
+        </div>`,
+      `<div class="card set-card" id="set-live"><h3>${esc(t('setLive'))}</h3>
           <p class="muted">${esc(t('setLiveIntro'))}</p>
           <div class="actions"><button class="btn primary" id="set-live-window">${esc(t('setLiveWindow'))}</button><button class="btn" id="set-live-room">${esc(t('setLiveRoom'))}</button></div>
           <p class="hint muted">${esc(t(app.liveOn && app.liveOn() ? 'setLiveOn' : 'setLiveHint'))}</p>
-        </div>
-        <div class="card set-card"><h3>${esc(t('setRadio'))}</h3>
-          ${row(t('radioTransition'), `<select data-radio-opt="transition" data-no-knob>${['artist', ...TRANSITION_KINDS].map(k => opt(k, r.transition, t(k === 'artist' ? 'byArtist' : `tx:${k}`))).join('')}</select>`, t('helpRadioTransition'))}
-          ${row(t('radioHarmony'), `<select data-radio-opt="harmony" data-no-knob>${['artist', ...HARMONY_MODES].map(k => opt(k, r.harmony, t(k === 'artist' ? 'byArtist' : `harmony:${k}`))).join('')}</select>`, t('helpRadioHarmony'))}
-          ${row(t('radioProfile'), `<select data-radio-opt="profile" data-no-knob>${['artist', 'classic', 'crescendo', 'switch'].map(k => opt(k, r.profile || 'artist', t(k === 'artist' ? 'byArtistStyle' : `profile:${k}`))).join('')}</select>`, t('radioProfileTip'))}
-          ${row(t('setScope'), `<select data-radio-opt="scope" data-no-knob>${opt('song', r.scope, t('steerScopeSong'))}${opt('session', r.scope, t('steerScopeSession'))}</select>`, t('helpRadioScope'))}
-          ${row(t('matDefault'), `<select data-radio-opt="material" data-no-knob>${['mix', 'patterns', 'varied', 'composed'].map(k => opt(k, r.material || 'mix', t(`mat:${k}`))).join('')}</select>`, t('helpRadioMaterial'))}
-        </div>
-        ${aiCard()}
-        <div class="card set-card" id="set-library"><h3>${esc(t('setLibrary'))}</h3>
+        </div>`,
+      beatTrackerCard(),
+      `<div class="card set-card" id="set-data"><h3>${esc(t('setData'))}</h3>
+          <p class="muted">${esc(t('setDataIntro'))}</p>
+          <div class="actions"><button class="btn primary" id="set-export">${esc(t('setExport'))}</button><button class="btn" id="set-import">${esc(t('setImport'))}</button><button class="btn danger" id="set-reset">${esc(t('setReset'))}</button></div>
+          <label class="rx-opt set-dc-all" title="${esc(t('setDecodeAllTip'))}"><input type="checkbox" id="set-decode-all" aria-describedby="set-decode-all-tip" data-no-knob> <span>${esc(t('setDecodeAll'))}</span></label>
+          <p class="muted small" id="set-decode-all-tip" role="tooltip">${esc(t('setDecodeAllTip'))}</p>
+        </div>`,
+      `<div class="card set-card" id="set-library"><h3>${esc(t('setLibrary'))}</h3>
           <p class="muted">${esc(t('setLibraryIntro'))}</p>
           <div class="actions">${app.hiddenSongs && app.hiddenSongs() ? `<button class="btn" id="set-show-hidden">${esc(t('setShowHidden', { n: app.hiddenSongs() }))}</button>` : `<span class="muted">${esc(t('setHiddenNone'))}</span>`}</div>
-        </div>
-        ${widgetsCard()}
-        ${codeOverCard()}
-        ${stageCard()}
-        ${stageVideosCard()}
-        ${beatTrackerCard()}
-        ${oscilloscopeCard()}
-        <div class="card set-card" id="set-advanced"><h3>${esc(t('setAdvanced'))}</h3>
+        </div>`,
+      `<div class="card set-card" id="set-advanced"><h3>${esc(t('setAdvanced'))}</h3>
           <p class="muted">${esc(t('setAdvancedIntro'))}</p>
           <p class="muted" id="set-shape-count" data-shapes="${counts.shapes}">${esc(t('setShapeCount', counts))}</p>
           ${row(t('setShapeCap'), `<input type="number" id="set-shape-cap" min="${SHAPE_CAP_MIN}" max="${SHAPE_CAP_MAX}" step="1" value="${shapeCapOf(store.get('coding-misk-shape-cap', null))}"${shapeAll ? ' disabled' : ''} data-no-knob>`, t('setShapeCapHint'))}
@@ -148,18 +193,112 @@ export function createSettings({ root, t, tx, esc, store, looks, app, toast, con
           ${row(t('setShapeRandom'), `<label class="rx-opt"><input type="checkbox" id="set-shape-random"${store.get('coding-misk-shape-random', null) === false ? '' : ' checked'} data-no-knob> <span>${esc(t('setShapeRandomOn'))}</span></label>`, t('setShapeRandomHint'))}
           ${row(t('setLongSong'), `<input type="number" id="set-long-song" min="${LONG_SONG_MIN / 60}" max="${LONG_SONG_MAX / 60}" step="1" value="${longSongOf(store.get('coding-misk-long-song', null)) / 60}" data-no-knob> min`, t('setLongSongHint'))}
           ${row(t('setAirChooser'), `<select id="set-air-chooser" data-no-knob>${Object.keys(AIR_CHOOSERS).map(id => opt(id, chooserOf(store.get('coding-misk-air-chooser', null)), chooserName(id, app.lang()))).join('')}</select>`, t('setAirChooserHint'))}
-        </div>
-        <div class="card set-card"><h3>${esc(t('setData'))}</h3>
-          <p class="muted">${esc(t('setDataIntro'))}</p>
-          <div class="actions"><button class="btn primary" id="set-export">${esc(t('setExport'))}</button><button class="btn" id="set-import">${esc(t('setImport'))}</button><button class="btn danger" id="set-reset">${esc(t('setReset'))}</button></div>
-          <label class="rx-opt set-dc-all" title="${esc(t('setDecodeAllTip'))}"><input type="checkbox" id="set-decode-all" aria-describedby="set-decode-all-tip" data-no-knob> <span>${esc(t('setDecodeAll'))}</span></label>
-          <p class="muted small" id="set-decode-all-tip" role="tooltip">${esc(t('setDecodeAllTip'))}</p>
-        </div>
-      </div>`;
+        </div>`,
+    ].filter(Boolean);
+    const bySec = Object.fromEntries(SECTIONS.map(id => [id, []]));
+    for (const html of cards) { const m = /id="([^"]+)"/.exec(html); bySec[(m && CARD_SECTION[m[1]]) || 'advanced'].push(html); }
+    root.querySelector('#set-body').innerHTML = SECTIONS.map(id => `<section class="set-sec" data-set-sec="${id}" aria-labelledby="set-sec-h-${id}"><h2 class="set-sec-h" id="set-sec-h-${id}">${SET_ICONS[id]}<span>${esc(t(`setSec:${id}`))}</span></h2><div class="set-grid">${bySec[id].join('')}</div></section>`).join('');
     if (app.videoPreview) app.videoPreview(root.querySelector('#set-vid-preview'));
     if (app.coPreview) app.coPreview(root.querySelector('#set-co-preview'));
     drawAwPreviews(); if (!awTimer) awTimer = setInterval(drawAwPreviews, 100);
     if (app.fragPreview) app.fragPreview(root.querySelector('#set-frag-preview'), () => { const x = { ...fragmentOpts(store.get('coding-misk-fragments', {}) || {}), stageRatio: app.stageRatio ? app.stageRatio() : 2.4 }; return { ...x, size: fragmentSize(x), next: store.get('coding-misk-fragment-n', 1) }; });
+    mark();
+    apply();
+  }
+
+  // the changed options (D4): every option's control marks its row (or its group) with data-opt, and data-mod when it
+  // differs from its default; the counts per section go to the index and the header
+  const UNIT = '.set-row, .cw-inst, .cw-checks';
+  const unitOf = el => el.closest('.cw-inst') || el.closest('.set-row') || el.closest('.cw-checks') || el;
+  let tally = {};
+  function mark() {
+    tally = Object.fromEntries(SECTIONS.map(id => [id, { n: 0, m: 0 }]));
+    for (const u of root.querySelectorAll('[data-opt]')) { delete u.dataset.opt; delete u.dataset.mod; }
+    const missing = [];
+    for (const o of settingOptions({ store, app })) {
+      const box = root.querySelector(`[data-set-sec="${o.sec}"]`), els = box ? box.querySelectorAll(o.sel) : [];
+      let m = false; try { m = !!o.mod(); } catch (e) { m = false; }
+      tally[o.sec].n++; if (m) tally[o.sec].m++;
+      if (!els.length && !o.cond) missing.push(o.id);
+      for (const el of els) { const u = unitOf(el); u.dataset.opt = u.dataset.opt ? `${u.dataset.opt} ${o.id}` : o.id; if (m) u.dataset.mod = '1'; }
+    }
+    S0.missing = missing;
+    // a card named like its section does not repeat the name above its rows (it shows again among results)
+    for (const sec of root.querySelectorAll('[data-set-sec]')) for (const h of sec.querySelectorAll('.set-card > h3')) h.classList.toggle('set-same', fold(h.textContent) === fold(t(`setSec:${sec.dataset.setSec}`)));
+    root.querySelector('.set-shell').dataset.missing = missing.join(' ');
+    let all = 0;
+    for (const b of root.querySelectorAll('[data-set-nav]')) {
+      const c = tally[b.dataset.setNav], badge = b.querySelector('.set-badge');
+      all += c.m; b.dataset.count = c.n; b.dataset.changed = c.m;
+      badge.textContent = c.m; badge.hidden = !c.m;
+      b.setAttribute('aria-label', `${t(`setSec:${b.dataset.setNav}`)}${c.m ? `, ${t('setNavChanged', { m: c.m })}` : ''}`);
+    }
+    const n = root.querySelector('.set-only-n'); n.textContent = all ? String(all) : ''; n.hidden = !all;
+  }
+
+  // which section, which rows show (D3, D5, D7)
+  function apply() {
+    const sh = root.querySelector('.set-shell'); if (!sh) return;
+    const words = fold(S0.q).split(/\s+/).filter(Boolean), filtering = !!words.length || S0.onlyMod;
+    sh.dataset.view = filtering ? 'results' : S0.view;
+    sh.classList.toggle('filtering', filtering);
+    for (const x of root.querySelectorAll('.set-out')) x.classList.remove('set-out');
+    for (const d of root.querySelectorAll('details[data-search-open]')) { delete d.dataset.searchOpen; d.open = false; }
+    for (const b of root.querySelectorAll('[data-set-nav]')) { if (!filtering && b.dataset.setNav === S0.sec) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); }
+    root.querySelector('#set-only-mod').setAttribute('aria-pressed', String(S0.onlyMod));
+    let found = 0;
+    for (const s of root.querySelectorAll('[data-set-sec]')) {
+      s.hidden = !filtering && s.dataset.setSec !== S0.sec;
+      if (!filtering) continue;
+      let shown = 0;
+      for (const card of s.querySelectorAll('.set-card')) {
+        const head = card.querySelector('h3'), title = fold(head ? head.textContent : '');
+        const whole = !!words.length && words.every(w => title.includes(w));
+        let any = 0;
+        const units = [...card.querySelectorAll(UNIT)].filter(u => !u.parentElement.closest(UNIT));
+        for (const u of units) {
+          const l = u.querySelector(':scope > .lbl'), sum = u.closest('details') ? u.closest('details').querySelector('summary').textContent : '';
+          // the label, its help text, the folded part's name and the choices of its control ("opus", "LED", "VT323")
+          const choices = [...u.querySelectorAll('option, button')].map(x => x.textContent).join(' ');
+          const text = fold(`${l ? `${l.textContent} ${l.title}` : u.textContent} ${sum} ${(u.querySelector('.hint') || {}).textContent || ''} ${choices}`);
+          const modOk = !S0.onlyMod || !!(u.dataset.mod || u.querySelector('[data-mod]'));
+          const ok = modOk && (whole || words.every(w => text.includes(w)));
+          if (ok) { any++; const d = u.closest('details'); if (d && !d.open) { d.dataset.searchOpen = '1'; d.open = true; } }
+          else u.classList.add('set-out');
+        }
+        for (const d of card.querySelectorAll('details')) if (d.querySelector(UNIT) && !d.querySelector(`${UNIT.split(', ').map(x => `${x}:not(.set-out)`).join(', ')}`)) d.classList.add('set-out');
+        if (!any && !(whole && !S0.onlyMod)) card.classList.add('set-out'); else shown++;
+        found += any;
+      }
+      s.hidden = !shown;
+    }
+    const sec = S0.sec, c = tally[sec] || { n: 0, m: 0 };
+    root.querySelector('#set-title').textContent = filtering ? t('setResults') : t(`setSec:${sec}`);
+    root.querySelector('#set-count').textContent = filtering ? t('setFound', { n: found }) : t('setSecCount', { n: c.n, m: c.m });
+    root.querySelector('#set-sec-hint').textContent = filtering ? '' : t(`setSecHint:${sec}`);
+    root.querySelector('#set-found').textContent = filtering ? t('setFound', { n: found }) : '';
+    root.querySelector('#set-empty').hidden = !filtering || !!found;
+    const rs = root.querySelector('#set-reset-sec');
+    rs.hidden = filtering || !c.n; rs.disabled = !c.m;
+  }
+
+  // a section opened from the index: the search and the filter cleared, the focus on its heading (D8)
+  function openSection(id, focus = true) {
+    S0.sec = id; S0.view = 'section'; S0.q = ''; S0.onlyMod = false;
+    store.set(SECTION_KEY, id);
+    const q = root.querySelector('#set-q'); if (q) q.value = '';
+    apply();
+    if (focus) { const h = root.querySelector('#set-title'); if (h) h.focus({ preventScroll: true }); }
+    const top = root.querySelector('.set-shell'); if (top && top.getBoundingClientRect().top < 0) top.scrollIntoView({ block: 'start' });
+  }
+  // a link to a control or a card (D9): its section opens; → the element, or null
+  function reveal(sel) {
+    if (root.hidden) return null;
+    render();
+    const el = root.querySelector(sel); if (!el) return null;
+    const s = el.closest('[data-set-sec]');
+    if (s) openSection(s.dataset.setSec, false);
+    return el;
   }
 
   // the AI card (ai-assistant D2, D4): per area the engine, the model and the mode; only the built-in engine for now
@@ -280,10 +419,6 @@ export function createSettings({ root, t, tx, esc, store, looks, app, toast, con
     </div>`;
   }
   // the app widgets (code-over-visual D13): each on or off, its parameters, a live preview in the code theme
-  const AW_PARAMS = {
-    hitgrid: [['rowsFrom', 'seg', ['song', 'playing']], ['steps', 'num', HG_LIMITS.steps, 1], ['bars', 'num', HG_LIMITS.bars, 1], ['names', 'seg', ['short', 'long']], ['variants', 'bool'], ['extra', 'list'], ['style', 'seg', ['auto', 'blocks', 'text']], ['trail', 'num', HG_LIMITS.trail, 1], ['size', 'num', HG_LIMITS.size, 0.05]],
-    tonecloud: [['cols', 'num', TC_LIMITS.cols, 2], ['bars', 'num', TC_LIMITS.bars, 1], ['ramp', 'text'], ['order', 'seg', ['high', 'low']], ['norm', 'seg', ['column', 'window']], ['decay', 'num', TC_LIMITS.decay, 0.05], ['spread', 'num', TC_LIMITS.spread, 0.05], ['labels', 'bool'], ['chord', 'bool'], ['from', 'list'], ['size', 'num', TC_LIMITS.size, 0.05]],
-  };
   function appWidgetsSection() {
     const A = appWidgetSettings(store.get(AW_KEY, null));
     const ctl = (w, [k, kind, lim, step]) => {
@@ -440,6 +575,16 @@ export function createSettings({ root, t, tx, esc, store, looks, app, toast, con
   const downloadBlob = (name, blob) => { const url = URL.createObjectURL(blob), a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000); };
   root.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
+    // the index (settings-index D3, D5, D6, D7)
+    if (b.dataset.setNav) return openSection(b.dataset.setNav);
+    if (b.id === 'set-back') { S0.view = 'index'; apply(); const n = root.querySelector(`[data-set-nav="${S0.sec}"]`); if (n) n.focus(); return; }
+    if (b.id === 'set-only-mod') { S0.onlyMod = !S0.onlyMod; return apply(); }
+    if (b.id === 'set-reset-sec') {
+      const n = (tally[S0.sec] || {}).m || 0; if (!n) return;
+      if (!confirmTwice(`set-reset-sec-${S0.sec}`, t('setResetSecConfirm', { name: t(`setSec:${S0.sec}`), n }))) return;
+      resetSection(S0.sec, { store, app }); bt.status = null; render(); toast(t('setResetSecDone', { n }));
+      return;
+    }
     if (b.dataset.setUi) { app.setUi(b.dataset.setUi); return render(); }
     // the built-in model's download starts from this click (the API needs a user activation)
     if (b.id === 'set-ai-download') { const en = engineFor(store, 'radio'); if (!en) return; const off = en.onProgress(() => aiStatus()); b.disabled = true; en.download(initialPrompts()).catch(() => {}).then(() => { off(); aiStatus(); }); return; }
@@ -560,9 +705,24 @@ export function createSettings({ root, t, tx, esc, store, looks, app, toast, con
   });
   // the oscilloscope's sliders: the stage follows while dragging, the card is not drawn again
   root.addEventListener('input', e => { oscHandle(e, store, 'card'); });
+  root.addEventListener('input', e => { if (e.target.id === 'set-q') { S0.q = e.target.value; apply(); } else remarkSoon(250); });
+  // a control that stores without drawing the page again still moves the marks and the counters (D4)
+  let remarkTimer = null;
+  function remarkSoon(ms = 0) { clearTimeout(remarkTimer); remarkTimer = setTimeout(() => { if (!root.hidden && root.querySelector('.set-shell')) { mark(); apply(); } }, ms); }
+  root.addEventListener('change', e => { if (e.target.id !== 'set-q') remarkSoon(); });
+  root.addEventListener('click', e => { const b = e.target.closest('button'); if (b && !b.dataset.setNav && !['set-back', 'set-only-mod', 'set-reset-sec'].includes(b.id)) remarkSoon(); });
+  // Escape clears the search; arrows, Home and End move along the index (D8)
+  root.addEventListener('keydown', e => {
+    if (e.target.id === 'set-q' && e.key === 'Escape' && (S0.q || S0.onlyMod)) { e.preventDefault(); e.stopPropagation(); S0.q = ''; e.target.value = ''; S0.onlyMod = false; apply(); return; }
+    const b = e.target.closest && e.target.closest('[data-set-nav]'); if (!b) return;
+    const all = [...root.querySelectorAll('[data-set-nav]')], i = all.indexOf(b);
+    const j = e.key === 'ArrowDown' ? i + 1 : e.key === 'ArrowUp' ? i - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? all.length - 1 : null;
+    if (j === null) return;
+    e.preventDefault(); all[(j + all.length) % all.length].focus();
+  });
   root.addEventListener('input', e => { if (e.target.id === 'set-volume') { app.setVolume(+e.target.value); e.target.nextElementSibling.textContent = `${e.target.value}%`; } });
   // the sections of the code widgets card left open
-  root.addEventListener('toggle', e => { const d = e.target; if (d.dataset && d.dataset.swSec) { const open = new Set(store.get(SW_OPEN, ['general']) || []); if (d.open) open.add(d.dataset.swSec); else open.delete(d.dataset.swSec); store.set(SW_OPEN, [...open]); return; } if (!d.dataset || !d.dataset.cwSec) return; const open = new Set(store.get(CW_OPEN, ['general']) || []); if (d.open) open.add(d.dataset.cwSec); else open.delete(d.dataset.cwSec); store.set(CW_OPEN, [...open]); }, true);
+  root.addEventListener('toggle', e => { const d = e.target; if (d.dataset && d.dataset.searchOpen) return; if (d.dataset && d.dataset.swSec) { const open = new Set(store.get(SW_OPEN, ['general']) || []); if (d.open) open.add(d.dataset.swSec); else open.delete(d.dataset.swSec); store.set(SW_OPEN, [...open]); return; } if (!d.dataset || !d.dataset.cwSec) return; const open = new Set(store.get(CW_OPEN, ['general']) || []); if (d.open) open.add(d.dataset.cwSec); else open.delete(d.dataset.cwSec); store.set(CW_OPEN, [...open]); }, true);
   root.addEventListener('change', e => {
     if (oscHandle(e, store, 'card')) return;
     if (e.target.dataset && e.target.dataset.aiApply) { setArea(store, e.target.dataset.aiApply, { apply: e.target.value }); return; }
@@ -616,5 +776,5 @@ export function createSettings({ root, t, tx, esc, store, looks, app, toast, con
     if (e.target.id === 'set-frag-n') store.set('coding-misk-fragment-n', Math.max(1, Math.round(+e.target.value || 1)));
     if (e.target.id === 'set-vid-preset' && e.target.value) { const p = (store.get('coding-misk-video-presets', {}) || {})[e.target.value]; if (p) { store.set('coding-misk-video', { ...VIDEO_DEFAULTS, ...p }); toast(t('vidPresetLoaded', { name: e.target.value })); render(); } }
   });
-  return { render, refresh: () => { phSpace = null; render(); } };
+  return { render, reveal, refresh: () => { phSpace = null; render(); } };
 }

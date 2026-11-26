@@ -83,3 +83,19 @@ export const FOLLOW = svg('0 0 16 16', '<path d="M5 3.5h8M5 12.5h8" fill="none" 
 export const AUDIO_FILE = svg('0 0 16 16', '<ellipse cx="5" cy="12" rx="2.3" ry="1.7" fill="currentColor"/><path d="M7.2 11.8V2.8l5.3 1.6v2.2l-5.3-1.6" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>', 'ico-audio-file');
 export const VIDEO_FILE = svg('0 0 16 16', '<rect x="1.8" y="4" width="8.6" height="8" rx="1.3" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M10.4 7l3.8-2.2v6.4L10.4 9z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>', 'ico-video-file');
 export const NO_SOUND = svg('0 0 16 16', '<path d="M2 6h2.6L8 3v10L4.6 10H2z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M10.5 6l4 4M14.5 6l-4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>', 'ico-no-sound');
+// the Settings index (settings-index D3, D8): one drawn icon per section, the search glass and the changed-only filter
+const line16 = (d, cls) => svg('0 0 16 16', `<path d="${d}" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>`, cls);
+export const SET_ICONS = {
+  look: line16('M8 1.8a6.2 6.2 0 1 0 0 12.4c.9 0 1.4-.6 1.4-1.3 0-.9-.8-1.2-.8-2s.6-1.3 1.5-1.3h1.6A2.6 2.6 0 0 0 14.2 7 6.2 6.2 0 0 0 8 1.8zM4.6 7.4h.1M6.6 4.6h.1M9.8 4.6h.1', 'ico-set-look'),
+  code: line16('M5.5 4.5L2 8l3.5 3.5M10.5 4.5L14 8l-3.5 3.5M9 3l-2 10', 'ico-set-code'),
+  stage: line16('M1.8 3h12.4v8H1.8zM5.5 14h5M8 11v3M4 9l2.4-3 2 2 1.6-1.6L12 9', 'ico-set-stage'),
+  listen: line16('M2.5 10V8a5.5 5.5 0 0 1 11 0v2M2.5 10h2v4h-2zM11.5 10h2v4h-2z', 'ico-set-listen'),
+  voices: line16('M8 1.8a2 2 0 0 0-2 2V8a2 2 0 0 0 4 0V3.8a2 2 0 0 0-2-2zM3.8 7.4a4.2 4.2 0 0 0 8.4 0M8 11.6v2.6M5.6 14.2h4.8', 'ico-set-voices'),
+  video: line16('M1.8 4h8.6v8H1.8zM10.4 7l3.8-2.2v6.4L10.4 9', 'ico-set-video'),
+  decode: line16('M1.5 8h1.6M4.6 5v6M7.4 3v10M10.2 6v4M13 7.2v1.6', 'ico-set-decode'),
+  data: line16('M2.5 4c0-1.1 2.5-2 5.5-2s5.5.9 5.5 2-2.5 2-5.5 2-5.5-.9-5.5-2zM2.5 4v8c0 1.1 2.5 2 5.5 2s5.5-.9 5.5-2V4M2.5 8c0 1.1 2.5 2 5.5 2s5.5-.9 5.5-2', 'ico-set-data'),
+  advanced: line16('M2.5 4h6M11.5 4h2M2.5 8h2M7.5 8h6M2.5 12h7M12.5 12h1M10 2.5v3M6 6.5v3M11 10.5v3', 'ico-set-advanced'),
+};
+export const SEARCH = line16('M7 2.5a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9zM10.3 10.3L13.5 13.5', 'ico-search');
+export const CHANGED = line16('M2.5 3.5h11L9.4 8.6v4.4l-2.8-1.4v-3z', 'ico-changed');
+export const BACK = line16('M10 3.5L5.5 8l4.5 4.5', 'ico-back');
