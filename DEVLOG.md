@@ -3885,3 +3885,7 @@ Piano in `notes/decode-round15-piano-2026-11-24.md`, risultati in `notes/decode-
 ## 2026-11-26: `check-preview` e «battuta» (`#95`)
 
 - `check-preview`: il contatore italiano ora dice «battuta n / tot» (`controls-polish`) e il controllo aspettava «bar»; aggiornati i tre controlli italiani (contatore, trascinamento, cue da fermo), 40 verdi. Nessun errore dell'app.
+
+## 2026-11-26: lucchetto centrato (`#95`)
+
+- Il lucchetto non era centrato nei bottoni piccoli (mixer, arrangiamento, tutti i temi): `.lock-ico` ha `margin-left: 4px` pensato per il testo accanto e spostava il disegno di 2 px a destra. Ora il margine è zero quando il lucchetto è solo nel bottone; misurato scarto 0 px in x e al massimo 0,18 px in y, aperto, chiuso e metà, a 1300 e 390 px, in neon, HW e light (foto in `notes/lock-icon/foto/`).
