@@ -176,18 +176,18 @@ const shot = async (page, name) => { if (shots) await page.screenshot({ path: pa
   await openSong('luci-rosse');
   await page.click('#play'); await sleep(3000);
   m1 = await main(); const bc = await bars();
-  let mm = /^bar (\d+) \/ (\d+)$/.exec(m1.bar);
-  check(mm && +mm[2] === bc.song.bars && Math.abs(+mm[1] - (Math.floor(m1.now) + 1)) <= 1 && /\d+:\d\d \/ \d+:\d\d/.test(m1.pos), 'Italian: bar n / total next to the time', `${m1.bar} · ${m1.pos} · ${bc.song.bars}`);
+  let mm = /^battuta (\d+) \/ (\d+)$/.exec(m1.bar);
+  check(mm && +mm[2] === bc.song.bars && Math.abs(+mm[1] - (Math.floor(m1.now) + 1)) <= 1 && /\d+:\d\d \/ \d+:\d\d/.test(m1.pos), 'Italian: battuta n / total next to the time', `${m1.bar} · ${m1.pos} · ${bc.song.bars}`);
   // dragging the timeline: the bar under the thumb
   await page.evaluate(() => { const el = document.getElementById('pb-seek'); el.value = 500; el.dispatchEvent(new Event('input', { bubbles: true })); });
   await sleep(200);
   m1 = await main();
-  check(m1.bar === `bar ${Math.floor(bc.song.bars / 2) + 1} / ${bc.song.bars}`, 'dragging the timeline shows the bar under the thumb', m1.bar);
+  check(m1.bar === `battuta ${Math.floor(bc.song.bars / 2) + 1} / ${bc.song.bars}`, 'dragging the timeline shows the bar under the thumb', m1.bar);
   await page.evaluate(() => { const el = document.getElementById('pb-seek'); el.dispatchEvent(new Event('change', { bubbles: true })); });
   await sleep(1500);
   await page.click('#stop').catch(() => {}); await sleep(400);
   m1 = await main(); const cue = await bars();
-  check(m1.bar === `bar ${Math.max(1, Math.floor(cue.compose.cue) + 1)} / ${cue.compose.bars}`, 'stopped in Compose: the cue bar of the song', m1.bar);
+  check(m1.bar === `battuta ${Math.max(1, Math.floor(cue.compose.cue) + 1)} / ${cue.compose.bars}`, 'stopped in Compose: the cue bar of the song', m1.bar);
   // only the preview playing: the counter keeps the cue bar
   await onePanel(bass); await page.click(btn(bass, 'pt-preview')); await sleep(2500);
   const m2 = await main();
