@@ -7,6 +7,14 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 
 ### Added
 
+- Compose: the knob of a Sweep on the filter or the high-pass and of an LFO on the filter or the pitch moves the notes already sounding while the song plays.
+- Compose: record dot on those devices (off by default) that saves the knob's gesture as the device's path, drawn under its graph with a clear button.
+- Songs: `path` value of `sweep` and `lfo` devices with a recorded gesture of offsets from the set value.
+- Code: `knob(n)` with a slider in the editor on the lines of devices with a live knob, in the page's code only.
+- Radio console: the Movement row's knob of those devices moves the notes on air while the song plays.
+- Radio: a song saved or opened in Compose keeps the knob moves made on air as stepped gestures.
+- `tools/check-knobs-in-note.cjs`, `tools/strudel-cc-list.mjs` and the pinned list `docs/strudel/strudelcc.json`.
+
 - Compose: a live graph on every rack device card that follows the device's values; movement devices show a playhead that follows the song while it plays.
 - Compose: steps of the Rhythmic gate can be opened or closed by clicking its graph.
 - Compose: movement map behind an info button on the rack, with when to pick a Gate, a Path or a Pump.
@@ -149,6 +157,7 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 
 ### Changed
 
+- «Open on strudel.cc» leaves out the live knobs, the app's code widgets and a decoded song's `vox`/`melody` lines, with one comment line saying so; «Copy code» comments the knobs out.
 - Compose: the Path card draws its path as a graph, the written line dashed and the line after Strength solid.
 - Radio console: the saved patterns panel sits under the Mixer and is hidden at first.
 - Radio console: the I key rolls a new sound in the open track card, or opens the lead track's card.

@@ -5,11 +5,21 @@
 // command, why not, a newer value replacing it); the track card's Movement row (knobs, labels, the drawn mark, at most
 // two, off with a reason, none without a movement device); no "[object Object]", "null" or "undefined" in the code
 // comments the listener's knob writes.
+// Step 6 (knobs-in-note): the live knob's `.knob(n, …)` only in the page's code and only for a Sweep on a filter or an
+// LFO on the filter or the pitch (songs without them byte for byte), knob numbers and the LFO's index, a recorded
+// gesture (validator, its path line and bmod, the 8-bus limit, recordedPath), copied code with the knobs commented and
+// the strudel.cc link without them (every call in the pinned list docs/strudel/strudelcc.json), the radio's knob moves
+// as step gestures in a saved song, the preview and a song beside the song on air.
 //   npm run check:live-knobs [-- --songs 12]
 import fs from 'node:fs';
 import { compileSong } from '../src/song/compile.js';
 import { validateSong } from '../src/song/validate.js';
-import { MOVE_DEVICES, knobOf, setKnob, moveKey, pathPoints, pathAmount, isMove } from '../src/song/movement.js';
+import { MOVE_DEVICES, knobOf, setKnob, moveKey, pathPoints, pathAmount, isMove, setLiveKnobs, liveKnobs, recordedPath, knobMovesToPaths, PATH_MAX_POINTS } from '../src/song/movement.js';
+import { copiedCode, strudelCcCode } from '../src/song/strudel-link.js';
+import { scanCalls } from './strudel-code.mjs';
+import { readList, makeList } from './strudel-cc-list.mjs';
+import { previewExpression } from '../src/player/preview.js';
+import { apart } from '../src/live/air-code.js';
 import { validateRecipe, recipeOrder } from '../src/endless/recipe.js';
 import { loadStyles } from './styles-dir.mjs';
 import { createSession } from '../src/endless/director.js';
@@ -147,6 +157,83 @@ for (let i = 0; i < SONGS * 4 && songs < SONGS; i++) {
   check(full.includes('lpdepth(1.53)') && !BAD.test(full.split('\n').filter(l => l.trim().startsWith('//')).join('\n')), `${what}: the compiled song holds the new depth`);
 }
 check(songs >= Math.min(8, SONGS), `radio songs tested (${songs})`);
+
+// ---------- step 6: knobs inside the note (knobs-in-note) ----------
+{
+  const live = sg => { setLiveKnobs(true); try { return compileSong(sg); } finally { setLiveKnobs(false); } };
+  const LIVE = { sweep: true, lfo: true, 'lfo-pitch': true, 'lfo-volume': false, pump: false, gate: false, path: false };
+  for (const [name, [dev]] of Object.entries(DEV)) {
+    const sg = song([dev]), off = compileSong(sg), on = live(sg);
+    check(!/\.knob\(/.test(off), `${name}: no knob in the code outside the page`);
+    if (LIVE[name]) check((on.match(/\.knob\(1, \{/g) || []).length >= 1 && on.replace(/\.knob\(1, \{[^{}]*\}\)/g, '') === off, `${name}: the page's code adds only .knob(1, { … }) after the device`);
+    else check(on === off, `${name}: no live bus, the page's code is the same`);
+  }
+  const pan = song([{ device: 'lfo', target: 'pan', rate: 1, depth: 0.5, shape: 'sine' }]);
+  check(live(pan) === compileSong(pan), 'an LFO on pan: no live bus (Strudel clamps it to its set swing)');
+  for (const f of ['07-pump', '11-path', '01-first-beat', '03-night-shift']) { const sg = JSON.parse(fs.readFileSync(`songs/examples/${f}.json`, 'utf8')); check(live(sg) === compileSong(sg), `${f}: no Sweep or LFO on a filter or the pitch, the page's code byte for byte`); }
+  const sway = JSON.parse(fs.readFileSync('songs/examples/09-sway.json', 'utf8'));
+  check(/lpshape\("sine"\)\.knob\(1, \{ c: 'lpdepth', da: 3240 \}\)/.test(live(sway)), '09-sway: the pad\'s LFO reads knob 1 on its depth (1.8 × 1800 Hz a unit)');
+  // an LFO with a phase: the generic LFO, named by its index on the line (a Gate's LFOs before it)
+  const ph = live(song([{ device: 'gate', pattern: 'x.x.x.x.x.x.x.x.', depth: 0.8, smooth: 0 }, { device: 'lfo', target: 'filter', rate: 0.5, depth: 0.4, shape: 'sine', phase: 0.25 }]));
+  const line = ph.split('\n').find(l => l.includes('.knob('));
+  const before = line ? (line.slice(0, line.indexOf('.knob(')).match(/\.lfo\(/g) || []).length : 0;
+  check(line && line.includes(`c: 'lfo_${before - 1}', sc: 'depth'`), `an LFO with a phase after a Gate: the knob names lfo_${before - 1}`);
+  // numbers over the whole song, in track order
+  const two = song([{ device: 'lfo', target: 'filter', rate: 0.5, depth: 0.4 }], [{ id: 'bass', type: 'bass', settings: { gain: 0.4, cutoff: 900 }, patterns: { P: { preset: 'rolling' } }, clips: [{ section: 'A', pattern: 'P' }], rack: [{ device: 'sweep', target: 'filter', from: 300, to: 3000, bars: 8 }] }]);
+  check(J(liveKnobs(two.tracks).map(k => k.n)) === '[1,2]' && /\.knob\(2, \{ c: 'lpf'/.test(live(two)), 'two devices: knobs 1 and 2 in track order');
+  // a recorded gesture
+  const gpad = { device: 'lfo', target: 'filter', rate: 0.5, depth: 0.4, shape: 'sine', path: { points: [[0, 0], [2, 0.3], [4, -0.2]], smooth: 'linear' } };
+  const gs = song([gpad]), gv = validateSong(gs), gc = compileSong(gs);
+  check(!gv.errors.length, `a gesture validates (${J(gv.errors)})`);
+  check(/\.s\("one"\)\.bus\(1\)\.dry\(0\)/.test(gc) && /lpshape\("sine"\)\.bmod\(\{ b: 1, c: 'lpdepth', da: 1800, dc: -\.12 \}\)/.test(gc), 'a gesture: its path line on bus 1 and the LFO\'s depth read from it (span .5 × 3600, from -.2)');
+  check(!/\.knob\(/.test(gc), 'a gesture in exported and copied code: no knob');
+  check(validateSong(song([{ ...gpad, path: { points: [[0, 0], [2, 1.5]] } }])).errors.some(e => /offset/.test(e.msg)), 'a gesture past the knob\'s range is an error');
+  check(validateSong(song([{ device: 'lfo', target: 'pan', rate: 1, depth: 0.5, path: { points: [[0, 0], [2, 0.3]] } }])).errors.some(e => /gesture/.test(e.msg)), 'a gesture on an LFO on pan is an error');
+  const many = song(Array.from({ length: 2 }, () => null).map(() => gpad).slice(0, 1), Array.from({ length: 8 }, (_, k) => ({ id: `p${k}`, type: 'pad', settings: { gain: 0.2 }, patterns: { P: { preset: 'pad' } }, clips: [{ section: 'A', pattern: 'P' }], rack: [{ device: 'path', target: 'volume', points: [[0, 0.2], [4, 1]] }] })));
+  check(validateSong(many).errors.some(e => /paths and recorded gestures/.test(e.msg)), 'a ninth bus (8 paths and a gesture) is an error');
+  const sweepG = song([{ device: 'sweep', target: 'filter', from: 400, to: 4000, bars: 8, curve: 'exp', repeat: 'once', path: { points: [[0, 0], [4, 3000]] } }]), sc = compileSong(sweepG);
+  check(!validateSong(sweepG).errors.length && /\.bmod\(\{ b: 1, c: 'lpf', da: \d+/.test(sc), 'a Sweep\'s gesture: the change of the filter it makes, on bus 1');
+  // recordedPath: the sixteenth, thinning, the cap, merging
+  const smp = Array.from({ length: 64 }, (_, k) => [2 + k / 16, Math.min(0.5, k / 32)]);
+  const rp = recordedPath(null, smp);
+  check(rp && rp.points[0][1] === 0 && rp.points.length < 10 && rp.smooth === 'linear', `recordedPath: a ramp and a hold thinned to ${rp && rp.points.length} points, 0 before it`);
+  const rp2 = recordedPath(rp, [[3, 0.1], [3.0625, 0.1]]);
+  check(rp2.points.every(p => p[0] < 3 || p[1] === 0.1) && rp2.points.some(p => p[0] < 3 && Math.abs(p[1] - 0.4688) < 0.01), `recordedPath: a new gesture replaces the old one from its first bar, the old one kept up to there (${J(rp2.points)})`);
+  const noisy = recordedPath(null, Array.from({ length: 2000 }, (_, k) => [k / 16, Math.sin(k) * 0.4]));
+  check(noisy.points.length <= PATH_MAX_POINTS, `recordedPath: at most ${PATH_MAX_POINTS} points (${noisy.points.length})`);
+  // the code that leaves the app
+  const pageCode = `${live(sway)}\n$: s("bd*4")._hitgrid()`;
+  const copy = copiedCode(pageCode), link = strudelCcCode(pageCode);
+  check(/\/\* \.knob\(1, \{ c: 'lpdepth', da: 3240 \}\) \*\//.test(copy) && copy.replace(/\/\* (\.knob\([^]*?\)) \*\//g, '$1').includes(live(sway).split('\n').find(l => l.includes('.knob('))), 'Copy: the knob commented out in place, uncommented it is the page\'s line');
+  check(copiedCode(copy) === copy, 'Copy twice: nothing commented twice');
+  check(!/\.knob\(|_hitgrid/.test(link) && link.startsWith('// coding-misk: knobs and app widgets removed for strudel.cc\n'), 'strudel.cc link: no knob, no app widget, one comment line first');
+  check(strudelCcCode(compileSong(JSON.parse(fs.readFileSync('songs/examples/07-pump.json', 'utf8')))) === compileSong(JSON.parse(fs.readFileSync('songs/examples/07-pump.json', 'utf8'))), 'strudel.cc link: a song with nothing to remove is unchanged, no comment');
+  const vox = 'const vox = () => silence, melody = () => silence\n$: s("bd*4")\n\n// ========== vox ==========\n$: vox("reading from track").gain(0)';
+  check(strudelCcCode(vox) === '// coding-misk: the vox and melody lines removed for strudel.cc\n$: s("bd*4")\n', `strudel.cc link: the decoded top line and its prelude left out (${J(strudelCcCode(vox))})`);
+  const pinned = new Set(readList().functions);
+  check(J(readList()) === J(makeList()), 'docs/strudel/strudelcc.json matches the catalog (node tools/strudel-cc-list.mjs)');
+  for (const [nm, code] of [['09-sway', live(sway)], ['two devices', live(two)], ['a gesture', `${live(gs)}\n$: note("c3")._tonecloud()._scope()`], ['an LFO with a phase', ph]]) {
+    const l = strudelCcCode(code), defined = new Set([...l.matchAll(/register\('(\w+)'/g)].map(m => m[1]));
+    const unknown = [...scanCalls(l)].filter(n => !pinned.has(n) && !defined.has(n));
+    check(!unknown.length, `strudel.cc link of ${nm}: every call is in the pinned list (${unknown.join(', ') || 'all'})`);
+  }
+  // the preview and a song beside the song on air
+  check(!/knob/.test(previewExpression(live(sway)) || ''), 'the pattern preview leaves the knob out');
+  check(/\.knob\(101, /.test(apart(live(sway), 'b')), 'a song beside the song on air: its knob numbers move up by 100, as its buses');
+  // the radio's knob moves into a saved song (K6)
+  const rs = song([{ device: 'lfo', target: 'filter', rate: 0.5, depth: 0.4, shape: 'sine', phase: 0 }, { device: 'pump', depth: 0.6, recover: 0.15, rate: 0.25, phase: 0 }]);
+  rs.sections[0].bars = 16;
+  rs.build = [{ at: 4, rack: { track: 'pad', device: 'lfo', target: 'filter', rate: 0.5, depth: 0.7, shape: 'sine', phase: 0 }, by: 'listener' },
+    { at: 6, rack: { track: 'pad', device: 'pump', depth: 0.9, recover: 0.15, rate: 0.25, phase: 0 }, by: 'listener' },
+    { at: 9, rack: { track: 'pad', device: 'lfo', target: 'filter', rate: 0.5, depth: 0.2, shape: 'sine', phase: 0 }, by: 'listener' },
+    { at: 10, rack: { track: 'pad', device: 'lfo', target: 'filter', rate: 1, depth: 0.2, shape: 'sine', phase: 0 }, by: 'listener' }];
+  const saved = knobMovesToPaths(rs), lfo = saved.tracks[1].rack.find(d => d.device === 'lfo');
+  check(lfo.path && J(lfo.path) === J({ points: [[0, 0], [4, 0.3], [9, -0.2]], smooth: 'step' }) && lfo.depth === 0.4, `saved radio song: the LFO's knob moves as a step gesture from its set value (${J(lfo.path)})`);
+  check(saved.build.length === 2 && saved.build[0].rack.device === 'pump' && saved.build[1].rack.rate === 1, 'saved radio song: the Pump\'s step and a step that changes more than the knob stay');
+  check(!validateSong(saved).errors.length, `saved radio song validates (${J(validateSong(saved).errors)})`);
+  check(rs.build.length === 4 && !rs.tracks[1].rack[0].path, 'the song on air is not changed');
+  check(knobMovesToPaths(song([])) && J(knobMovesToPaths(gs)) === J(gs), 'a song without the listener\'s steps stays as it is');
+}
 
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

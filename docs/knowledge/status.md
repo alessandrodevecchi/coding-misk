@@ -14,7 +14,7 @@ Before starting work, read the last entries of `DEVLOG.md` (Italian) and run `gh
 ## Open changes
 
 <!-- generated:changes -->
-OpenSpec changes not archived: 136. With open tasks: 46. All tasks ticked, waiting to be archived: 90.
+OpenSpec changes not archived: 137. With open tasks: 47. All tasks ticked, waiting to be archived: 90.
 
 | Change | Open tasks | Tasks |
 | --- | --- | --- |
@@ -36,6 +36,7 @@ OpenSpec changes not archived: 136. With open tasks: 46. All tasks ticked, waiti
 | [idiomatic-code](../../openspec/changes/idiomatic-code/tasks.md) | 2 | 8 |
 | [incremental-steering](../../openspec/changes/incremental-steering/tasks.md) | 1 | 12 |
 | [invented-styles](../../openspec/changes/invented-styles/tasks.md) | 1 | 22 |
+| [knobs-in-note](../../openspec/changes/knobs-in-note/tasks.md) | 16 | 16 |
 | [light-theme](../../openspec/changes/light-theme/tasks.md) | 1 | 13 |
 | [line-names](../../openspec/changes/line-names/tasks.md) | 2 | 14 |
 | [live-output](../../openspec/changes/live-output/tasks.md) | 5 | 9 |
