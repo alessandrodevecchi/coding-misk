@@ -13,6 +13,7 @@ Important choices, and attempts that were tried and dropped. Each line has its r
 
 | Decision | Why | Source |
 | --- | --- | --- |
+| HW check boxes are keys lit amber, radios are dots in one strip per group, both amber whatever the visual; All amber sets the accents on `body`, not `:root` (hw-checks D1-D4) | A key and a dot looked alike and a magenta tick read like an error; `:root` keeps the visual's accents for videos, stage widgets and the Neon code theme | `openspec/changes/hw-checks/design.md` |
 | Drum tones and per-hit variation are track settings (`tone`, `vary`), not idea fields, and absent means today's code (random-sound-params D1) | Every pattern of the track shares one sound, Compose part never overwrites it, and songs without them compile byte for byte | `openspec/changes/random-sound-params` |
 | Variation is relative to the track's own value, with one cap per target, merged into the control the line writes (D4) | The user's sound stays the ceiling: never louder, never brighter, one call per control | `openspec/changes/random-sound-params` |
 | Composed sound only at the session option `sound` 1, recorded by new sessions; old recipes read 0 (D6) | New draws on new streams only, so fixtures, saved sessions and the director version stay | `openspec/changes/random-sound-params` |
@@ -238,6 +239,7 @@ Important choices, and attempts that were tried and dropped. Each line has its r
 
 | Attempt | Why it was dropped | Source |
 | --- | --- | --- |
+| The radio strip drawn per row with a join measured from the row gaps (hw-checks study S2) | The dot sat 2 px off the strip's centre and on the middle of a wrapped row, and the strip ran past the last dot at 390 px; one anchored strip per group replaced it | `openspec/changes/hw-checks/design.md` D3 |
 | Generated variation as absolute values (the hand form of `idea.random`) (random-sound-params) | It can make a hat louder than its track or open a filter the user closed; a relative amount keeps the track's value as the ceiling | `openspec/changes/random-sound-params` |
 | A generated low-pass on the kick, and tone drive on clean drum tracks (random-sound-params 2.4) | The low-pass overshoots the kick's peak to the limiter; `distortvol(.5)` halves a clean row | `tools/check-sound-levels.cjs` |
 | An enum of the saved pattern names in the built-in model's answer schema (ai-assistant probe round 2) | The model picked a wrong existing name instead of the asked one ("Sunset Lead", which does not exist, became "Rolling Sub") | `openspec/changes/ai-assistant` |

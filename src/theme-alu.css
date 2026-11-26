@@ -131,7 +131,18 @@
   background-image: linear-gradient(45deg, transparent 50%, var(--ink) 50%), linear-gradient(135deg, var(--ink) 50%, transparent 50%);
   background-position: calc(100% - 13px) 55%, calc(100% - 9px) 55%; background-size: 4px 4px, 4px 4px; background-repeat: no-repeat;
 }
-:root[data-ui="alu"] input[type=checkbox], :root[data-ui="alu"] input[type=radio] { accent-color: var(--ink); }
+
+/* ---------- checks and radios (hw-checks D7): the ALU key, pressed and orange with a dark tick when on; a radio is a
+   round recess with an orange dot, the group's dots in one groove (the strip's layout is in style.css) ---------- */
+:root[data-ui="alu"] input[type=checkbox]:not(.dcl-sel) { width: 16px; height: 16px; border: 1px solid var(--ctl-line); border-radius: 4px; background: var(--alu-key); box-shadow: 0 2px 0 var(--alu-keyg) !important; transform: translateY(-1px); transition: transform .06s, background .1s; }
+:root[data-ui="alu"] input[type=checkbox]:not(.dcl-sel)::after { border-color: var(--alu-fill-ink); }
+:root[data-ui="alu"] input[type=checkbox]:not(.dcl-sel):checked { background: var(--alu-fill); border-color: var(--alu-fill-edge); transform: translateY(1px); box-shadow: 0 0 0 var(--alu-keyg) !important; }
+:root[data-ui="alu"] input[type=radio], :root[data-ui="alu"] input[type=radio]:checked { width: 14px; height: 14px; border: 1px solid var(--ctl-line); background: var(--panel2); }
+:root[data-ui="alu"] input[type=radio]::after { opacity: 1; width: 8px; height: 8px; background: transparent; }
+:root[data-ui="alu"] input[type=radio]:checked { border-color: var(--ink); background: var(--alu-key); }
+:root[data-ui="alu"] input[type=radio]:checked::after { background: var(--alu-fill); }
+:root[data-ui="alu"] :is(input[type=checkbox], input[type=radio]):hover:not(:disabled) { border-color: var(--ink); }
+:root[data-ui="alu"] .rx-group::before { background: var(--panel2); border: 1px solid var(--line); }
 
 /* ---------- sliders: a thin slot with a rectangular cap ---------- */
 :root[data-ui="alu"] input[type=range] { -webkit-appearance: none; appearance: none; background: transparent; height: 22px; accent-color: var(--ink); }

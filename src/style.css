@@ -1784,6 +1784,43 @@ input[type="checkbox"]:focus-visible, input[type="radio"]:focus-visible { outlin
 input[type="checkbox"]:disabled, input[type="radio"]:disabled { opacity: .45; cursor: default; }
 :root[data-ui="hw"] input[type="checkbox"]:checked, :root[data-ui="hw"] input[type="radio"]:checked { box-shadow: 0 0 6px color-mix(in srgb, var(--check) 55%, transparent); }
 
+/* hw-checks (#95): a check box is "on or off", a radio "one of these". The radio rows of one group sit in a .rx-group;
+   in HW and ALU one strip runs from the first dot to the last (D3). The Decode list's .dcl-sel keeps the rules above. */
+.rx-group { display: grid; gap: inherit; min-width: 0; }
+:root:is([data-ui="hw"], [data-ui="alu"]) .rx-group { --rx-col: 26px; position: relative; isolation: isolate; anchor-scope: --rx-a, --rx-b; }
+:root:is([data-ui="hw"], [data-ui="alu"]) .rx-group > .rx-opt { padding-left: calc(var(--rx-col) + 4px); }
+/* the radio stays in the row's flow, pulled into the column: centred on the column and on the row's first line */
+:root:is([data-ui="hw"], [data-ui="alu"]) .rx-group > .rx-opt > input[type="radio"] { margin: 0 4px 0 calc(var(--rx-col) / 2 - 7px - var(--rx-col) - 4px); }
+:root:is([data-ui="hw"], [data-ui="alu"]) .rx-group > .rx-opt:first-child > input[type="radio"] { anchor-name: --rx-a; }
+:root:is([data-ui="hw"], [data-ui="alu"]) .rx-group > .rx-opt:last-child > input[type="radio"] { anchor-name: --rx-b; }
+/* without anchor positioning the strip runs down the whole column */
+:root:is([data-ui="hw"], [data-ui="alu"]) .rx-group::before { content: ""; position: absolute; z-index: -1; left: 0; width: var(--rx-col); top: -3px; bottom: -3px; border-radius: calc(var(--rx-col) / 2); box-sizing: border-box; pointer-events: none; }
+@supports (anchor-name: --a) {
+  :root:is([data-ui="hw"], [data-ui="alu"]) .rx-group::before { top: calc(anchor(--rx-a top, 0px) - 6px); bottom: calc(anchor(--rx-b bottom, 0px) - 6px); left: calc(anchor(--rx-a left, 6px) - 6px); right: calc(anchor(--rx-a right, 20px) - 6px); width: auto; }
+}
+
+/* HW: lit checks and radios in the LCD amber (D4); focus keeps the accent */
+:root[data-ui="hw"] { --on: var(--lcd-fg); --on-hi: #ffe2a8; --on-deep: #c97a12; --on-glow: rgba(255, 170, 40, .55); --on-ink: #1b1306; }
+:root[data-ui="hw"] :is(input[type="checkbox"], input[type="radio"]):focus-visible { outline: 2px solid var(--a1); outline-offset: 3px; }
+:root[data-ui="hw"] :is(input[type="checkbox"], input[type="radio"]):hover:not(:disabled) { filter: brightness(1.15); }
+/* D1 key: raised when off; pressed and lit amber with a dark tick when on */
+:root[data-ui="hw"] input[type="checkbox"]:not(.dcl-sel) { width: 18px; height: 18px; vertical-align: -4px; border-radius: 3px; border: 1px solid #0b0b0d; background: linear-gradient(#4a4a51, #2c2c31); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .16), 0 2px 0 #000; transform: translateY(-1px); transition: transform .06s, background .1s, box-shadow .1s; }
+:root[data-ui="hw"] input[type="checkbox"]:not(.dcl-sel)::after { width: 8px; height: 4px; border-color: var(--on-ink); }
+:root[data-ui="hw"] input[type="checkbox"]:not(.dcl-sel):checked { border-color: #000; background: radial-gradient(circle at 50% 35%, var(--on-hi), var(--on) 58%, var(--on-deep)); transform: translateY(1px); box-shadow: inset 0 1px 2px rgba(120, 60, 0, .55), 0 0 7px var(--on-glow); }
+/* D2 lever (Settings → Appearance): a slide switch, the knob right over an amber window when on */
+:root[data-ui="hw"][data-hw-checks="levers"] input[type="checkbox"]:not(.dcl-sel) { width: 30px; height: 16px; place-content: center start; border-radius: 3px; border: 1px solid #000; background: #0c0c0e; box-shadow: inset 0 1px 3px rgba(0, 0, 0, .9), 0 1px 0 rgba(255, 255, 255, .08); transform: none; }
+:root[data-ui="hw"][data-hw-checks="levers"] input[type="checkbox"]:not(.dcl-sel)::after { opacity: 1; width: 13px; height: 12px; border: 1px solid #0b0b0d; border-radius: 2px; transform: translateX(1px); background: repeating-linear-gradient(90deg, #5e5e66 0 1px, #3a3a40 1px 3px); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .2); transition: transform .12s; }
+:root[data-ui="hw"][data-hw-checks="levers"] input[type="checkbox"]:not(.dcl-sel):checked { background: linear-gradient(90deg, var(--on) 0 46%, #0c0c0e 46%); box-shadow: inset 0 1px 3px rgba(0, 0, 0, .5), 0 0 6px var(--on-glow); transform: none; }
+:root[data-ui="hw"][data-hw-checks="levers"] input[type="checkbox"]:not(.dcl-sel):checked::after { transform: translateX(12px); }
+/* D3 radio: a round socket with a metal ring, an amber dot when chosen */
+:root[data-ui="hw"] input[type="radio"], :root[data-ui="hw"] input[type="radio"]:checked { width: 14px; height: 14px; border: 1px solid #000; background: radial-gradient(circle at 50% 40%, #08080a 55%, #1d1d21); box-shadow: 0 0 0 2px #55555d, 0 0 0 3px #101012, inset 0 2px 3px rgba(0, 0, 0, .9); }
+:root[data-ui="hw"] input[type="radio"]::after { opacity: 1; width: 6px; height: 6px; background: #2c2721; }
+:root[data-ui="hw"] input[type="radio"]:checked::after { width: 8px; height: 8px; background: radial-gradient(circle at 40% 35%, var(--on-hi), var(--on) 60%); box-shadow: 0 0 6px var(--on-glow); }
+:root[data-ui="hw"] .rx-group::before { background: #0c0c0e; box-shadow: inset 0 0 0 1px #3e3e45, inset 0 2px 4px rgba(0, 0, 0, .8); }
+/* D4 «Tutto ambra»: the page's accents amber; :root keeps the visual's, which videos, stage widgets and the Neon code
+   theme read */
+:root[data-ui="hw"][data-hw-amber] body { --a1: #ffb347; --a2: #ffd27a; }
+
 /* Patterns tab (pattern-library, #72): search and chips on top, cards with a preview, a detail panel on the right
    (stacked over the list on a phone) */
 #patterns { display: grid; gap: 12px; container-type: inline-size; }

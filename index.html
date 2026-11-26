@@ -12,7 +12,8 @@
   // light-theme, theme-alu: the light and ALU app themes before the app starts, so a reload does not flash another theme
   try { const g = k => JSON.parse(localStorage.getItem(k)), d = document.documentElement, f = g('coding-misk-ui-follow') === true, sl = matchMedia('(prefers-color-scheme: light)').matches;
     if (f ? sl : g('coding-misk-ui') === 'light') d.dataset.ui = 'light';
-    else if (g('coding-misk-ui') === 'alu') { d.dataset.ui = 'alu'; const v = g('coding-misk-ui-alu'); if (v === 'dark' || (v === 'system' && !sl)) d.dataset.alu = 'dark'; } } catch (e) {}
+    else if (g('coding-misk-ui') === 'alu') { d.dataset.ui = 'alu'; const v = g('coding-misk-ui-alu'); if (v === 'dark' || (v === 'system' && !sl)) d.dataset.alu = 'dark'; }
+    if (g('coding-misk-hw-checks') === 'levers') d.dataset.hwChecks = 'levers'; if (g('coding-misk-hw-amber') === true) d.dataset.hwAmber = ''; } catch (e) {}
 </script>
 </head>
 <body>

@@ -15,7 +15,7 @@ const shots = process.argv[2], URL = `http://localhost:${process.env.PORT || 517
 if (shots) fs.mkdirSync(shots, { recursive: true });
 
 // the sections and their options (settings-index D1), the rows with a control that are actions or information
-const COUNTS = { look: 3, code: 49, stage: 53, listen: 9, voices: 3, video: 30, decode: 1, data: 0, advanced: 6 };
+const COUNTS = { look: 5, code: 49, stage: 53, listen: 9, voices: 3, video: 30, decode: 1, data: 0, advanced: 6 };
 const NOT_OPTIONS = ['set-phrases/Space of the samples', 'set-video/Texts on stage', 'set-video/Direction presets', 'set-fragments/Next number'];
 
 (async () => {
@@ -138,6 +138,33 @@ const NOT_OPTIONS = ['set-phrases/Space of the samples', 'set-video/Texts on sta
   check(a.alu === '' && a.tone === 'light', 'ALU light from the Settings row', JSON.stringify(a));
   await page.click('#tab-impostazioni [data-set-ui="light"]'); await sleep(250);
   check((await page.$$('#tab-impostazioni [data-set-alu-tone]')).length === 0 && (await alu()).alu === '', 'another theme hides the variant row and drops data-alu');
+  // hw-checks D5: Checks (keys or levers) and All amber, two rows of Appearance only in HW, stored, on <html> before the app
+  // runs, the page's accent amber while :root keeps the visual's, Reset of the section back to Keys and No
+  {
+    const hw = () => page.evaluate(() => { const d = document.documentElement, g = k => JSON.parse(localStorage.getItem(k)); return { checks: d.dataset.hwChecks || '', amber: 'hwAmber' in d.dataset, sChecks: g('coding-misk-hw-checks'), sAmber: g('coding-misk-hw-amber'), rows: document.querySelectorAll('#tab-impostazioni [data-set-hw-checks], #tab-impostazioni [data-set-hw-amber]').length, root: getComputedStyle(d).getPropertyValue('--a1').trim(), body: getComputedStyle(document.body).getPropertyValue('--a1').trim(), w: (() => { const c = [...document.querySelectorAll('#tab-impostazioni input[type=checkbox]:not(.dcl-sel)')].find(x => x.offsetParent); return c ? c.getBoundingClientRect().width : 0; })() }; });
+    check((await hw()).rows === 0, 'HW checks: no Checks or All amber row while LIGHT is on');
+    await page.click('#tab-impostazioni [data-set-ui="hw"]'); await sleep(300);
+    let h = await hw();
+    check(h.rows === 4 && h.checks === '' && !h.amber, 'HW checks: the two rows show in HW, Keys and No by default', JSON.stringify(h));
+    await page.click('#tab-impostazioni [data-set-hw-checks="levers"]'); await sleep(150);
+    await page.click('#tab-impostazioni [data-set-hw-amber="1"]'); await sleep(250);
+    h = await hw();
+    check(h.checks === 'levers' && h.amber && h.sChecks === 'levers' && h.sAmber === true, 'HW checks: Levers and All amber stored and on <html>', JSON.stringify(h));
+    check(h.body === '#ffb347' && h.root !== '#ffb347', "HW checks: All amber turns the page accent amber, :root keeps the visual's", `${h.body} ${h.root}`);
+    const lever = await page.evaluate(() => { const c = document.createElement('input'); c.type = 'checkbox'; document.querySelector('#set-look').appendChild(c); const w = c.getBoundingClientRect().width; c.remove(); return w; });
+    check(lever === 30, 'HW checks: a check box is a 30 px lever', String(lever));
+    await page.addInitScript(() => { document.addEventListener('readystatechange', () => { if (document.readyState === 'interactive') globalThis.__hwAtParse = `${document.documentElement.dataset.hwChecks || ''} ${'hwAmber' in document.documentElement.dataset}`; }); });
+    await page.reload(); await sleep(2500);
+    check((await page.evaluate(() => globalThis.__hwAtParse)) === 'levers true', 'HW checks: a reload sets both before the app runs', await page.evaluate(() => globalThis.__hwAtParse));
+    await nav('look');
+    const marked = await page.evaluate(() => ['[data-set-hw-checks]', '[data-set-hw-amber]'].map(s => { const r = document.querySelector(`#tab-impostazioni ${s}`).closest('[data-opt]'); return !!r && r.dataset.mod === '1'; }));
+    check(marked.every(Boolean), 'HW checks: both rows marked as changed', marked.join());
+    await page.click('#set-reset-sec'); await sleep(300);
+    h = await hw();
+    if (h.checks) { await page.click('#set-reset-sec').catch(() => {}); await sleep(300); h = await hw(); }
+    check(h.checks === '' && !h.amber && h.sChecks === 'keys' && h.sAmber === false, 'HW checks: Reset of Appearance brings back Keys and No', JSON.stringify(h));
+    await page.click('#tab-impostazioni [data-set-ui="light"]').catch(() => {}); await sleep(250);
+  }
   await pickUi(page, 'alu'); await sleep(200);
   if (shots) await page.screenshot({ path: path.join(shots, 'alu-settings.png') });
   await pickUi(page, 'light'); await sleep(200);
