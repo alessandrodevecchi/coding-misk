@@ -2479,7 +2479,7 @@ summary .vt-cs-dot { margin-left: 0; }
   :root[data-ui="hw"] .track-panel .ctrls > .cgrp > .ctrl, :root[data-ui="hw"] .track-panel .ctrls > .cgrp > .ctrl:has(> select) { grid-row: auto; grid-column: 1 / -1; }
   :root[data-ui="hw"] .track-panel .ctrls > .cgrp > .ctrl > select { height: 32px; padding-block: 0; }
   /* (two menus side by side, label above, when they follow each other) */
-  :root[data-ui="hw"] .track-panel .ctrls > .cgrp > .ctrl:has(> select):is(:has(+ .ctrl > select), .ctrl:has(> select) + .ctrl) { grid-column: auto; display: flex; flex-direction: column; gap: 2px; }
+  :root[data-ui="hw"] .track-panel .ctrls > .cgrp > .ctrl:has(> select):is(:has(+ .ctrl > select), .ctrl:has(> select) + .ctrl) { grid-column: auto; display: flex; flex-direction: column; align-items: stretch; gap: 2px; }
   :root[data-ui="hw"] .track-panel .ctrls > .cgrp > .ctrl:has(> select) { display: grid; grid-template-columns: 100px minmax(0, 1fr); align-items: center; gap: 6px; width: auto; text-align: left; }
   :root[data-ui="hw"] .track-panel .ctrls > .cgrp > .ctrl:has(> input[type=range]), :root[data-ui="hw"] .track-panel .ctrls > .cgrp > .ctrl > .end:not([hidden]) { display: grid; grid-template-columns: 100px auto minmax(60px, 1fr) 60px; align-items: center; justify-items: stretch; gap: 2px 6px; text-align: left; }
   :root[data-ui="hw"] .track-panel .ctrls > .cgrp > .ctrl > .end > .row { display: contents; }
@@ -2660,3 +2660,74 @@ strong > .ico:first-child, h3 > .ico:first-child { margin-right: .35em; }
 .cm-knob { display: block; padding: 2px 0 4px 2ch; font: 11px var(--mono); color: var(--a2); }
 .cm-knob label { display: inline-flex; align-items: center; gap: 8px; }
 .cm-knob input[type=range] { width: 140px; }
+
+/* ---------- neon-compact: one control form per section in neon and light (the hardware theme keeps its own) ---------- */
+/* N1, the track panel on desktop: the grid of four stays, its order is the groups' (Sound, Voice, Filter, Colour, Space),
+   so a menu sits next to the value it changes; a menu stays on one line */
+:root:not([data-ui="hw"]) .ctrls > .cgrp > .ctrl { order: var(--g, var(--o, 0)); }
+:root:not([data-ui="hw"]) .ctrl > select { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* N2, the track panel on a phone: a group is a block under a thin line; a value is one row (label, ↗, slider, value),
+   two menus that follow each other share a row with the label above, a lone menu is label and menu on one row */
+@media (max-width: 560px) {
+  :root:not([data-ui="hw"]) .track-panel .ctrls:has(> .cgrp) { display: flex; flex-direction: column; gap: 6px; }
+  :root:not([data-ui="hw"]) .track-panel .ctrls > .cgrp { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px 10px; padding-top: 6px; border-top: 1px solid var(--line); }
+  :root:not([data-ui="hw"]) .track-panel .ctrls > .cgrp:first-child { border-top: 0; padding-top: 0; }
+  :root:not([data-ui="hw"]) .track-panel .ctrls > .cgrp > .ctrl { grid-column: 1 / -1; order: 0; }
+  :root:not([data-ui="hw"]) .track-panel .ctrls > .cgrp > .ctrl > select { height: 34px; padding-block: 0; }
+  :root:not([data-ui="hw"]) .track-panel .ctrls > .cgrp > .ctrl:has(> select) { display: grid; grid-template-columns: 96px minmax(0, 1fr); align-items: center; gap: 8px; }
+  :root:not([data-ui="hw"]) .track-panel .ctrls > .cgrp > .ctrl:has(> select):is(:has(+ .ctrl > select), .ctrl:has(> select) + .ctrl) { grid-column: auto; display: flex; flex-direction: column; align-items: stretch; gap: 2px; }
+  :root:not([data-ui="hw"]) .track-panel .ctrls > .cgrp > .ctrl:has(> input[type=range]), :root:not([data-ui="hw"]) .track-panel .ctrls > .cgrp > .ctrl > .end:not([hidden]) { display: grid; grid-template-columns: 96px auto minmax(60px, 1fr) 52px; align-items: center; gap: 2px 8px; }
+  :root:not([data-ui="hw"]) .track-panel .ctrls > .cgrp > .ctrl:has(> input[type=range]) > .row, :root:not([data-ui="hw"]) .track-panel .ctrls > .cgrp > .ctrl > .end > .row { display: contents; }
+  :root:not([data-ui="hw"]) .track-panel .ctrls > .cgrp > .ctrl:has(> input[type=range]) > .row > .lbl, :root:not([data-ui="hw"]) .track-panel .ctrls > .cgrp > .ctrl > .end > .row > .lbl { grid-column: 1; grid-row: 1; letter-spacing: .06em; }
+  :root:not([data-ui="hw"]) .track-panel .ctrls > .cgrp > .ctrl:has(> input[type=range]) > .row > :is(.ramp, .pin) { grid-column: 2; grid-row: 1; }
+  :root:not([data-ui="hw"]) .track-panel .ctrls > .cgrp > .ctrl:has(> input[type=range]) > input[type=range], :root:not([data-ui="hw"]) .track-panel .ctrls > .cgrp > .ctrl > .end > input[type=range] { grid-column: 3; grid-row: 1; min-width: 0; margin: 0; }
+  :root:not([data-ui="hw"]) .track-panel .ctrls > .cgrp > .ctrl:has(> input[type=range]) > .row > output, :root:not([data-ui="hw"]) .track-panel .ctrls > .cgrp > .ctrl > .end > .row > output { grid-column: 4; grid-row: 1; text-align: right; }
+  :root:not([data-ui="hw"]) .track-panel .ctrls > .cgrp > .ctrl:has(> input[type=range]) > .end { grid-column: 1 / -1; grid-row: 2; margin: 0; }
+}
+/* N3, lists of rows with one value each (the section view's cards, the rack's Details, the voices' Sound parts, the
+   Make rows' Energy, the pattern's Tempo): label, slider, value on one line */
+:root:not([data-ui="hw"]) :is(.scard .ctrls, .dev-args, .vs-grid, .pn-ctrls) > .ctrl:has(> input[type=range]), :root:not([data-ui="hw"]) .tp-cen { display: grid; grid-template-columns: auto minmax(60px, 1fr) 52px; align-items: center; gap: 8px; }
+:root:not([data-ui="hw"]) :is(.scard .ctrls, .dev-args, .vs-grid, .pn-ctrls) > .ctrl:has(> input[type=range]) > .row, :root:not([data-ui="hw"]) .tp-cen > .row { display: contents; }
+:root:not([data-ui="hw"]) :is(.scard .ctrls, .dev-args, .vs-grid, .pn-ctrls) > .ctrl:has(> input[type=range]) > .row > .lbl, :root:not([data-ui="hw"]) .tp-cen > .row > .lbl { grid-column: 1; grid-row: 1; white-space: nowrap; }
+:root:not([data-ui="hw"]) :is(.scard .ctrls, .dev-args, .vs-grid, .pn-ctrls) > .ctrl:has(> input[type=range]) > .row > output, :root:not([data-ui="hw"]) .tp-cen > .row > output { grid-column: 3; grid-row: 1; text-align: right; }
+:root:not([data-ui="hw"]) :is(.scard .ctrls, .dev-args, .vs-grid, .pn-ctrls) > .ctrl:has(> input[type=range]) > input[type=range], :root:not([data-ui="hw"]) .tp-cen > input[type=range] { grid-column: 2; grid-row: 1; min-width: 0; margin: 0; }
+/* (labels in a column where rows are stacked, so the sliders start at one line; :not(.cgrp) outweighs ".scard .ctrls" above) */
+:root:not([data-ui="hw"]) :is(.dev-args, .vs-grid):not(.cgrp) > .ctrl:has(> input[type=range]) { grid-template-columns: 96px minmax(60px, 1fr) 52px; }
+:root:not([data-ui="hw"]) :is(.dev-args, .vs-grid):not(.cgrp) > .ctrl:has(> input[type=range]) > .row > .lbl { white-space: normal; }
+:root:not([data-ui="hw"]) .dev-args > .ctrl:has(> select) { display: grid; grid-template-columns: 96px minmax(0, 1fr); align-items: center; gap: 8px; }
+:root:not([data-ui="hw"]) .scard .ctrls { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 4px 16px; }
+:root:not([data-ui="hw"]) .dev-args:has(> .ctrl > input[type=range]) { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 6px 18px; align-items: center; }
+:root:not([data-ui="hw"]) .vs-grid { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 6px 18px; }
+:root:not([data-ui="hw"]) :is(.tp-compose, .pn-gen) .tp-cen { flex: 1 1 150px; min-width: 150px; max-width: 260px; grid-template-columns: auto minmax(40px, 1fr) 36px; }
+:root:not([data-ui="hw"]) .pn-ctrls { align-items: center; }
+@media (max-width: 560px) {
+  :root:not([data-ui="hw"]) :is(.dev-args, .vs-grid):has(> .ctrl > input[type=range]) { grid-template-columns: minmax(0, 1fr); }
+  :root:not([data-ui="hw"]) :is(.dev-args, .vs-grid):not(.cgrp) > .ctrl:has(> input[type=range]) { grid-template-columns: 84px minmax(60px, 1fr) 52px; }
+  :root:not([data-ui="hw"]) .dev-args > .ctrl:has(> select) { grid-template-columns: 84px minmax(0, 1fr); }
+  /* N4, the rack's compact row on a phone: the small graph and the main value share the second line */
+  :root:not([data-ui="hw"]) .dev-row { grid-template-columns: 46px 52px minmax(0, 1fr) auto; grid-template-areas: "sw name name tools" "g g k k"; }
+  :root:not([data-ui="hw"]) .dev-row > .dgraph.dev-mini { grid-column: auto; grid-area: g; }
+  :root:not([data-ui="hw"]) .dev-row .dev-mini .dg-mini { width: 100px; }
+  :root:not([data-ui="hw"]) .dev-row .dev-main output { min-width: 3em; }
+  /* N5, the New song panel's Chaos, Energy and Complexity: one row each (label, die, slider, value) */
+  :root:not([data-ui="hw"]) .new-song .ctrls .ctrl:has(> input[type=range]) { display: grid; grid-template-columns: 96px auto minmax(60px, 1fr) 40px; align-items: center; gap: 8px; }
+  :root:not([data-ui="hw"]) .new-song .ctrls .ctrl:has(> input[type=range]) > .row { display: contents; }
+  :root:not([data-ui="hw"]) .new-song .ctrls .ctrl:has(> input[type=range]) > .row > .lbl { grid-column: 1; grid-row: 1; }
+  :root:not([data-ui="hw"]) .new-song .ctrls .ctrl:has(> input[type=range]) > .row > .dice { grid-column: 2; grid-row: 1; margin: 0; }
+  :root:not([data-ui="hw"]) .new-song .ctrls .ctrl:has(> input[type=range]) > .row > output { grid-column: 4; grid-row: 1; text-align: right; }
+  :root:not([data-ui="hw"]) .new-song .ctrls .ctrl:has(> input[type=range]) > input[type=range] { grid-column: 3; grid-row: 1; min-width: 0; margin: 0; }
+  :root:not([data-ui="hw"]) .new-song .ctrls.three { gap: 6px; }
+}
+/* N6, the pattern's settings on a narrow tab: two menus per row, Tempo and the beat on their own row */
+@container (max-width: 420px) {
+  :root:not([data-ui="hw"]) .pn-ctrls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  :root:not([data-ui="hw"]) .pn-ctrls > .ctrl:has(> input[type=range]), :root:not([data-ui="hw"]) .pn-ctrls > .pn-beat { grid-column: 1 / -1; }
+}
+/* N7, the track panel on desktop: each group is a light box with its name, groups side by side and wrapping; a group's
+   width starts from its number of controls (--n) so it does not depend on the longest menu choice */
+@media (min-width: 561px) {
+  :root:not([data-ui="hw"]) .track-panel .ctrls:has(> .cgrp) { display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px; }
+  :root:not([data-ui="hw"]) .track-panel .ctrls > .cgrp { display: flex; flex-wrap: wrap; align-content: flex-start; gap: 6px 12px; flex: 1 1 calc(var(--n, 1) * 128px); min-width: 0; max-width: 100%; box-sizing: border-box; padding: 4px 10px 8px; border: 1px solid color-mix(in srgb, var(--line) 85%, transparent); border-radius: 8px; background: color-mix(in srgb, var(--panel2) 55%, transparent); }
+  :root:not([data-ui="hw"]) .track-panel .ctrls > .cgrp::before { content: attr(aria-label); flex: 1 1 100%; font-size: 10px; line-height: 14px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--a2); }
+  :root:not([data-ui="hw"]) .track-panel .ctrls > .cgrp > .ctrl { flex: 1 1 108px; min-width: 104px; order: 0; }
+}
