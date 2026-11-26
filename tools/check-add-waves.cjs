@@ -49,11 +49,11 @@ const NAMES = { switch: 'Live coder', classic: 'Classic', crescendo: 'Crescendo'
       await page.reload(); await sleep(3500);
       await page.click('[data-mode="ascolta"]'); await page.click('[data-tab="radio"]'); await sleep(300);
       loaded = `${profile}:${style}`;
-    } else { await page.click('#radio-start'); await sleep(800); }
+    } else { await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(800); }
     for (const [pi, pat] of PATTERNS.entries()) {
-      if (pi) { await page.click('#radio-start'); await sleep(800); }
+      if (pi) { await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(800); }
       const seed = `waves-${profile}-${style}-${standing}-${pat}${suffix}`;
-      await page.fill('#radio-seed', seed); await page.click('#radio-start');
+      await page.fill('#radio-seed', seed); await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start')));
       if (!(await waitReady())) { console.log(`FAIL  ${seed}: the song is not ready`); runs.push({ seed, failed: true }); continue; }
       await sleep(2000);
       const s0 = await steering(), bs = await barSec(), ph = s0.phrase;

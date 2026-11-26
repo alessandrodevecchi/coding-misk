@@ -61,7 +61,7 @@ const slug = t => t.replace(/[“”]/g, '').normalize('NFD').replace(/[̀-ͯ]/g
   }
   const helper = await page.evaluate(() => fetch('/voice/status').then(r => r.ok).catch(() => false));
   await page.click('[data-mode="ascolta"]'); await page.click('[data-tab="radio"]'); await sleep(300);
-  await page.fill('#radio-seed', SEED); await page.click('#radio-start');
+  await page.fill('#radio-seed', SEED); await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start')));
   await page.evaluate(() => {
     const sch = () => document.querySelector('strudel-editor').editor.repl.scheduler;
     window.__rel = () => { const r = globalThis.codingMiskRadio.state, it = r.stream[r.onAir]; return sch().now() - it.start; };
@@ -167,7 +167,7 @@ const slug = t => t.replace(/[“”]/g, '').normalize('NFD').replace(/[̀-ͯ]/g
   // (the samples this run made, deleted again)
   if (made.length) await fetch(`${base}/voice/delete`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ files: made, protect: [] }) }).catch(() => {});
   check(!errors.length, 'no page errors', errors.slice(0, 2).join(' | '));
-  await page.click('#radio-start').catch(() => {});
+  await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))).catch(() => {});
   await browser.close();
   if (failed) { console.log(`\n${failed} failed`); process.exit(1); }
   console.log('\nall passed');

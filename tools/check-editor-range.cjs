@@ -28,11 +28,11 @@ const check = (ok, name, extra = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'}  
   });
   await page.reload(); await sleep(3500);
   await page.click('[data-mode="ascolta"]').catch(() => {}); await page.click('[data-tab="radio"]'); await sleep(300);
-  await page.fill('#radio-seed', 'cxizij'); await page.click('#radio-start');
+  await page.fill('#radio-seed', 'cxizij'); await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start')));
   const on = () => page.evaluate(() => { const r = globalThis.codingMiskRadio; return !!(r.state && document.querySelector('strudel-editor').editor.repl.scheduler.started); });
   for (let k = 0; k < 240 && !(await on()); k++) await sleep(500);
   await sleep(3000);
-  await page.click('#radio-skip'); await sleep(3000);
+  await page.click('#pb-next'); await sleep(3000);
   const st = () => page.evaluate(() => { const r = globalThis.codingMiskRadio.state, e = document.querySelector('strudel-editor').editor; return { title: r.stream[r.onAir].title, code: e.code, cyc: e.repl.scheduler.now(), started: e.repl.scheduler.started }; });
   const first = await st(), codes = new Set([first.code]);
   check(first.title === 'Miraggio', 'the second song of seed cxizij is on air', first.title);

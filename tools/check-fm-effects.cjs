@@ -92,7 +92,7 @@ async function linePeak(page, code, ms = 2400) {
       Object.defineProperty(globalThis, 'compileKabel', { configurable: true, get: () => (K.fn ? src => { const t = performance.now(); try { return K.fn(src); } finally { K.ms += performance.now() - t; K.n++; } } : undefined), set: f => { K.fn = f; } });
     });
     await page.click('[data-mode="ascolta"]'); await page.click('[data-tab="radio"]'); await sleep(300);
-    await page.fill('#radio-seed', `fm-effects-${style}`); await page.click('#radio-start'); await sleep(2500);
+    await page.fill('#radio-seed', `fm-effects-${style}`); await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(2500);
     const stack = await page.evaluate(async () => {
       const R = globalThis.codingMiskRadio, { stateAt } = await import('/src/song/build.js'), S = await import('/src/endless/steering.js');
       const it = () => R.steering, count = (song, bar) => stateAt(song, bar).song.tracks.filter(t => !t.mute && !['voice', 'spoken', 'riser'].includes(t.type)).length;

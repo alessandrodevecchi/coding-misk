@@ -3,6 +3,7 @@
 // the player plays a "window" song (the song on air and the next one, see windowSong), and the radio
 // moves the window when a song ends. The player (main.js) owns the editor and the scheduler; the radio
 // only builds playables and tells it when to start, swap or stop.
+import { phSlot } from '../player/play-here.js';
 import { createSession, OPTION_DEFAULTS, leadEntry, stylesNear, DIRECTOR_VERSION } from '../endless/director.js';
 import { TRANSITION_KINDS, HARMONY_MODES } from '../endless/artist.js';
 import { overlapOf, extraOf } from '../endless/transitions.js';
@@ -2307,9 +2308,7 @@ export function createRadio({ root, t, tx, esc, store, options, recipes, player,
       <div class="card radio-ctrls">
         <div class="onair-bar ${on && !paused ? 'on' : ''}" ${tip('tipOnAir')}><span>${esc(paused ? t('radioPaused') : on ? t('radioOnAir') : t('radioOffAir'))}</span></div>
         <div class="radio-onair">
-          <button class="btn primary radio-start" id="radio-start" aria-pressed="${on}" ${tip(on ? 'tipStop' : 'tipStart')}>${on ? iconLabel(STOP, t('radioStop')) : iconLabel(PLAY, t('radioStart'))}</button>
-          <button class="btn" id="radio-pause" ${on ? '' : 'disabled'} ${tip(paused ? 'tipResume' : 'tipPause')}>${paused ? iconLabel(PLAY, t('radioResume')) : iconLabel(PAUSE, t('radioPause'))}</button>
-          <button class="btn" id="radio-skip" ${on && !paused && !S.skipping ? '' : 'disabled'}${on && S.skipping ? ' aria-busy="true"' : ''} ${tip('tipSkip')}>${iconLabel(NEXT, t(on && S.skipping ? 'radioSkipping' : 'radioSkip'))}</button>
+          ${phSlot('radio')}
           <button class="btn" id="radio-pl" ${on && !S.limit ? '' : 'disabled'} ${tip('tipSessionPl')}>${esc(t('addToPlaylist'))}</button>
           <span class="radio-vol" ${tip('volumeAll')}><button class="btn icon" id="radio-mute" aria-label="${esc(t('mute'))}"></button><input type="range" id="radio-volume" min="0" max="100" step="1" value="${player.volume().volume}" aria-label="${esc(t('volumeAll'))}"><output id="radio-volume-out"></output></span>
         </div>
@@ -2373,8 +2372,6 @@ export function createRadio({ root, t, tx, esc, store, options, recipes, player,
 
   root.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
-    if (b.id === 'radio-start') return S ? stop() : start();
-    if (b.id === 'radio-skip') return skip();
     if (b.id === 'radio-rec') return recS ? stopRec() : startRec(player.outKind() === 'video');
     if (b.id === 'radio-video-set') return player.openVideoSettings();
     if (b.id === 'radio-export') {
@@ -2407,7 +2404,6 @@ export function createRadio({ root, t, tx, esc, store, options, recipes, player,
     }
     if (b.id === 'radio-rec-start') return recordFromStart();
     if (b.id === 'radio-mute') return player.toggleMute();
-    if (b.id === 'radio-pause') return S && S.paused !== undefined ? resume() : pause();
     if (b.id === 'radio-replay') {
       // replay the session on air from its first song, or the session of the latest song heard
       const recipe = S ? clone(S.recipe) : history[0] && history[0].recipe && clone(history[0].recipe);
@@ -2764,6 +2760,10 @@ export function createRadio({ root, t, tx, esc, store, options, recipes, player,
     playStyles(ids) { const ok = ids.filter(id => recipes.some(r => r.id === id)); if (!ok.length) return false; opts.artist = null; opts.compilation = 'off'; opts.styles = ok; saveOpts(); start(); return true; },
     // the player stopped the radio (Compose started, stop pressed)
     stopped() { if (S) { S = null; render(); } },
+    // the radio as the player bar's source (play-source): «Suona questo» starts a session with the tab's settings, the
+    // bar's Stop ends it as the tab's Stop did (a recording stops too)
+    begin() { if (!S) start(); },
+    end() { stop(); },
     get on() { return !!S; },
     // the song on air's index, cheap enough to read every few ms (measurements of the natural song change, #82)
     get onAirN() { return S ? S.onAir : -1; },

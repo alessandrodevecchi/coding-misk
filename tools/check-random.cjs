@@ -43,9 +43,9 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
   await page.click('#tab-radio [data-dice="sounds"]'); await sleep(200);
   o = await opts();
   check(typeof o.sounds === 'string' && o.sounds.length > 3, 'sounds die sets a sounds seed', o.sounds);
-  await page.click('#tab-radio #radio-start'); await sleep(2500);
+  await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(2500);
   check(await page.evaluate(() => { const r = globalThis.codingMiskRadio.state; return !!r && r.recipe.options.sounds; }), 'the radio plays with the sounds seed in its recipe');
-  await page.click('#tab-radio #radio-start'); await sleep(500);
+  await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(500);
   if (shots) await page.screenshot({ path: path.join(shots, 'radio.png') });
 
   // Artists tab

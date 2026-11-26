@@ -314,12 +314,12 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
   check(r.saved.narratorSound && r.saved.narratorSound.style === 'distant' && r.saved.voice.vocab === 'night', 'radio: Distant for the narrator and Night for the voice track, kept for the next songs', JSON.stringify({ s: r.saved.narratorSound, v: r.saved.voice.vocab }));
   if (shots) { await openParts('#radio-voices'); await shot('#radio-voices', 'radio-voci-aperto.png'); }
   // on air: a change waits for the next song, no command
-  await page.click('#radio-start'); await sleep(5000);
+  await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(5000);
   const opts0 = await page.evaluate(() => (globalThis.codingMiskRadio.state.recipe.steering || []).length);
   await page.selectOption('#radio-voice [data-vinst="preset"]', 'present'); await sleep(600);
   const air = await page.evaluate(() => ({ steering: (globalThis.codingMiskRadio.state.recipe.steering || []).length }));
   check(air.steering === opts0 && /next song/.test(await toastText()), 'on air: a voice change applies from the next song, no command on the song on air', await toastText());
-  await page.click('#radio-start'); await sleep(800);
+  await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(800);
   // a saved Mai, an old Custom profile with the narrator off
   await page.evaluate(() => { const o = JSON.parse(localStorage.getItem('coding-misk-radio') || '{}'); localStorage.setItem('coding-misk-radio', JSON.stringify({ ...o, voice: { presence: 'never', phrases: '2-3' }, voices: undefined, profile: 'custom', custom: { base: 'switch', controls: { narrator: false } } })); });
   await page.reload(); await sleep(3000); await page.click('[data-mode="ascolta"]'); await page.click('[data-tab="radio"]'); await sleep(800);
@@ -364,11 +364,11 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
   await page.evaluate(() => localStorage.setItem('coding-misk-voice-folds', JSON.stringify({ 'radio-spoken-phrases': true, 'radio-spoken-sound': true })));
   await page.selectOption('#radio-voice [data-vinst="presence"]', 'always'); await sleep(500);
   if (shots) await shot('#radio-voices', 'radio-voci-sempre-it.png');
-  await page.click('#radio-start'); await sleep(4000);
+  await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(4000);
   const con = await page.evaluate(() => ({ rows: [...document.querySelectorAll('#radio-steer .sv-row > .lbl')].map(x => x.textContent).join(), group: (document.querySelector('#radio-steer .steer-voice > .lbl') || {}).textContent }));
   check(con.group === 'Voce' && con.rows === 'Voce: narratore,Voce: traccia,Aggiungi frase', 'Italian console: the Voce group with Voce: narratore, Voce: traccia and Aggiungi frase', JSON.stringify(con));
   if (shots) { await page.evaluate(() => document.querySelector('#radio-steer .steer-voice').scrollIntoView({ block: 'center' })); await shot('#radio-steer .steer-voice', 'console-voce-it.png'); }
-  await page.click('#radio-start'); await sleep(800);
+  await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(800);
   await page.selectOption('#radio-voice [data-vinst="presence"]', 'style'); await sleep(300);
   // (real-voices, last: an English-only speaker chosen in Italian stays in the song)
   await open('kellerlicht'); await live('crescendo');

@@ -229,7 +229,7 @@ const check = (ok, name, extra = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'}  
   await page.click('#stop'); await sleep(300);
   // in the radio the version is cropped to the song on air
   await page.click('[data-mode="ascolta"]'); await page.click('[data-tab="radio"]'); await sleep(300);
-  await page.click('#radio-start'); await sleep(2500);
+  await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(2500);
   // the radio: a takeover in the middle of an edit of the song on air completes the edit (takeover-pending-edit)
   await toEnd();
   m = await midEdit();
@@ -248,7 +248,7 @@ const check = (ok, name, extra = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'}  
   const lib2 = await page.evaluate(() => JSON.parse(localStorage.getItem('coding-misk-library')).codeSongs);
   const rv = lib2[lib2.length - 1];
   check(rv && !/Before \d/.test(rv.code.match(/const SECTIONS = .*/)[0]) && /<1!/.test(rv.code), 'a radio version keeps only the song on air', rv && rv.code.match(/const SECTIONS = .*/)[0].slice(0, 80));
-  await page.click('#radio-start'); await sleep(300);
+  await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(300);
   check(!(await st()).hand, 'stop ends the hand mode');
 
   // a takeover during the listening pause of the Live coder typist (takeover-pending-edit D2): the typing of the next

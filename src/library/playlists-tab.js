@@ -2,7 +2,8 @@
 // remove, play from a song, export and import. The store and the queue live in playlists.js.
 import { FAV_ID, exportPlaylist, importPlaylist } from './playlists.js';
 import { downloadJson, pickJsonFiles } from './library.js';
-import { iconLabel, PLAY, STAR_FULL as STAR, EXPORT } from '../icons.js'; // controls-polish (P1)
+import { PLAY, STAR_FULL as STAR, EXPORT } from '../icons.js'; // controls-polish (P1)
+import { phSlot } from '../player/play-here.js';
 
 // songs(): the library as [{ id, title, kind, seconds }]; play(listId, ids, startId): start a playlist;
 // userSong(id): the user's song with that id or null; addSongs(list): add imported user songs to the library, returns a map old → new id
@@ -45,7 +46,7 @@ export function createPlaylistsTab({ root, t, esc, clock, playlists, songs, play
             ${cur.id === FAV_ID ? `<h3>${STAR} ${esc(name(cur))}</h3>` : `<input class="pl-name" id="pl-name" value="${esc(cur.name)}" aria-label="${esc(t('plRename'))}" data-no-knob>`}
             <span class="muted">${esc(t('plSongs', { n: cur.songs.length, time: clock(length(cur, map)) }))}</span>
             <span class="pl-head-acts">
-              <button class="btn primary" id="pl-play"${cur.songs.some(id => map.has(id)) ? '' : ' disabled'}>${iconLabel(PLAY, t('plPlay'))}</button>
+              ${phSlot('playlist')}
               <button class="btn" id="pl-export">${esc(t('plExport'))}</button>
               ${cur.id === FAV_ID ? '' : `<button class="btn danger" id="pl-delete">${esc(t('plDelete'))}</button>`}
             </span>
@@ -61,7 +62,6 @@ export function createPlaylistsTab({ root, t, esc, clock, playlists, songs, play
     const cur = playlists.get(open);
     if (b.dataset.plOpen) { open = b.dataset.plOpen; render(); return; }
     if (b.id === 'pl-new') { const l = playlists.create(t('newPlaylist')); open = l.id; changed(); const f = root.querySelector('#pl-name'); if (f) { f.focus(); f.select(); } return; }
-    if (b.id === 'pl-play') return play(cur.id, cur.songs.slice());
     if (b.dataset.plFrom !== undefined) return play(cur.id, cur.songs.slice(), cur.songs[+b.dataset.plFrom]);
     if (b.dataset.plUp !== undefined) { const i = +b.dataset.plUp; playlists.move(cur.id, i, i - 1); return changed(); }
     if (b.dataset.plDown !== undefined) { const i = +b.dataset.plDown; playlists.move(cur.id, i, i + 1); return changed(); }
@@ -98,5 +98,7 @@ export function createPlaylistsTab({ root, t, esc, clock, playlists, songs, play
   });
   root.addEventListener('dragend', () => { drag = null; root.querySelectorAll('.pl-row').forEach(x => x.classList.remove('dragging', 'over')); });
 
-  return { render, openList: id => { open = id; render(); } };
+  return { render, openList: id => { open = id; render(); },
+    // the open playlist, the Playlists tab's object (play-source D3)
+    get current() { const l = playlists.get(open) || playlists.all[0]; return l ? { id: l.id, name: name(l), songs: l.songs } : null; } };
 }

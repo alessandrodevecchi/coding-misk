@@ -181,7 +181,7 @@ const LAB = new Set(['artisti', 'stili', 'generi', 'suoni', 'voci', 'pattern', '
         const hud = await page.evaluate(() => { const el = document.getElementById('looks'); const c = getComputedStyle(el).color; return c; });
         check(/^rgb\((2[0-9]{2}), (2[0-9]{2}), (2[0-9]{2})\)/.test(hud), `${tag}: look menu light on the stage`, hud);
       }
-      if (s.play) await page.evaluate(() => { const r = globalThis.codingMiskRadio; if (r && r.on) document.getElementById('radio-start').click(); const st = document.getElementById('stop'); if (st) st.click(); });
+      if (s.play) await page.evaluate(() => { const r = globalThis.codingMiskRadio; if (r && r.on) r.end(); const st = document.getElementById('stop'); if (st) st.click(); });
     }
     check(!errors.length, `no page errors @${width}`, errors.slice(0, 3).join(' | '));
     await ctx.close();

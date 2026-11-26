@@ -75,7 +75,7 @@ const worst = [];
     await page.evaluate(p => { localStorage.clear(); localStorage.setItem('coding-misk-lang', 'en'); localStorage.setItem('coding-misk-phrase-settings', JSON.stringify({ save: 'always' })); localStorage.setItem('coding-misk-radio', JSON.stringify({ styles: ['pure-trance'], chaos: 0.3, energy: 0.5, complexity: 0.5, talk: 0.5, artist: null, transition: 'cut', harmony: 'compatible', scope: 'song', profile: p, compilation: 'off', voice: { presence: 'always' } })); }, profile);
     await page.reload(); await sleep(3500);
     await page.click('[data-mode="ascolta"]'); await page.click('[data-tab="radio"]'); await sleep(300);
-    await page.fill('#radio-seed', 'typed-b'); await page.click('#radio-start');
+    await page.fill('#radio-seed', 'typed-b'); await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start')));
     for (let k = 0; k < 240; k++) { if (await page.evaluate(() => { const s = globalThis.codingMiskRadio.state, it = s && s.stream[s.onAir]; return !!it && !it.growing && (it.grown || it.profile === 'classic'); })) break; await sleep(250); }
     await sleep(3000);
     // the page alone, nothing typed: the same three seconds, for comparison (reported, not checked)
@@ -143,7 +143,7 @@ const worst = [];
         report(name, LABEL.undo, m, t0);
       }
     }
-    await page.click('#radio-start').catch(() => {});
+    await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))).catch(() => {});
     await sleep(500);
   }
   check(!errors.length, 'no page errors', errors.slice(0, 2).join(' | '));
