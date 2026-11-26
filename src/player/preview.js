@@ -46,7 +46,7 @@ export function previewExpression(code, { orbit = PREVIEW_ORBIT, analyze = null 
     .replace(/\.(mask|velocity)\(section\d+\)/g, '')
     .replace(/section\d+\.mul\(([^()]*)\)/g, '$1')
     .replace(/\bsection\d+\b/g, 'pure(1)')
-    .replace(/\.bmod\(\{[^{}]*\}\)/g, '').replace(/\.mul\(postgain\([^()]*\)\)/g, '')
+    .replace(/\.bmod\(\{[^{}]*\}\)/g, '').replace(/\.knob\(\d+(?:, \{[^{}]*\})?\)/g, '').replace(/\.mul\(postgain\([^()]*\)\)/g, '')
     .replace(/\.orbit\([^()]*\)/g, '') + `.orbit(${orbit})`;
   // (a Path's bus line and its bmod calls stay out: its points follow the song's bars, not the loop, and its bus is the
   // song's; the moved line plays at the path's base)

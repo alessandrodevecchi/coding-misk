@@ -9,7 +9,7 @@ import { TRANSITION_KINDS, HARMONY_MODES } from '../endless/artist.js';
 import { overlapOf, extraOf } from '../endless/transitions.js';
 import { steerSong, sayAir, applyBar, whyNot, COMMANDS, VARY_TYPES, varyTracks, songCurves, densityMax, extendIndex, extendSeconds, INSTRUMENTS, RECOMMENDED, TRACK_CAP, RISER_BARS, RISER_SOUNDS, instrumentOf, lockedIds, moreWarning, partHas, fitsAir, unfitReason, patternPart, TREATMENTS, KEY_MOVES, keyTo, SESSION_KINDS, biasSong } from '../endless/steering.js';
 import { stateAt } from '../song/build.js';
-import { MOVE_DEVICES } from '../song/movement.js';
+import { MOVE_DEVICES, liveKnobs, liveMap, knobOf, isMove, moveKey, movesOf, sweepOffsetAt, knobMovesToPaths } from '../song/movement.js';
 import { windowSong } from '../endless/join.js';
 import { combosRecord } from '../voices/combos.js';
 import { withMine, withCombos, sessionItems, recipeOptionsAt, howOf, GROWTH_ON_AIR, growsOnAir, waypointsOnAir, airChooserOf, holdsGrown, extraStylesOf } from '../endless/items.js';
@@ -72,7 +72,7 @@ export function usableRecipes(list) {
 // keepArtist(artist): saves a random artist among the listener's, returns its id (#50)
 // invent(seed, { genre, base }): a new invented style (invented-styles); keepStyle(recipe): saves it among the user's, → id
 // userPatterns(): the user's saved patterns as the director reads them (pattern-library): they join a song where they fit
-export function createRadio({ root, t, tx, esc, store, options, recipes, player, toast, getLang, artists = () => [], face = () => '', keepArtist = () => null, invent = null, keepStyle = null, userPatterns = () => [], onPatternUsed = () => {}, reloadSamples = async () => {}, voiceFiles = () => ({}), mine = () => null, onTyped = () => {}, onSampleMade = () => {}, typedSaved = () => true, saveTyped = () => {}, openSettings = () => {}, savePattern = null }) {
+export function createRadio({ liveBus = null, root, t, tx, esc, store, options, recipes, player, toast, getLang, artists = () => [], face = () => '', keepArtist = () => null, invent = null, keepStyle = null, userPatterns = () => [], onPatternUsed = () => {}, reloadSamples = async () => {}, voiceFiles = () => ({}), mine = () => null, onTyped = () => {}, onSampleMade = () => {}, typedSaved = () => true, saveTyped = () => {}, openSettings = () => {}, savePattern = null }) {
   const ids = recipes.map(r => r.id);
   // the options of how the next songs are made (new-song-panel D1): read, migrated and saved by the shared store under
   // coding-misk-radio, as before; the New song panel of Compose keeps its own values in a second instance
@@ -2410,10 +2410,11 @@ export function createRadio({ root, t, tx, esc, store, options, recipes, player,
       if (recipe) start({ recipe });
       return;
     }
-    if (b.id === 'radio-save' && S) return player.saveSong(songOut(S.stream[S.onAir]));
-    if (b.id === 'radio-open' && S) { const sg = songOut(S.stream[S.onAir]); stop(); return player.openSong(sg); }
-    if (b.dataset.histSave) return player.saveSong(history[+b.dataset.histSave].song);
-    if (b.dataset.histOpen) { const sg = history[+b.dataset.histOpen].song; stop(); return player.openSong(sg); }
+    // (the knob moves made on air become the devices' step gestures in the copy saved or opened, knobs-in-note K6)
+    if (b.id === 'radio-save' && S) return player.saveSong(knobMovesToPaths(songOut(S.stream[S.onAir])));
+    if (b.id === 'radio-open' && S) { const sg = knobMovesToPaths(songOut(S.stream[S.onAir])); stop(); return player.openSong(sg); }
+    if (b.dataset.histSave) return player.saveSong(knobMovesToPaths(history[+b.dataset.histSave].song));
+    if (b.dataset.histOpen) { const sg = knobMovesToPaths(history[+b.dataset.histOpen].song); stop(); return player.openSong(sg); }
     // the song controls (new-song-panel D2): the shared rules; the radio draws again, tells what applies from the next
     // song, and redraws when a style ends a compilation
     { const wasComp = opts.compilation !== 'off', r = songControlEvent(ctl, b, 'click');
@@ -2649,10 +2650,28 @@ export function createRadio({ root, t, tx, esc, store, options, recipes, player,
   function knobSend(el) {
     clearTimeout(knobTimer); if (knobHeld !== Infinity) knobHeld = 0;
     if (el.isConnected) command({ kind: 'knob', track: el.dataset.cardKnob, dev: el.dataset.dev, value: +el.value });
+    knobLive(el, true);
+  }
+  // knobs-in-note K1 (task 1.4): while the song plays on air, the hand's offset on the knob's live bus moves the notes
+  // already sounding; the value itself reaches the song as the knob command on the next bar, where the new notes read a
+  // fresh bus (released: the flip waits for that bar). Never recorded as a gesture (D8): the radio writes no path.
+  function knobLive(el, released) {
+    if (!liveBus || !S || S.paused !== undefined) return;
+    const it = S.stream[S.onAir], song = it && it.song;
+    if (!song || !Array.isArray(song.tracks)) return;
+    // (the knob numbers of the code on air: the song's tracks as they are on the bar playing, devices added by steps too)
+    const tracks = stateAt(song, Math.max(0, Math.floor(relNow()))).song.tracks || [];
+    const ti = tracks.findIndex(x => x.id === el.dataset.cardKnob), e = liveKnobs(tracks).find(k => k.track === ti && k.key === el.dataset.dev);
+    if (!e) return;
+    if (released) { liveBus.release(e.n, Math.floor(nowBar()) + 1); return; }
+    const tr = knobTrack(it, el.dataset.cardKnob), d = tr && (tr.rack || []).find(x => isMove(x) && x.on !== false && moveKey(x) === el.dataset.dev), lm = d && liveMap(d);
+    if (!lm) return;
+    const dv = +el.value - knobOf(d).value;
+    liveBus.set(e.n, lm.sweep ? sweepOffsetAt(movesOf([d])[0], relNow(), (tr.clips || []).map(c => c.start).filter(Number.isFinite), dv) / lm.da : dv);
   }
   root.addEventListener('input', e => {
     // (a knob being turned: its value shown, the console not drawn again until it is let go)
-    if (e.target.dataset.cardKnob) { if (knobHeld !== Infinity) knobHeld = performance.now(); const o = e.target.closest('.tc-knob').querySelector('.tc-knob-v'), [, target] = e.target.dataset.dev.split('|'), spec = MOVE_DEVICES[e.target.dataset.dev.split('|')[0]]; const v = knobText({ arg: spec ? spec.knob : '', value: +e.target.value }, target); if (o) o.textContent = v; e.target.setAttribute('aria-valuetext', v); if (spec) setGraphArg(e.target.closest('.tc-knob').querySelector('.dgraph'), spec.knob, +e.target.value); clearTimeout(knobTimer); const el = e.target; knobTimer = setTimeout(() => knobSend(el), 400); return; }
+    if (e.target.dataset.cardKnob) { if (knobHeld !== Infinity) knobHeld = performance.now(); const o = e.target.closest('.tc-knob').querySelector('.tc-knob-v'), [, target] = e.target.dataset.dev.split('|'), spec = MOVE_DEVICES[e.target.dataset.dev.split('|')[0]]; const v = knobText({ arg: spec ? spec.knob : '', value: +e.target.value }, target); if (o) o.textContent = v; e.target.setAttribute('aria-valuetext', v); if (spec) setGraphArg(e.target.closest('.tc-knob').querySelector('.dgraph'), spec.knob, +e.target.value); clearTimeout(knobTimer); const el = e.target; knobLive(el, false); knobTimer = setTimeout(() => knobSend(el), 400); return; }
     const k = e.target.dataset.opt;
     if (k || (e.target.type === 'range' && e.target.dataset.vsound)) songControlEvent(ctl, e.target, 'input');
     if (e.target.id === 'radio-seed') seedField = e.target.value.trim();

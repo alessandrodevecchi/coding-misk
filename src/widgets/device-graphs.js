@@ -85,7 +85,7 @@ const MOVE = {
     const last = pts.length ? pts[pts.length - 1][0] : 0, win = Math.max(1, ctx.bars || Math.ceil(last) + 4);
     const fm = FREQ(a.target) ? hz : a.target === 'pan' ? (v => (v < 0.45 ? `${w('left')} ${Math.round((0.5 - v) * 200)}` : v > 0.55 ? `${w('right')} ${Math.round((v - 0.5) * 200)}` : w('centre'))) : pc;
     const lo = Math.min(p0, q0), hi = Math.max(p1, q1);
-    return { win, lo, hi, tag: targetName('path', a.target), f: x => pathAt(pts, x, a.smooth), ghost: Number(a.amount ?? 1) !== 1 ? x => pathAt(raw, x, a.smooth) : null,
+    return { win, lo, hi, tag: a.tag || targetName('path', a.target), f: x => pathAt(pts, x, a.smooth), ghost: Number(a.amount ?? 1) !== 1 ? x => pathAt(raw, x, a.smooth) : null,
       points: pts, ticks: Array.from({ length: Math.floor(win / 4) + 1 }, (_, i) => i * 4),
       xl: [[0, '1'], ...(win >= 32 ? [[Math.round(win / 2), String(Math.round(win / 2) + 1)]] : []), [win, w('end')]], yl: [fm(hi), fm(lo)],
       head: pos => Math.min(pos, win) };
@@ -213,7 +213,8 @@ const BEFORE = { degrade: () => Array.from({ length: 8 }, (_, i) => [i * 2, [2, 
 export function graphModel(dev, ctx = {}) {
   const name = dev && dev.device, spec = DEVICES[name];
   if (!spec) return null;
-  const a = deviceArgs(dev);
+  // (a recorded gesture's curve, knobs-in-note K3, is a path with a tag of its own)
+  const a = dev.tag ? { ...deviceArgs(dev), tag: dev.tag } : deviceArgs(dev);
   if (MOVE[name]) return { kind: 'time', ...MOVE[name](a, ctx) };
   if (name === 'tremolo') return { kind: 'time', win: 1, lo: 0, hi: 1, ticks: sixteenths(16), f: x => 1 - a.depth * WAVE.sine(x * a.rate - 0.25), xl: [[0, '1'], [1, `${a.rate} ${w('perBar')}`]], yl: [w('loud'), w('soft')], head: pos => frac(pos) };
   if (NOTES[name]) return { kind: 'steps', rows: [[w('before'), (BEFORE[name] || (() => BASE))(a)], [w('after'), NOTES[name](a, ctx)]] };
@@ -272,7 +273,8 @@ export function graphSvg(m, size = 'card', { width = null, label = '', pos = 0 }
 
 // the graph of a rack entry as a host element's HTML (the radio's mini graphs, Compose's cards)
 export const graphData = (dev, ctx = {}) => JSON.stringify({ dev, ctx });
-const labelOf = dev => { const spec = DEVICES[dev.device]; return `${w('graph')}: ${spec ? tx(spec.label) : dev.device}`; };
+// (a recorded gesture's curve is drawn as a path with its own tag and label, knobs-in-note K3)
+const labelOf = dev => { const spec = DEVICES[dev.device]; return `${w('graph')}: ${dev.label || (spec ? tx(spec.label) : dev.device)}`; };
 export function graphHtml(dev, ctx = {}, size = 'mini', extra = '') {
   const m = graphModel(dev, ctx);
   if (!m) return '';
