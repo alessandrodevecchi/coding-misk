@@ -1365,7 +1365,7 @@ button.tag-chip:hover { border-color: var(--ink); color: var(--ink); }
 
 /* settings page (#31) */
 .set-gear { min-width: var(--ctl-m); }
-.menu-btn { font-size: 18px; min-width: var(--ctl-m); padding-inline: 10px; gap: 0; } /* the gear's size (header-menu D2) */
+.menu-btn { min-width: var(--ctl-m); padding-inline: 10px; gap: 0; } /* the gear's size (header-menu D2, controls-polish heights) */
 .menu-btn::before { content: "\200b"; width: 0; }
 .set-gear[aria-pressed="true"] { color: var(--a1); border-color: var(--a1); }
 .set-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
