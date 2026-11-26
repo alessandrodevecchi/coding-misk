@@ -152,7 +152,7 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 
 ### Changed
 
-- Neon and light themes: the track panel follows the groups by meaning, and on a phone each value is one row with its label, slider and value; section cards, rack details, the voices' sound parts, the New song panel and the Patterns tab use one line per value.
+- Neon and light themes: the track panel shows its groups by meaning (Sound, Voice, Filter, Colour, Space) as named boxes on desktop, and on a phone each value is one row with its label, slider and value; section cards, rack details, the voices' sound parts, the New song panel and the Patterns tab use one line per value.
 - Hardware theme: a lone knob sits beside its label and amber display, with less space around it.
 - Hardware theme: knobs are 40 px on a phone, as in the compact rack row.
 - Hardware theme: the Radio's Chaos, Energy and Complexity show the knob beside the display instead of under it.

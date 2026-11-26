@@ -18,3 +18,9 @@ Branch `feat/95-neon-compact` from `feat/95-hw-compact`.
 - [x] 3.1 Run `check-light-theme` (neon, light, hw), `test-hardware-theme`, `check-device-graphs`, `check-live-knobs`, `check-new-song`, `check-fm-lab --no-levels`, `check-steering --many`, `check-voices`, `npm run build`.
 - [x] 3.2 Pictures per section, neon before | neon after | hardware, heights, in `notes/ui-analisi-2026-11-26/foto/neon-impl/` and the page in `notes/ui-analisi-2026-11-26/neon-impl/pagina/`.
 - [x] 3.3 `docs/DESIGN-SYSTEM.md`, DEVLOG, CHANGELOG.
+
+## 4. Round 2: visual groups on desktop (N7)
+
+- [x] 4.1 Group name and size in the markup (`role="group"`, `aria-label`, `--n`), the `ctrlGrp:*` strings in both languages.
+- [x] 4.2 Group boxes above 560 px in neon and light.
+- [x] 4.3 Pictures and page again; `check-light-theme` (neon, light), `test-hardware-theme`, `check-new-song`, `npm run build`.

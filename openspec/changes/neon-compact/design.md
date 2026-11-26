@@ -18,8 +18,8 @@ The hardware theme's R1 holds as it is; the other rules are read for sliders.
 
 | Section | Controls | Desktop (1300 px) | Phone (390 px) | Why |
 | --- | --- | --- | --- | --- |
-| Compose track panel: drums, bass, arp, hook, pad, guitar, texture, riser (N1, N2) | source menus, 1-8 values | grid of four kept, in the groups' order; menus on one line | groups under a thin line; values one row each; two menus per row, a lone menu beside its label | R1, S1, S2. Desktop is already short; the grouped order puts Filter movement next to Filter. On a phone the list is long and the rows halve it. |
-| Compose track panel: voice and spoken | style, speaker, 8 values | the same; the speaker menu on one line (was four lines) | the same | R1, S1, S2 |
+| Compose track panel: drums, bass, arp, hook, pad, guitar, texture, riser (N1, N2, N7) | source menus, 1-8 values | each group a light box with its name, groups side by side and wrapping (N7); menus on one line | groups under a thin line; values one row each; two menus per row, a lone menu beside its label | R1, S1, S2. Desktop is already short; the grouped order puts Filter movement next to Filter. On a phone the list is long and the rows halve it. |
+| Compose track panel: voice and spoken | style, speaker, 8 values | the same boxes; the speaker menu on one line (was four lines) | the same | R1, S1, S2 |
 | Section view cards (N3) | up to three values per track, a list of cards | label, slider, value on one line, three per line | one per line | S1: a list of rows |
 | Rack, compact row (N4) | switch, name, small graph, main value, tools | unchanged (one line) | the graph and the main value share the second line | S1, S3: the graph had a line to itself with 170 px empty beside it |
 | Rack, Details (N3) | a device's other values | label, slider, value rows, two columns when they fit | one column | S1 |
@@ -35,9 +35,13 @@ The hardware theme's R1 holds as it is; the other rules are read for sliders.
 | Settings, oscilloscope panel | rows with an explanation each | unchanged | unchanged | S3: the label sits beside its control and its note |
 | FM lab, Decode, player bar | one value in a row, track rows, a bar | unchanged | unchanged | S3 |
 
+## N7. Visual groups on desktop (round 2)
+
+The owner saw round 1 on 2026-11-26: sizes were even and the panel shorter, but on desktop the controls read as one block, with no sign of which belong together, while the hardware theme and neon on a phone show the groups. Above 560 px each `.cgrp` is now a box: a 1 px `--line` border, a faint `--panel2` fill, 8 px radius, its name in small capitals in `--a2` (the visual's accent, like the rest of the UI) and 8 px between boxes. A box starts at 128 px per control (`--n`, set in the markup) and grows to fill its line, so small groups share a line (Colour and Space, Sound and Filter on a pad) and a box never takes its width from the longest menu choice. The name is the group's `aria-label` (`role="group"`), so a screen reader hears it too. Cost: the Hook panel is 289 px at 1300 px (195 in round 1, 245 in the hardware theme).
+
 ## How
 
-- **Groups in neon:** the groups stay `display: contents` on desktop. Each grouped control carries `--g`, its place in the grouped order (`ctrlGroupsHtml`), and neon orders the grid with it (`--o`, the old order, stays as a fallback). Under 560 px a group becomes a two-column grid under a thin `--line` border; a value row is a grid of label (96 px), ↗ or pin, slider and value (52 px); the ramp's end value is a second row in the same columns.
+- **Groups in neon:** round 1 kept the groups `display: contents` on desktop (N7 replaced it with boxes). Each grouped control carries `--g`, its place in the grouped order (`ctrlGroupsHtml`), and neon orders the grid with it (`--o`, the old order, stays as a fallback). Under 560 px a group becomes a two-column grid under a thin `--line` border; a value row is a grid of label (96 px), ↗ or pin, slider and value (52 px); the ramp's end value is a second row in the same columns.
 - **One-line rows:** `display: contents` on the control's `.row`, so the label, the output and the input are placed in one grid row; nothing in the markup moves and the inputs keep their events.
 - **Rack row:** under 560 px the row's areas become `"sw name name tools" "g g k k"` and the small graph is 100 px.
 - **Scope:** every rule is under `:root:not([data-ui="hw"])`; the hardware theme's rules and pictures do not change.
@@ -45,5 +49,5 @@ The hardware theme's R1 holds as it is; the other rules are read for sliders.
 ## Rejected
 
 - **Two sliders per row on a phone, stacked label above:** about the same height as one row per value, a slider half as wide and harder to drag, and a value in a pair is harder to find than in a list.
-- **Group boxes on desktop, like the hardware theme:** desktop neon is already 110-195 px for a track panel; boxes would add height and padding to fit the same four columns. The grouped order gives R1 without them.
+- **Only the grouped order on desktop (round 1):** shorter, but the owner could not see which controls belong together (N7).
 - **Vertical sliders for the console mixer in neon:** the hardware theme's R3 belongs to its desk look; neon's rows already take one line per track.

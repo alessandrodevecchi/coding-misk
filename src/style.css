@@ -2496,3 +2496,11 @@ summary .vt-cs-dot { margin-left: 0; }
   :root:not([data-ui="hw"]) .pn-ctrls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   :root:not([data-ui="hw"]) .pn-ctrls > .ctrl:has(> input[type=range]), :root:not([data-ui="hw"]) .pn-ctrls > .pn-beat { grid-column: 1 / -1; }
 }
+/* N7, the track panel on desktop: each group is a light box with its name, groups side by side and wrapping; a group's
+   width starts from its number of controls (--n) so it does not depend on the longest menu choice */
+@media (min-width: 561px) {
+  :root:not([data-ui="hw"]) .track-panel .ctrls:has(> .cgrp) { display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px; }
+  :root:not([data-ui="hw"]) .track-panel .ctrls > .cgrp { display: flex; flex-wrap: wrap; align-content: flex-start; gap: 6px 12px; flex: 1 1 calc(var(--n, 1) * 128px); min-width: 0; max-width: 100%; box-sizing: border-box; padding: 4px 10px 8px; border: 1px solid color-mix(in srgb, var(--line) 85%, transparent); border-radius: 8px; background: color-mix(in srgb, var(--panel2) 55%, transparent); }
+  :root:not([data-ui="hw"]) .track-panel .ctrls > .cgrp::before { content: attr(aria-label); flex: 1 1 100%; font-size: 10px; line-height: 14px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--a2); }
+  :root:not([data-ui="hw"]) .track-panel .ctrls > .cgrp > .ctrl { flex: 1 1 108px; min-width: 104px; order: 0; }
+}
