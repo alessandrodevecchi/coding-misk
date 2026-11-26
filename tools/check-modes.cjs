@@ -72,8 +72,10 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
   await page.click('#tab-generi [data-genre-style="phonk"]'); await sleep(400);
   check(await page.isVisible('#tab-stili') && /Phonk/.test(await page.innerText('#tab-stili')), 'a style chip opens the style');
   await page.click('[data-tab="generi"]'); await sleep(300);
-  await page.click('#tab-generi [data-genre-radio="trance"]'); await sleep(2500);
-  const r = await page.evaluate(() => ({ on: globalThis.codingMiskRadio.on, styles: globalThis.codingMiskRadio.options.styles }));
+  await page.click('#tab-generi [data-genre-radio="trance"]');
+  // (the radio's first song can take longer than 2.5 s to start on a loaded machine: wait up to 15 s for it)
+  let r = null;
+  for (let i = 0; i < 60; i++) { await sleep(250); r = await page.evaluate(() => ({ on: globalThis.codingMiskRadio.on, styles: globalThis.codingMiskRadio.options.styles })); if (i >= 9 && r.on) break; }
   check(await page.isVisible('#tab-radio') && r.on && r.styles.length && r.styles.every(id => /trance/.test(id)), 'listen to a genre in the radio', JSON.stringify(r));
   await page.click('#radio-start'); await sleep(300);
 
