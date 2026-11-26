@@ -52,10 +52,8 @@ import { DIRECTOR_VERSION, SOUND_VERSION } from './endless/director.js';
 // the versions a saved radio session is compared with (#38, radio-profiles D11)
 const APP_VERSIONS = { director: DIRECTOR_VERSION, shapes: SHAPES_VERSION, growth: CRESCENDO_VERSION, choosers: Object.keys(AIR_CHOOSERS), sound: SOUND_VERSION };
 import { createPlaylistsTab } from './library/playlists-tab.js';
-import { createDecodeTab } from './decode/tab.js';
 import { BEAT_THIS_LOCAL, seedBeatThisLocal } from './decode/beat-this-store.js';
 import { pickJsonFiles } from './library/library.js';
-import { createSettings } from './settings/settings.js';
 import { createGenresTab } from './library/genres-tab.js';
 import { genresOf } from './library/song-filter.js';
 import { windowSong } from './endless/join.js';
@@ -76,7 +74,8 @@ import { MACHINES } from './sounds/machines.js';
 import { machineLabel, prettyName } from './sounds/catalog.js';
 import SONG_ORDER from '../songs/index.json';
 import { LESSONS, REFS, SONGS } from './content.js';
-import { GUIDE, guideText } from './guide.js';
+// the Guide's texts load with its tab (lazy-load D1); its "?" buttons read the tab map built from it (D3)
+import GUIDE_HELP from 'virtual:guide-help';
 import { startVisuals } from './visuals.js';
 import { createStageVideo } from './visuals/stage-video.js';
 import { createStageFolders } from './visuals/stage-video-folders.js';
@@ -117,7 +116,6 @@ import { rollSound, DICE_GROUPS, DICE_KEYS, soundSnapshot, applySnapshot, keepCu
 import { t, tx, getLang, setLang } from './i18n.js';
 import { createPhrases } from './voices/service.js';
 import { textIn } from './voices/phrases.js';
-import { createVoicesTab } from './voices/voices-tab.js';
 import { createCombosStore } from './voices/combos-store.js';
 import { narratorPick } from './voices/mine.js';
 import { setNarratorMine } from './song/build.js';
@@ -142,6 +140,20 @@ import { AW_KEY, appWidgetSettings, noteOfHap, notesOfStore, commentAppWidgets, 
 import { songNotesOfSegments } from './widgets/song-rows.js';
 
 const $ = (s, r = document) => r.querySelector(s);
+// tabs that load their code on first open (lazy-load D1): one promise per module, kept; a failed load is tried again
+// on the next open. The tab's root is busy while it loads
+const lazyMods = {};
+function lazyMod(key, load, root = null) {
+  if (!lazyMods[key]) {
+    if (root) root.setAttribute('aria-busy', 'true');
+    lazyMods[key] = load().then(m => { if (root) root.removeAttribute('aria-busy'); return m; }, e => { delete lazyMods[key]; if (root) root.removeAttribute('aria-busy'); console.error(`[tabs] ${key} failed to load`, e); throw e; });
+  }
+  return lazyMods[key];
+}
+// a deep link into Settings: once its page is made and rendered, in the next frame (lazy-load D4)
+function afterSettings(fn) { loadSettings().then(() => requestAnimationFrame(fn), () => {}); }
+// tabs whose contents are built on first open and kept (lazy-load D2): a language change rebuilds only these
+const builtTabs = new Set();
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
 const clone = o => JSON.parse(JSON.stringify(o));
@@ -573,7 +585,7 @@ function fitLane(say) {
 // texts off for the next fast video only (Settings → Video, D7); the fragments menu has its own box
 let capsSkipNext = false;
 // a link to the "Testi sul palco" card from an export panel
-document.addEventListener('click', e => { const a = e.target.closest('[data-fm-caps], [data-cap-link]'); if (!a) return; e.preventDefault(); showTab('impostazioni'); setTimeout(() => { const c = $('#set-captions'); if (c) c.scrollIntoView({ block: 'start' }); }, 80); });
+document.addEventListener('click', e => { const a = e.target.closest('[data-fm-caps], [data-cap-link]'); if (!a) return; e.preventDefault(); showTab('impostazioni'); afterSettings(() => setTimeout(() => { const c = $('#set-captions'); if (c) c.scrollIntoView({ block: 'start' }); }, 80)); });
 // a bar of a song in seconds (the fade of a caption, D5)
 const barSecOf = (meta, cyc) => { const b = meta && meta.bpm ? +meta.bpm[Math.max(0, Math.min(meta.bpm.length - 1, Math.floor(cyc)))] : 0; return b > 0 ? 240 / b : 2; };
 // the voice's name for a caption's tooltip (D12): the speaker, else the system's default voice
@@ -3522,7 +3534,7 @@ setInterval(async () => {
   } catch (e) { /* the helper went away */ }
 }, 60000);
 // opens the Voci tab on a section (links from Compose, the radio and Settings, D9)
-function openVoices(section) { showTab('voci'); if (voicesTab) voicesTab.show(section); }
+function openVoices(section) { showTab('voci'); loadVoices().then(v => v.show(section), () => {}); }
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-open-voices]'); if (b) { e.preventDefault(); openVoices(b.dataset.openVoices); } });
 // hears a line with a speaker and a voice style (the Voci tab): its sample, made first by the helper when missing (a
 // line nobody saved: temporary), played once through the voice's settings
@@ -5146,16 +5158,23 @@ function showTab(name) {
   for (const id of TABS) $('#tab-' + id).hidden = id !== name;
   if (name === 'brani' && cards.length) renderSongs();
   if (name === 'suoni') renderSounds();
+  if (name === 'lezioni' && !builtTabs.has('lezioni')) renderLessons();
+  if (name === 'riferimenti' && !builtTabs.has('riferimenti')) renderRefs();
+  if (name === 'guida' && !builtTabs.has('guida')) loadGuide().then(() => { if (!builtTabs.has('guida')) renderGuide(); }, () => {});
   // the Patterns tab: shown, or closed (its new parts that were not saved go)
   if (name === 'pattern' && patternsTab) patternsTab.render();
   else if (curTab === 'pattern' && patternsTab) patternsTab.closed();
   curTab = name;
   if (name === 'radio' && radio) radio.render();
-  if (name === 'decode' && decodeTab) decodeTab.render();
+  if (name === 'decode') { if (decodeTab) decodeTab.render(); else loadDecode().catch(() => {}); }
   if (name === 'playlist' && playlistsTab) playlistsTab.render();
-  if (name === 'impostazioni' && settingsPage) { settingsPage.render(); if (svFolders) svFolders.rescan(); }
+  if (name === 'impostazioni') {
+    if (settingsPage) settingsPage.render();
+    else loadSettings().then(p => { if (curTab === 'impostazioni') p.render(); }, () => {});
+    if (svFolders) svFolders.rescan();
+  }
   if (name === 'generi' && genresTab) genresTab.render();
-  if (name === 'voci' && voicesTab) voicesTab.render();
+  if (name === 'voci') { if (voicesTab) voicesTab.render(); else loadVoices().then(v => { if (curTab === 'voci') v.render(); }, () => {}); }
   $('#open-settings').setAttribute('aria-pressed', name === 'impostazioni');
   if (name !== 'impostazioni') prevTab = name;
   if (name === 'stili' && stylesTab) stylesTab.render();
@@ -5191,7 +5210,12 @@ document.addEventListener('keydown', e => {
 // one card per feature (src/guide.js); "Show me" opens the feature and flashes its control; a "?" next to each
 // tab's intro opens the card of that tab
 const MODE_NAME = { ascolta: 'modeListen', lab: 'modeLab' };
+let guideMod = null;
+const loadGuide = () => lazyMod('guide', () => import('./guide.js'), $('#guide')).then(m => (guideMod = m));
 function renderGuide() {
+  if (!guideMod) return;
+  const { GUIDE, guideText } = guideMod;
+  builtTabs.add('guida');
   const row = (k, v) => (v ? `<dt>${esc(t(k))}</dt><dd>${guideText(tx(v))}</dd>` : '');
   const part = p => `<div class="g-sub" id="g-${p.id}"><h4>${esc(tx(p.title))}</h4><dl class="g-row">${row('guideWhat', p.what)}${row('guideHow', p.how)}${row('guideKnow', p.know)}</dl></div>`;
   const scope = c => (c.scope ? `<div class="g-sub"><h4>${esc(t('guideScope'))}</h4><div class="g-scope-wrap"><table class="g-scope"><tr><th>${esc(t('guideScopeWhat'))}</th><th>${esc(t('guideScopeNow'))}</th><th>${esc(t('guideScopeNext'))}</th></tr>${c.scope.map(r => `<tr><td>${esc(tx(r.what))}</td><td>${esc(tx(r.now))}</td><td>${esc(tx(r.next))}</td></tr>`).join('')}</table></div></div>` : '');
@@ -5204,9 +5228,9 @@ function renderGuide() {
     </article>`).join('')}</div>`;
 }
 function flash(el) { if (!el) return; el.scrollIntoView({ block: 'center', behavior: 'smooth' }); el.classList.add('g-flash'); setTimeout(() => el.classList.remove('g-flash'), 2000); }
-function openGuide(id) { showTab('guida'); requestAnimationFrame(() => flash($('#g-' + id))); }
+function openGuide(id) { showTab('guida'); loadGuide().then(() => requestAnimationFrame(() => flash($('#g-' + id))), () => {}); }
 function showFeature(id) {
-  const c = GUIDE.find(x => x.id === id); if (!c) return;
+  const c = guideMod && guideMod.GUIDE.find(x => x.id === id); if (!c) return;
   if (c.tab && c.tab !== 'impostazioni') showTab(c.tab);
   setTimeout(() => flash($(c.show)), 60);
 }
@@ -5215,7 +5239,7 @@ $('#guide').addEventListener('click', e => {
   const sh = e.target.closest('[data-g-show]'); if (sh) showFeature(sh.dataset.gShow);
 });
 // the "?" of a tab: next to its intro (tabs that render themselves get it back after each render)
-const helpCard = tab => (GUIDE.find(c => c.tab === tab) || {}).id;
+const helpCard = tab => GUIDE_HELP[tab];
 function ensureHelp(tab) {
   const sec = $('#tab-' + tab), id = helpCard(tab);
   if (!sec || !id || tab === 'guida' || sec.querySelector(':scope > .g-help-row, :scope > .intro .g-help')) return;
@@ -5228,6 +5252,7 @@ document.addEventListener('click', e => { const h = e.target.closest('[data-g-he
 
 // ---------- Strudel lessons ----------
 function renderLessons() {
+  builtTabs.add('lezioni');
   $('#lessons').innerHTML = LESSONS.map((l, i) => {
     const [title, text, tryit] = tx(l);
     return `<article class="card lesson">
@@ -5434,6 +5459,9 @@ playlistsTab = createPlaylistsTab({ root: $('#tab-playlist'), t, esc, clock, pla
 // ---------- the Decode tab (track-to-code) ----------
 // the decoded track plays on Strudel's clock (D12): the tab gives the cycle and the code of the moment, the player starts
 // the scheduler there and answers with the audio time of that cycle, where the tab starts the original
+// (its code loads on first open, lazy-load D1: the backup's Decode records load it too)
+const loadDecode = () => lazyMod('decode', () => import('./decode/tab.js'), $('#tab-decode')).then(m => { if (!decodeTab) makeDecodeTab(m.createDecodeTab); return decodeTab; });
+function makeDecodeTab(createDecodeTab) {
 decodeTab = createDecodeTab({ root: $('#tab-decode'), app: {
   t, esc, toast, confirmInline,
   ctx: () => { initAudioOnce(); return globalThis.getAudioContext(); },
@@ -5466,7 +5494,8 @@ decodeTab = createDecodeTab({ root: $('#tab-decode'), app: {
   source: (name, level) => { source = { kind: 'decode', name, level }; renderSource(); },
   ended: () => { decodeNext = null; decodeSwap = null; typing = null; if (ed && mode === 'decode') ed.stop(); if (decodeRec) { decodeRec.ending = true; setTimeout(() => decodeRec && decodeRec.finish(false), 2500); } },
 } });
-globalThis.codingMiskDecode = decodeTab;
+}
+Object.defineProperty(globalThis, 'codingMiskDecode', { get: () => decodeTab, configurable: true });
 // for the browser checks (tools/check-decode.cjs, Open in Compose): the code of the song in Compose at a bar, as it plays
 globalThis.codingMiskCompose = { codeAt: bar => (compiled && compiled.codeAt && !compiled.pending ? codeFor(compiled, bar) : null), pending: () => !!(compiled && compiled.pending), song: () => JSON.parse(JSON.stringify(T)) };
 function renderSongs() {
@@ -5989,10 +6018,14 @@ RECIPES.splice(0, RECIPES.length, ...usableRecipes(stylesTab.usable()));
 // the Patterns tab (pattern-library, #72): the loop plays through the player above; Add to song changes the song open
 // in Compose (marked changed, not saved)
 // the Voci tab (my-phrases D9)
+// (its code loads on first open, lazy-load D1)
+const loadVoices = () => lazyMod('voices', () => import('./voices/voices-tab.js'), $('#tab-voci')).then(m => { if (!voicesTab) makeVoicesTab(m.createVoicesTab); return voicesTab; });
+function makeVoicesTab(createVoicesTab) {
 voicesTab = createVoicesTab({ root: $('#tab-voci'), phr, store, t, tx, esc, getLang, toast, helper: () => !!voiceHelper, files: () => customFiles,
   combos: combosStore, radioOn: () => !!(radio && radio.on),
   recipes: RECIPES, songs: BUILTIN, library: () => librarySongs(), keys: except => sampleKeys(except), hear: x => hearLine(x),
   samplesChanged: async () => { await refreshSamples(); if (radio && radio.samplesArrived) radio.samplesArrived(); } });
+}
 patternsTab = createPatternsTab({ root: $('#patterns'), t, tx, esc, store, toast, recipes: () => RECIPES,
   loop: { play: (sg, uid, title) => playLoop(sg, uid, title), stop: () => { loopNext = null; return stop(); }, state: loopState },
   codeOf: sg => loopPlayable(sg).code,
@@ -6010,7 +6043,7 @@ patternsTab = createPatternsTab({ root: $('#patterns'), t, tx, esc, store, toast
 // for the browser checks (tools/check-patterns.cjs): the song open in Compose
 globalThis.codingMiskPatterns = { tab: patternsTab, compose: () => ({ T: JSON.parse(JSON.stringify(T)), sel, dirty }) };
 // for the browser check of my phrases (tools/check-voices-tab.cjs)
-globalThis.codingMiskPhrases = { phr, tab: voicesTab, combos: combosStore, code: () => (ed && ed.code) || '', manifest: () => customFiles, reload: () => refreshSamples(), keys: () => { const k = sampleKeys(); return { builtin: k.builtin.size, mine: [...k.mine], songs: k.songs.size }; } };
+globalThis.codingMiskPhrases = { phr, get tab() { return voicesTab; }, combos: combosStore, code: () => (ed && ed.code) || '', manifest: () => customFiles, reload: () => refreshSamples(), keys: () => { const k = sampleKeys(); return { builtin: k.builtin.size, mine: [...k.mine], songs: k.songs.size }; } };
 // artists from artists/ plus the user's (Artists tab)
 const BUILTIN_ARTISTS = Object.values(import.meta.glob('../artists/*.json', { eager: true, import: 'default' })).sort((a, b) => a.name.localeCompare(b.name));
 artistsTab = createArtistsTab({ root: $('#tab-artisti'), t, tx, esc, store, builtins: BUILTIN_ARTISTS, styles: () => RECIPES, toast, onCompose: a => newSongFromArtist(a), onChange: () => { if (radio) radio.render(); renderArtistPick(); } });
@@ -6213,7 +6246,7 @@ radio = createRadio({
   // a pattern the radio's track card made, saved from its Save key (console-track-card D7)
   savePattern: p => patternsStore.add(p),
   // the assistant's menu and its unavailable line open Settings → AI (ai-assistant D5)
-  openSettings: () => { showTab('impostazioni'); requestAnimationFrame(() => { const c = $('#set-ai'); if (c) { c.scrollIntoView({ block: 'start', behavior: 'smooth' }); c.classList.add('flash'); setTimeout(() => c.classList.remove('flash'), 1200); } }); },
+  openSettings: () => { showTab('impostazioni'); afterSettings(() => { const c = $('#set-ai'); if (c) { c.scrollIntoView({ block: 'start', behavior: 'smooth' }); c.classList.add('flash'); setTimeout(() => c.classList.remove('flash'), 1200); } }); },
   // the samples of the lines typed in the console (voice-full-controls D10): read again once the voice helper made them
   reloadSamples: bank => reloadSamples(bank),
   // the samples manifest, for the voices of Next changes (after-tests-oct28 D2)
@@ -6323,7 +6356,7 @@ radio = createRadio({
     // the radio's fast export (#8): a range of songs or minutes; null cancels the export running
     exporting: () => !!fastJob, exportRadio: range => exportRadio(range),
     // the gear beside the radio's Export: Settings → Video (#53), the one place of the video settings
-    openVideoSettings: () => { showTab('impostazioni'); requestAnimationFrame(() => { const c = $('#set-video'); if (c) { c.scrollIntoView({ block: 'start', behavior: 'smooth' }); c.classList.add('flash'); setTimeout(() => c.classList.remove('flash'), 1200); } }); },
+    openVideoSettings: () => { showTab('impostazioni'); afterSettings(() => { const c = $('#set-video'); if (c) { c.scrollIntoView({ block: 'start', behavior: 'smooth' }); c.classList.add('flash'); setTimeout(() => c.classList.remove('flash'), 1200); } }); },
     now: () => (sched() ? sched().now() : 0),
     saveSong: sg => { user.tracks.push({ ...clone(sg), id: 'u-' + Date.now() }); saveLibrary(); renderSongs(); toast(t('trackSaved')); },
     // sessions into playlists (#38): the lists to pick from, and adding (null: a new playlist)
@@ -6337,6 +6370,7 @@ radio.render();
 
 // ---------- riferimenti ----------
 function renderRefs() {
+  builtTabs.add('riferimenti');
   $('#refs').innerHTML = REFS.map(([title, d, u]) => `<a class="card ref" href="${u}" target="_blank" rel="noopener"><strong>${esc(tx(title))} ↗</strong><span>${esc(tx(d))}</span></a>`).join('');
 }
 
@@ -6371,7 +6405,11 @@ function renderStatic() {
   pageHeading();
 }
 function renderAll() {
-  renderStatic(); renderLessons(); renderGuide(); renderSongs(); renderSounds(); renderRefs(); renderSource(); renderArranger(); renderTrackPanel();
+  renderStatic(); renderSongs(); renderSounds(); renderSource(); renderArranger(); renderTrackPanel();
+  // (Lessons, References and the Guide are built when first shown, lazy-load D2)
+  if (builtTabs.has('lezioni')) renderLessons();
+  if (builtTabs.has('riferimenti')) renderRefs();
+  if (builtTabs.has('guida')) renderGuide();
   syncAll();
 }
 function changeLang(l) {
@@ -6383,6 +6421,9 @@ function changeLang(l) {
 }
 $$('[data-lang]').forEach(b => b.addEventListener('click', () => changeLang(b.dataset.lang)));
 // settings page (#31): the gear opens it, a second press goes back to the tab before
+// (its code loads on first open, lazy-load D1)
+const loadSettings = () => lazyMod('settings', () => import('./settings/settings.js'), $('#tab-impostazioni')).then(m => { if (!settingsPage) makeSettings(m.createSettings); return settingsPage; });
+function makeSettings(createSettings) {
 settingsPage = createSettings({ root: $('#tab-impostazioni'), t, tx, esc, store, looks: PICK_LOOKS, toast, confirmTwice,
   app: {
     // the "Stage videos" card (stage-video D10)
@@ -6391,11 +6432,12 @@ settingsPage = createSettings({ root: $('#tab-impostazioni'), t, tx, esc, store,
     // (decode-library D14): the 100 used last by default, every record in batches with "Include all Decode analyses"; the
     // import compares with the light index; mixtapes and folder names without handles (D11)
     decodes: {
-      recent: n => (decodeTab ? decodeTab.store.recent(n) : Promise.resolve([])),
-      each: (fn, batch) => (decodeTab ? decodeTab.store.each(fn, batch) : Promise.resolve(0)),
-      import: list => (decodeTab ? decodeTab.store.importMany(list) : Promise.resolve(0)),
-      mixtapes: () => (decodeTab ? decodeTab.panel.exportMixtapes() : Promise.resolve(null)),
-      importMixtapes: v => (decodeTab ? decodeTab.panel.importMixtapes(v) : Promise.resolve(0)),
+      // (the Decode tab's code loads first when it was not opened yet, lazy-load D4)
+      recent: n => loadDecode().then(d => d.store.recent(n), () => []),
+      each: (fn, batch) => loadDecode().then(d => d.store.each(fn, batch), () => 0),
+      import: list => loadDecode().then(d => d.store.importMany(list), () => 0),
+      mixtapes: () => loadDecode().then(d => d.panel.exportMixtapes(), () => null),
+      importMixtapes: v => loadDecode().then(d => d.panel.importMixtapes(v), () => 0),
     },
     // voices and phrases (my-phrases D3, D4, D6): the card's settings, the space of the samples, the link to the Voci tab
     phrases: {
@@ -6430,6 +6472,7 @@ settingsPage = createSettings({ root: $('#tab-impostazioni'), t, tx, esc, store,
     setRender: v => { render = renderOf(v); store.set('coding-misk-render', render); $('#renders').value = render; },
     radioSettings: () => (radio ? radio.settings : { transition: 'artist', harmony: 'artist', profile: 'artist', scope: 'song', material: 'mix' }), setRadio: (k, v) => radio && radio.setOption(k, v),
   } });
+}
 $('#open-settings').addEventListener('click', () => showTab($('#tab-impostazioni').hidden ? 'impostazioni' : prevTab));
 
 renderAll();

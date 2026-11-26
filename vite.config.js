@@ -2,6 +2,7 @@ import { defineConfig } from 'vite';
 import { readdirSync, statSync, existsSync, readFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { createHash } from 'node:crypto';
+import { pathToFileURL } from 'node:url';
 import { canSpeak, makeSampleAsync, writeLengths, wavSeconds, MAX_WORDS, sampleUsage, deleteSamples, keepTemp, sweepTemp, readTemp, realVoiceAsync, SPEAKERS, speaks } from './tools/voice-sample.mjs';
 
 // Campioni personalizzati: ogni cartella in public/samples/ diventa un suono (voce/01.wav → s("voce").n(0)),
@@ -176,8 +177,34 @@ const growthHashModule = () => {
   };
 };
 
+// The Guide card of each tab, for its "?" button (lazy-load D3): `virtual:guide-help` is { tab: card id } of the first
+// card of each tab in src/guide.js, read here in Node (the file has no imports), so the page loads the Guide's texts
+// only when the Guide opens. In dev, a change of src/guide.js makes it again.
+const guideHelpModule = () => {
+  const ID = 'virtual:guide-help', RID = '\0' + ID, FILE = join(process.cwd(), 'src', 'guide.js');
+  return {
+    name: 'coding-misk-guide-help',
+    resolveId: id => (id === ID ? RID : null),
+    async load(id) {
+      if (id !== RID) return null;
+      this.addWatchFile(FILE);
+      const { GUIDE } = await import(`${pathToFileURL(FILE).href}?t=${statSync(FILE).mtimeMs}`);
+      const map = {};
+      for (const c of GUIDE) if (c.tab && !(c.tab in map)) map[c.tab] = c.id;
+      return `export default ${JSON.stringify(map)};`;
+    },
+    configureServer(server) {
+      server.watcher.on('change', file => {
+        if (file !== FILE) return;
+        const mod = server.moduleGraph.getModuleById(RID);
+        if (mod) server.moduleGraph.invalidateModule(mod);
+      });
+    },
+  };
+};
+
 export default defineConfig({
-  plugins: [customSamples(), growthHashModule(), voiceHelper()],
+  plugins: [customSamples(), growthHashModule(), guideHelpModule(), voiceHelper()],
   server: { port: 5173, open: true },
   // the fast export's hidden render page (#8); the live output's broadcast window and control room (#52)
   build: { rollupOptions: { input: { main: 'index.html', render: 'render.html', broadcast: 'broadcast.html', live: 'live.html' } } },
