@@ -17,6 +17,6 @@ Branch `feat/95-hw-compact` from `feat/95-rack-compact`.
 ## 3. Checks and docs
 
 - [x] 3.1 `tools/test-hardware-theme.cjs`: the Volume fader (drag, keyboard, display), a knob drag in the new layout.
-- [ ] 3.2 Run `test-hardware-theme`, `check-light-theme --theme hw`, `check-device-graphs`, `check-live-knobs`, `check-new-song`, `check-fm-lab`, `check-steering` (hardware part), `npm run build`.
-- [ ] 3.3 Measure Compose, Radio, rack, track panel and the sticky share at 1440 × 900 and 390 × 844, before and after, hardware and neon; pictures in `notes/ui-analisi-2026-11-26/foto/hw-impl/`.
+- [x] 3.2 Run `test-hardware-theme`, `check-light-theme --theme hw`, `check-device-graphs`, `check-live-knobs`, `check-new-song`, `check-fm-lab`, `check-steering` (hardware part), `npm run build`.
+- [x] 3.3 Measure Compose, Radio, rack, track panel and the sticky share at 1440 × 900 and 390 × 844, before and after, hardware and neon; pictures in `notes/ui-analisi-2026-11-26/foto/hw-impl/`.
 - [x] 3.4 `docs/DESIGN-SYSTEM.md`, DEVLOG, CHANGELOG.
