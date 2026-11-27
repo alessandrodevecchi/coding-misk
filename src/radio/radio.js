@@ -864,8 +864,16 @@ export function createRadio({ liveBus = null, root, t, tx, esc, store, options, 
     // (the reasons on the song as it is are on the button already, disabled with its tooltip: here the counts with the
     // pending changes, on the batch's bar)
     const air = airSteer(item) && item.g0, songNow = air ? item.plain || item.base.song : item.song;
-    const on = playingAt(item, b.at), total = on.length + INSTRUMENTS.reduce((a, p) => a + netUpTo(item, b.at, p), 0);
-    if (kind === 'more') return !songNow.tracks.some(x => instrumentOf(x) === part) && !partHas(item.plan.R, part) ? 'no-type' : total + 1 > TRACK_CAP ? 'cap' : null;
+    const on = playingAt(item, b.at), pend = INSTRUMENTS.reduce((a, p) => a + netUpTo(item, b.at, p), 0), total = on.length + pend;
+    // (the cap counts the director's tracks that already play on the bar before the boundary: a track the director
+    // only brings in on the boundary itself is not sure to come, since the steering directs that phrase again with the
+    // listener's tracks in it and a full song takes no new track of its own; counted, it took a "+" and the batch
+    // entered one short of 12. When it does come, the director's cap at every bar takes one of its own out)
+    if (kind === 'more') {
+      if (!songNow.tracks.some(x => instrumentOf(x) === part) && !partHas(item.plan.R, part)) return 'no-type';
+      const before = new Set(playingAt(item, b.at - 1).map(x => x.id)), kept = on.filter(x => before.has(x.id)).length;
+      return kept + pend + 1 > TRACK_CAP ? 'cap' : null;
+    }
     const mine = on.filter(x => instrumentOf(x) === part).length + net;
     return mine <= 0 ? 'not-playing' : total <= 1 ? 'last-track' : null;
   }
