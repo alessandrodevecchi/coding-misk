@@ -15,6 +15,9 @@ function openOf(sel) {
     let el = q(sel);
     if (!el && !sel.includes(',')) { const parts = sel.trim().split(/\s+/); for (let k = parts.length - 1; k > 0 && !el; k--) el = q(parts.slice(0, k).join(' ')); }
     const v = el && el.closest('[data-radio-view]'), r = globalThis.codingMiskRadio;
+    // a part of the strip's "More" menu (Export, Record) while the menu is closed: opened for the call
+    const more = el && el.closest('#radio-more');
+    if (more && getComputedStyle(more).display === 'none') { const b = document.getElementById('radio-more-btn'); if (b) b.click(); return 'more'; }
     if (v && v.hidden && r && r.view) { const was = r.currentView; r.view(v.dataset.radioView); return was; }
     // not in the page at all while the Radio is open: a part of a view not drawn yet (drawn only when shown), so each
     // other view is tried, the Console first
@@ -40,10 +43,29 @@ function follow(page) {
         if (was) {
           await new Promise(r => setTimeout(r, 120));
           // the view the page was on comes back after the call (most checks read the Console with evaluate())
-          try { return await orig.call(page, sel, ...rest); } finally { await page.evaluate(v => globalThis.codingMiskRadio && globalThis.codingMiskRadio.view(v), was).catch(() => {}); }
+          try { return await orig.call(page, sel, ...rest); } finally { await page.evaluate(v => { if (v === 'more') { const m = document.getElementById('radio-more'); if (m && m.classList.contains('open')) document.getElementById('radio-more-btn').click(); } else if (globalThis.codingMiskRadio) globalThis.codingMiskRadio.view(v); }, was).catch(() => {}); }
         }
       }
       return orig.call(page, sel, ...rest);
+    };
+  }
+  // page.locator(sel): its actions and reads open the view the same way (nth, first and the like pass through)
+  const loc = page.locator;
+  if (typeof loc === 'function') {
+    const ACTS = new Set(['click', 'dblclick', 'tap', 'fill', 'type', 'press', 'check', 'uncheck', 'selectOption', 'hover', 'focus', 'dispatchEvent', 'isVisible', 'isHidden', 'isEnabled', 'isDisabled', 'isChecked', 'innerText', 'innerHTML', 'textContent', 'inputValue', 'getAttribute', 'count', 'boundingBox', 'scrollIntoViewIfNeeded', 'waitFor', 'evaluate', 'screenshot']);
+    page.locator = function (sel, ...rest) {
+      const l = loc.call(page, sel, ...rest);
+      if (typeof sel !== 'string') return l;
+      return new Proxy(l, { get(target, k) {
+        const v = target[k];
+        if (typeof v !== 'function' || !ACTS.has(k)) return typeof v === 'function' ? v.bind(target) : v;
+        return async (...args) => {
+          const was = await page.evaluate(openOf, sel).catch(() => null);
+          if (!was) return v.apply(target, args);
+          await new Promise(r => setTimeout(r, 120));
+          try { return await v.apply(target, args); } finally { await page.evaluate(w => { if (w === 'more') { const m = document.getElementById('radio-more'); if (m && m.classList.contains('open')) document.getElementById('radio-more-btn').click(); } else if (globalThis.codingMiskRadio) globalThis.codingMiskRadio.view(w); }, was).catch(() => {}); }
+        };
+      } });
     };
   }
   return page;

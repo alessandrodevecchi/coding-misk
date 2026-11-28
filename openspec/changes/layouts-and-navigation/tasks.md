@@ -44,7 +44,7 @@ Starting estimate: 45-60 agent hours. Each group ends in a usable state and gets
 - [x] 4.1 The ON AIR strip with the song's actions and the "More" menu (D10).
 - [x] 4.2 The curve as its own component with its own memo, mounted in Console; `renderNow` split into strip, curve and Program details, each with its signature; hidden views marked stale and drawn on show (D11).
 - [x] 4.3 Program and History views with the panels of the map; the intro line to the Guide; shortcuts working in every view (owner decision 5).
-- [ ] 4.4 The D12 measure: `check-layouts --only radio-perf` in each layout against `tests/snapshots/radio-perf.json`.
+- [x] 4.4 The D12 measure: `check-layouts --only radio-perf` in each layout against `tests/snapshots/radio-perf.json`.
 - **Checks:** `check-steering` (all modes, `--many`, `--typed`, `--lock`), `check-radio`, `check-add-lag` (full and `--owner`), `check-voices` (radio Voices group), `check-arrangement-levels --scenario`, `check-ai`, `check-invented-chip`, `check-compilation`, `check-random`, `check-recording`, `check-transitions`, `check-track-card`; the view helper for selectors.
 - **Guide:** `radio` and its sub-cards (panel, next, console, curves, seed, recording, extend): where each part lives now.
 - **Knowledge:** `radio.md` (views, strip), `radio-commands.md` (shortcuts from every view), `pitfalls.md` (do not redraw hidden parts; one curve), `checks.md` (`radio-perf`).
