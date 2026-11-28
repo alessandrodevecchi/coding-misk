@@ -4,6 +4,7 @@
 // Usage: PLAYWRIGHT_CORE=... [PORT=5173] node tools/check-radio.cjs [--long minutes]   (dev server on PORT, default 5173)
 // --long plays the radio for that many minutes with three styles and chaos 1, reporting every song change.
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+const { follow } = require('./radio-view.cjs');
 const PORT = process.env.PORT || 5173;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const args = process.argv.slice(2), long = args.includes('--long') ? +args[args.indexOf('--long') + 1] : 0;
@@ -15,7 +16,7 @@ const check = (ok, name, extra = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'}  
   const { loadStyles } = await import('./styles-dir.mjs');
   const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--autoplay-policy=no-user-gesture-required'] });
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
-  const page = await ctx.newPage();
+  const page = follow(await ctx.newPage());
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   const R = () => page.evaluate(() => { const r = globalThis.codingMiskRadio; return { on: r.on, paused: r.paused, state: r.state, history: r.history.map(h => ({ title: h.title, n: h.n })), options: r.options }; });

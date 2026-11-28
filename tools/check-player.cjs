@@ -1,13 +1,14 @@
 // Browser checks for the player bar and the global volume (#32).
 // Usage: PLAYWRIGHT_CORE=... PORT=5173 node tools/check-player.cjs   (dev server on PORT, default 5173)
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+const { follow } = require('./radio-view.cjs');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let failed = 0;
 const check = (ok, name, extra = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'}  ${name}${extra ? ` (${extra})` : ''}`); if (!ok) failed++; };
 
 (async () => {
   const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--autoplay-policy=no-user-gesture-required'] });
-  const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
+  const page = follow(await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage());
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   // peak level before (master, what exports record) and after the volume node (what is heard)

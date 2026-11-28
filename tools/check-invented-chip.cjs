@@ -4,6 +4,7 @@
 // redrawn), both chips follow the song, and with the compilation off the Invent trial chip is as before.
 // Usage: PLAYWRIGHT_CORE=... PORT=5173 node tools/check-invented-chip.cjs [shots-dir]   (dev server on PORT)
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+const { follow } = require('./radio-view.cjs');
 const fs = require('node:fs'), path = require('node:path');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let failed = 0;
@@ -15,7 +16,7 @@ const NOW = '#radio-now [data-comp-keep-style]', LEFT = '.comp-style-live [data-
 (async () => {
   let browser;
   try { browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--autoplay-policy=no-user-gesture-required'] }); } catch (e) { browser = await chromium.launch({ headless: true }); }
-  const page = await (await browser.newContext({ viewport: { width: 1300, height: 1200 } })).newPage();
+  const page = follow(await (await browser.newContext({ viewport: { width: 1300, height: 1200 } })).newPage());
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.goto(`http://localhost:${process.env.PORT || 5173}/`); await sleep(2500);

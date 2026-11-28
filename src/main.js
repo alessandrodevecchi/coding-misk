@@ -5462,7 +5462,8 @@ $('#guide').addEventListener('click', e => {
 const helpCard = tab => GUIDE_HELP[tab];
 function ensureHelp(tab) {
   const sec = $('#tab-' + tab), id = helpCard(tab);
-  if (!sec || !id || tab === 'guida' || sec.querySelector(':scope > .g-help-row, :scope > .intro .g-help')) return;
+  // (a tab that draws its own "?" marks it data-own: the Radio's strip)
+  if (!sec || !id || tab === 'guida' || sec.querySelector(':scope > .g-help-row, :scope > .intro .g-help, .g-help[data-own]')) return;
   const btn = `<button class="g-help" data-g-help="${id}" title="${esc(t('guideHelp'))}" aria-label="${esc(t('guideHelp'))}">?</button>`;
   const intro = sec.querySelector(':scope > .intro');
   if (intro) intro.insertAdjacentHTML('beforeend', btn); else sec.insertAdjacentHTML('afterbegin', `<div class="g-help-row">${btn}</div>`);
@@ -6460,7 +6461,7 @@ newSongOptions = createSongOptions({ store, key: NEW_SONG_KEY, recipes: RECIPES,
 newSong = createNewSongPanel({ root: $('#new-song'), button: $('#tr-new'), t, tx, esc, store, options: newSongOptions, radioOptions, recipes: RECIPES, artists: () => artistsTab.usable(), face: a => artistsTab.face(a), keepArtist: a => artistsTab.keep(a), invent: inventFor, keepStyle, toast, getLang, userPatterns: () => patternsStore.list(),
   onScratch: () => newEmptySong(), onGenerate: seed => generateNew(seed), onSurprise: () => surpriseNew() });
 radio = createRadio({
-  liveBus, root: $('#tab-radio'), t, tx, esc, store, options: radioOptions, recipes: RECIPES, toast, getLang, artists: () => artistsTab.usable(), face: a => artistsTab.face(a), keepArtist: a => artistsTab.keep(a), invent: inventFor, keepStyle,
+  liveBus, root: $('#tab-radio'), placement: panelPlacement, t, tx, esc, store, options: radioOptions, recipes: RECIPES, toast, getLang, artists: () => artistsTab.usable(), face: a => artistsTab.face(a), keepArtist: a => artistsTab.keep(a), invent: inventFor, keepStyle,
   // the user's saved patterns join the songs where they fit (pattern-library; material-generator D10); the console
   // also reads their save date and use counts for its sorts (saved-patterns-list D5)
   userPatterns: () => forRadio(patternsStore.list(), { meta: true }),

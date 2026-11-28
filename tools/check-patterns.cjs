@@ -7,6 +7,7 @@
 // Usage: PLAYWRIGHT_CORE=... PORT=5173 node tools/check-patterns.cjs [shots-dir] [--row]   (dev server on PORT, default 5173;
 // --row runs only the pattern row of Compose, after-tests-oct28 D9)
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+const { follow } = require('./radio-view.cjs');
 const { pickUi } = require('./ui-menu.cjs');
 const fs = require('node:fs'), path = require('node:path');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -19,7 +20,7 @@ const shot = (page, name) => (shots ? page.screenshot({ path: path.join(shots, n
 
 (async () => {
   const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--autoplay-policy=no-user-gesture-required'] });
-  const page = await (await browser.newContext({ viewport: { width: 1400, height: 1000 } })).newPage();
+  const page = follow(await (await browser.newContext({ viewport: { width: 1400, height: 1000 } })).newPage());
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   const st = () => page.evaluate(() => { const e = document.querySelector('strudel-editor').editor; return { code: e.code, err: String(e.repl.state.evalError || ''), started: e.repl.scheduler.started, cyc: e.repl.scheduler.now() }; });

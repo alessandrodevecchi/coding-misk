@@ -54,6 +54,9 @@ import { hasLength } from '../endless/song-options.js';
 import { createLoadMonitor } from './load-monitor.js';
 import { createAskRow } from '../ai/console-row.js';
 import { ENTRIES as ASK_ENTRIES } from '../ai/commands.js';
+import { createNav, VIEWS_KEY, normalizeViews, viewToOpen } from '../layout/nav.js';
+import { viewPanels, defaultPlacement, SECTION_VIEWS } from '../layout/panels.js';
+import { MORE, NAV_SWITCH, NAV_ALL, RADIO_ICONS } from '../icons.js';
 
 const HISTORY = 50;
 const barsOf = song => song.sections.reduce((a, s) => a + s.bars, 0);
@@ -72,7 +75,7 @@ export function usableRecipes(list) {
 // keepArtist(artist): saves a random artist among the listener's, returns its id (#50)
 // invent(seed, { genre, base }): a new invented style (invented-styles); keepStyle(recipe): saves it among the user's, → id
 // userPatterns(): the user's saved patterns as the director reads them (pattern-library): they join a song where they fit
-export function createRadio({ liveBus = null, root, t, tx, esc, store, options, recipes, player, toast, getLang, artists = () => [], face = () => '', keepArtist = () => null, invent = null, keepStyle = null, userPatterns = () => [], onPatternUsed = () => {}, reloadSamples = async () => {}, voiceFiles = () => ({}), mine = () => null, onTyped = () => {}, onSampleMade = () => {}, typedSaved = () => true, saveTyped = () => {}, openSettings = () => {}, savePattern = null }) {
+export function createRadio({ liveBus = null, root, t, tx, esc, store, options, recipes, player, toast, getLang, artists = () => [], face = () => '', keepArtist = () => null, invent = null, keepStyle = null, userPatterns = () => [], onPatternUsed = () => {}, reloadSamples = async () => {}, voiceFiles = () => ({}), mine = () => null, onTyped = () => {}, onSampleMade = () => {}, typedSaved = () => true, saveTyped = () => {}, openSettings = () => {}, savePattern = null, placement = null }) {
   const ids = recipes.map(r => r.id);
   // the options of how the next songs are made (new-song-panel D1): read, migrated and saved by the shared store under
   // coding-misk-radio, as before; the New song panel of Compose keeps its own values in a second instance
@@ -1938,7 +1941,10 @@ export function createRadio({ liveBus = null, root, t, tx, esc, store, options, 
 
   function renderSteer(force = false) {
     const box = root.querySelector('#radio-steer');
+    // (the console in a hidden view is not drawn: stale, drawn when its view shows, layouts-and-navigation D11)
+    if (box && !steerAnyway && !viewShown('console')) { stale.steer = true; return; }
     if (!box || dragging || performance.now() - knobHeld < 1200) return;
+    stale.steer = false;
     if (!S) { if (box.dataset.k !== 'off') { box.dataset.k = 'off'; box.innerHTML = `<div class="lbl">${esc(t('steerTitle'))}</div><p class="muted">${esc(t('steerIdle'))}</p>`; } return; }
     const item = S.stream[S.onAir], rel = relNow();
     // song 0 from Compose (#29) is not the director's: steering starts from song 1
@@ -2263,13 +2269,23 @@ export function createRadio({ liveBus = null, root, t, tx, esc, store, options, 
   const compStyleOf = item => item && item.comp && item.comp.kind === 'invented' && item.comp.style && !recipes.some(r => r.id === item.comp.style.id) ? item.comp.style : null;
   const compChip = style => trialChip({ t, tx, esc, style, actions: 'keep', label: t('inventBadgeShort'), keepAttr: 'data-comp-keep-style' });
   const compHint = style => trialHint({ t, tx, esc, recipes, style, label: t('inventCompHint'), back: false });
-  // what the card shows apart from the position within the bar: the same within a bar, unless the song, its plan, the
-  // queue, the next song or a setting of the card changed (#82: the card was built again four times a second; between
-  // bars only the position marks move, see movePos)
-  let nowMemo = null;
-  const nowSig = (item, rel) => [S, item, item.song, item.plan, item.plan && item.plan.extended, item.curves, item.comp, item.commands, item.commands && item.commands.length, item.bars, item.cut, S.stream[S.onAir + 1], (S.stream[S.onAir + 1] || {}).song, Math.floor(rel), prepText, detailsOpen, hoverD, S.paused, getLang(), voiceFiles(), artists().length];
+  // the on-air parts (layouts-and-navigation D11): the strip's title, bar and counter, the curve (Console view) and the
+  // details (Program view), each with its own memo. The player's tick asks four times a second (S.lastCard); a part is
+  // built again only when what it shows changed (#82: the card was built again four times a second), and between
+  // rebuilds only its position marks and its bar text move. A part in a hidden view, or with the Radio tab hidden, is
+  // not drawn: it is marked stale and drawn once when its view shows. The strip follows the song in every view.
+  let stripMemo = null, curveMemo = null, nowMemo = null;
+  const stale = { curve: true, now: true, steer: true };
   const sameSig = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
-  // the position marks of the card's curves moved in place (the line where the song is and the shade of the past)
+  const viewShown = v => !root.hidden && curView === v;
+  // the pending commands of the song on air and the console changes waiting for their boundary (the strip's counter)
+  const pendingCount = (item, rel) => (item && item.plan ? item.commands.filter(c => c.at > rel || c.scope === 'session').length : 0) + batches.length;
+  const relOf = (item, cyc) => Math.max(0, (cyc ?? (S.paused !== undefined ? S.paused : player.now())) - item.start);
+  function sectionAt(song, rel) { let acc = 0, sec = song.sections[0]; for (const s of song.sections) { if (rel >= acc) sec = s; acc += s.bars; } return sec; }
+  const barText = (item, rel) => t('radioBar', { n: Math.floor(rel) + 1, total: item.bars });
+  const whereText = (item, rel) => `${sectionAt(item.song, rel).name} · ${barText(item, rel)}${item.plan && item.plan.extended ? ` · ${t('radioExtended', { t: secs(item.plan.extended * extendSeconds(item.plan)) })}` : ''}`;
+  const setText = (el, s) => { if (el && el.textContent !== s) el.textContent = s; };
+  // the position marks of the curves moved in place (the line where the song is and the shade of the past)
   function movePos(box, item, rel) {
     if (item.plan) {
       const n = item.plan.plan.length, frac = rel / Math.max(1, n * 2 * item.plan.phrase), px = CPAD + Math.min(1, frac) * (CW - 2 * CPAD);
@@ -2283,25 +2299,51 @@ export function createRadio({ liveBus = null, root, t, tx, esc, store, options, 
       if (ln) { ln.setAttribute('x1', x); ln.setAttribute('x2', x); }
     }
   }
-  function renderNow(cyc) {
+  // the strip (D10): the song's number and title and the pending counter built again when they change, the bar as text
+  function renderStrip(cyc) {
+    const box = root.querySelector('#radio-strip-now');
+    if (!box || root.hidden) return;
+    if (!S) { const sig = [box, 'off', getLang()]; if (!stripMemo || !sameSig(stripMemo, sig)) { stripMemo = sig; box.innerHTML = `<span class="rs-idle">${esc(t('radioIdle'))}</span>`; if (nav) nav.render(); } return; }
+    const item = S.stream[S.onAir], e = item.entry, rel = relOf(item, cyc), n = pendingCount(item, rel);
+    const sig = [box, S, item, item.song.title, n, S.paused, getLang()];
+    if (!stripMemo || !sameSig(stripMemo, sig)) {
+      stripMemo = sig;
+      box.innerHTML = `<span class="rs-n">${esc(e.lead ? t('radioLeadShort') : t('radioSongN', { n: item.n + 1 }))}</span><strong class="rs-title" aria-live="polite" title="${esc(item.song.title)}">${esc(item.song.title)}</strong><span class="rs-bar"></span>${n ? `<span class="rs-pend" title="${esc(t('radioPendTip', { n }))}" aria-label="${esc(t('radioPendTip', { n }))}">${n}</span>` : ''}`;
+      if (nav) nav.render();
+    }
+    setText(box.querySelector('.rs-bar'), barText(item, rel));
+  }
+  // the curve (D11): mounted once, in the Console view; built again when its data change or the song enters the next
+  // double phrase (its handles are on the parts still to come), else only its marks and its section line move
+  function renderCurve(cyc) {
+    const box = root.querySelector('#radio-curve');
+    if (!box) return;
+    if (!viewShown('console')) { stale.curve = true; return; }
+    if (!S) { curveMemo = null; stale.curve = false; box.innerHTML = `<div class="lbl">${esc(t('radioShape'))}</div><p class="muted">${esc(t('radioIdle'))}</p>`; return; }
+    const item = S.stream[S.onAir], rel = relOf(item, cyc);
+    const cur = item.plan ? Math.min(item.plan.plan.length - 1, Math.floor(rel / (2 * item.plan.phrase))) : -1;
+    const sig = [box, S, item, item.song, item.plan, item.plan && item.plan.extended, item.curves, item.commands, item.commands && item.commands.length, item.bars, cur, detailsOpen, hoverD, S.paused, getLang()];
+    if (cyc !== undefined && !stale.curve && curveMemo && sameSig(curveMemo, sig)) movePos(box, item, rel);
+    else {
+      curveMemo = sig;
+      box.innerHTML = item.plan ? curvePanel(item, rel, '') : `<div class="radio-pos">${item.entry.lead ? '' : curve(item.entry, rel)}<span class="curves-where"></span></div>`;
+    }
+    stale.curve = false;
+    setText(box.querySelector('.curves-where'), whereText(item, rel));
+  }
+  // the details of the song on air (D10, Program): built again when what they show changed or a row of Coming next is
+  // reached; the section and the bar as text
+  function renderDetails(cyc) {
     const box = root.querySelector('#radio-now');
-    if (!box || dragging) return;
-    const rt = root.querySelector('#radio-rec-time'); if (rt) rt.textContent = clockOf(recElapsed());
-    renderSteer();
-    paintExtend();
-    if (!S) { nowMemo = null; box.innerHTML = `<div class="lbl">${esc(t('radioNow'))}</div><p class="muted">${esc(t('radioIdle'))}</p>`; return; }
-    const item = S.stream[S.onAir], song = item.song, e = item.entry;
-    // (paused: the bar it stopped on, the player's clock no longer runs)
-    const rel = Math.max(0, (cyc ?? (S.paused !== undefined ? S.paused : player.now())) - item.start);
-    // (the player's tick, four times a second: built again only when what the card shows changed, or a row of Coming
-    // next is reached; other calls follow a change and build it again)
-    const sig = nowSig(item, rel);
-    if (cyc !== undefined && nowMemo && nowMemo.box === box && rel < nowMemo.until && sameSig(nowMemo.sig, sig)) { movePos(box, item, rel); return; }
-    let acc = 0, sec = song.sections[0];
-    for (const s of song.sections) { if (rel >= acc) sec = s; acc += s.bars; }
+    if (!box) return;
+    if (!viewShown('program')) { stale.now = true; return; }
+    if (!S) { nowMemo = null; stale.now = false; box.innerHTML = `<div class="lbl">${esc(t('radioNow'))}</div><p class="muted">${esc(t('radioIdle'))}</p>`; return; }
+    const item = S.stream[S.onAir], song = item.song, e = item.entry, rel = relOf(item, cyc), nextSong = S.stream[S.onAir + 1];
+    const sig = [box, S, item, item.song, item.plan, item.plan && item.plan.extended, item.comp, item.commands, item.commands && item.commands.length, item.bars, item.cut, nextSong, (nextSong || {}).song, prepText, S.paused, getLang(), voiceFiles(), artists().length];
+    if (cyc !== undefined && !stale.now && nowMemo && rel < nowMemo.until && sameSig(nowMemo.sig, sig)) { setText(box.querySelector('.radio-where'), whereText(item, rel)); return; }
     const next = nextRows(song, scheduleOf(item), rel, 3);
-    const nextSong = S.stream[S.onAir + 1];
-    nowMemo = { box, sig, until: next.length ? next[0].at : Infinity };
+    nowMemo = { sig, until: next.length ? next[0].at : Infinity };
+    stale.now = false;
     box.innerHTML = `<div class="lbl">${esc(t('radioNow'))} · ${esc(e.lead ? t('radioLeadShort') : t('radioSongN', { n: item.n + 1 }))}</div>
       ${item.comp ? `<div class="comp-tag"><span class="chip small">${esc(item.comp.start + item.comp.length - item.n <= 1 ? t('compNextOne') : t('compNext', { n: item.comp.start + item.comp.length - item.n }))}</span>${item.comp.kind === 'random' && !artists().some(a => a.name === item.comp.artist.name) ? `<button class="chip small" data-comp-keep title="${esc(t('diceKeepHint'))}">${esc(t('diceKeep'))} ${esc(item.comp.artist.name)}</button>` : ''}</div>${compStyleOf(item) ? `${compChip(compStyleOf(item))}${compHint(compStyleOf(item))}` : ''}` : ''}
       ${e.artist ? `<div class="radio-artist">${(() => { const a = artistOf(e.artist.id); return a ? `<img class="portrait tiny" src="${face(a)}" alt="">` : ''; })()}<span>${esc(e.artist.name)}</span>${e.artist.quirks && e.artist.quirks.length ? `<span class="muted small">· ${esc(e.artist.quirks.map(q => tx(QUIRKS[q] || { en: q })).join(', '))}</span>` : ''}</div>` : ''}
@@ -2310,11 +2352,22 @@ export function createRadio({ liveBus = null, root, t, tx, esc, store, options, 
       <div class="radio-meta">${esc(e.key)} · ${e.bpm} BPM · ${esc(e.meter)}${e.shape ? ` · ${esc(t('shape_' + e.shape))}` : ''}</div>
       <div class="radio-profile-now" data-profile-now="${esc(profileOf(item))}" title="${esc(t('radioProfileNowTip'))}">${profileLine(item)}</div>
       <div class="radio-parts">${esc(e.lead ? t('radioLeadParts', { styles: opts.styles.map(styleName).join(', ') }) : partsText(e))}</div>
-      ${item.plan ? curvePanel(item, rel, `${sec.name} · ${t('radioBar', { n: Math.floor(rel) + 1, total: item.bars })}${item.plan.extended ? ` · ${t('radioExtended', { t: secs(item.plan.extended * extendSeconds(item.plan)) })}` : ''}`) : `<div class="radio-pos">${e.lead ? '' : curve(e, rel)}<span>${esc(sec.name)} · ${esc(t('radioBar', { n: Math.floor(rel) + 1, total: item.bars }))}</span></div>`}
+      <div class="radio-where muted"></div>
       <div class="lbl">${esc(t('radioComing'))}</div>
       <p class="hint muted small radio-prep"${prepText ? '' : ' hidden'}>${esc(prepText)}</p>
       <ul class="radio-next">${next.map(nextRow).join('') || `<li class="muted">${esc(t('radioNoChanges'))}</li>`}</ul>
       <div class="radio-after muted">${nextSong ? esc(t('radioAfter', { title: nextSong.song.title })) + (onTrial(nextSong.entry) ? ` · ${esc(t('inventTrialSong'))}` : '') : esc(t('radioPreparing'))}${nextSong && e.transition && !item.cut ? ` · ${esc(e.transition.kind === 'cut' ? t('radioNextTxCut') : t('radioNextTx', { kind: t(`tx:${e.transition.kind}`), bars: e.transition.bars }))}` : ''}</div>`;
+    setText(box.querySelector('.radio-where'), whereText(item, rel));
+  }
+  // the player's tick (with cyc) and every change of the song on air (without: the shown parts built again)
+  function renderNow(cyc) {
+    if (dragging) return;
+    const rt = root.querySelector('#radio-rec-time'); if (rt) rt.textContent = clockOf(recElapsed());
+    renderSteer();
+    paintExtend();
+    renderStrip(cyc);
+    renderCurve(cyc);
+    renderDetails(cyc);
   }
 
   // ---------- compilation setup (#49) ----------
@@ -2351,9 +2404,70 @@ export function createRadio({ liveBus = null, root, t, tx, esc, store, options, 
     return `${item.custom ? SLIDERS : ''}<span>${esc(parts.join(' · '))}</span>`;
   }
   let customOpen = store.get('coding-misk-radio-custom-open', true) !== false;
+  // ---------- the Radio's three views (layouts-and-navigation D10) ----------
+  // the ON AIR strip on top, the section navigation, then Console (the curve and the console), Program (the song on air
+  // in detail and the choices for the next songs) and History; each view made of the panels its placement names (D9,
+  // coding-misk-panels). The navigation and its host stay across renders; the strip and the views are drawn by render().
+  const VIEW_IDS = SECTION_VIEWS.radio;
+  const place = () => placement || (placement = defaultPlacement());
+  let curView = viewToOpen(store.get(VIEWS_KEY, null), 'radio', VIEW_IDS), nav = null, moreOpen = false;
+  function navViews() {
+    const it = S && S.stream[S.onAir], n = it ? pendingCount(it, relNow()) : 0, nx = S && S.stream[S.onAir + 1];
+    return [
+      { id: 'console', name: t('radioViewConsole'), icon: RADIO_ICONS.console, panel: 'radio-v-console', tip: t('radioViewConsoleTip'), changed: n || null, changedTip: n ? t('radioPendTip', { n }) : '', live: !!S && S.paused === undefined, liveTip: t('radioOnAir') },
+      { id: 'program', name: t('radioViewProgram'), icon: RADIO_ICONS.program, panel: 'radio-v-program', tip: t('radioViewProgramTip'), status: nx ? t('radioAfter', { title: nx.song.title }) : '' },
+      { id: 'history', name: t('radioHistory'), icon: RADIO_ICONS.history, panel: 'radio-v-history', tip: t('radioViewHistoryTip'), count: history.length || null, countTip: history.length ? t('radioHistCount', { n: history.length }) : '' },
+    ];
+  }
+  function skeleton() {
+    if (root.querySelector(':scope > #radio-nav')) return;
+    root.innerHTML = '<div class="radio-strip" id="radio-strip"></div><div class="radio-nav" id="radio-nav"></div><div class="radio-body" id="radio-body"></div>';
+    nav = createNav({
+      host: root.querySelector('#radio-nav'), section: 'radio', label: () => t('radioViews'), store, t, switchIcon: NAV_SWITCH, allIcon: NAV_ALL,
+      measure: () => root, views: navViews, current: () => curView, onSelect: id => showView(id), onForm: f => { root.dataset.nav = f; },
+    });
+    // the strip's height for the navigation that sticks under it
+    const strip = root.querySelector('#radio-strip'), setH = () => root.style.setProperty('--rstrip-h', `${strip.offsetHeight}px`);
+    if (window.ResizeObserver) new ResizeObserver(setH).observe(strip);
+  }
+  // a view shown: the others hidden, its stale parts drawn once, the choice remembered (coding-misk-section-views); the
+  // page scrolled so the view starts under the strip and the navigation when they stick
+  function showView(id) {
+    if (!VIEW_IDS.includes(id)) return;
+    curView = id;
+    try { store.set(VIEWS_KEY, { ...normalizeViews(store.get(VIEWS_KEY, null)), radio: id }); } catch (e) { /* storage off */ }
+    for (const sec of root.querySelectorAll('[data-radio-view]')) sec.hidden = sec.dataset.radioView !== id;
+    if (id === 'console' && stale.steer) renderSteer(true);
+    renderNow();
+    if (nav) nav.render();
+    const v = root.querySelector(`#radio-v-${id}`);
+    if (v && !root.hidden) {
+      const stick = Math.max(...[root.querySelector('#radio-strip'), root.dataset.nav === 'tabs' ? root.querySelector('#radio-nav') : null].filter(Boolean).map(x => x.getBoundingClientRect().bottom));
+      const top = v.getBoundingClientRect().top;
+      if (top < stick) window.scrollBy(0, top - stick - 8);
+    }
+  }
+  // the console drawn now even in another view (a shortcut pressed in Program or History finds its button as it is)
+  let steerAnyway = false;
+  function consoleNow() {
+    if (viewShown('console') && !stale.steer) return;
+    steerAnyway = true;
+    try { renderSteer(true); } finally { steerAnyway = false; }
+    stale.steer = !viewShown('console');
+  }
+  function setMore(v) {
+    moreOpen = !!v;
+    const m = root.querySelector('#radio-more'), b = root.querySelector('#radio-more-btn');
+    if (m) m.classList.toggle('open', moreOpen);
+    if (b) b.setAttribute('aria-expanded', String(moreOpen));
+  }
+  document.addEventListener('click', e => { if (moreOpen && !e.target.closest('#radio-more, #radio-more-btn')) setMore(false); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && moreOpen) { setMore(false); const b = root.querySelector('#radio-more-btn'); if (b && b.offsetParent) b.focus(); } });
+
   // split (#82, the natural song change): the console is drawn in a task of its own after the rest; meanwhile the old
   // console stays in place (no empty frame)
   function render({ split = false } = {}) {
+    skeleton();
     const on = !!S;
     const oldSteer = split ? root.querySelector('#radio-steer') : null;
     const paused = on && S.paused !== undefined, tip = k => `title="${esc(t(k))}"`;
@@ -2364,23 +2478,31 @@ export function createRadio({ liveBus = null, root, t, tx, esc, store, options, 
     const knobValue = k => (comp && typeof opts.compLocks[k] !== 'number' && onAirOpts && typeof onAirOpts[k] === 'number' ? Math.round(onAirOpts[k] * 100) / 100 : opts[k]);
     const knobMark = k => !comp ? '' : typeof opts.compLocks[k] === 'number' ? `<button class="knob-lock" data-unlock="${k}" title="${esc(t('compKnobHeld'))}" aria-label="${esc(t('compKnobHeld'))}">${LOCK}</button>` : '';
     const slider = (k, label, help) => knobSlider(sc, k, label, help, { value: knobValue(k), mark: knobMark(k), fromComp: comp });
-    root.innerHTML = `<p class="intro">${esc(t('introRadio'))}</p>
-    <div class="radio-grid">
-      <div class="card radio-ctrls">
-        <div class="onair-bar ${on && !paused ? 'on' : ''}" ${tip('tipOnAir')}><span>${esc(paused ? t('radioPaused') : on ? t('radioOnAir') : t('radioOffAir'))}</span></div>
-        <div class="radio-onair">
-          ${phSlot('radio')}
-          <button class="btn" id="radio-pl" ${on && !S.limit ? '' : 'disabled'} ${tip('tipSessionPl')}>${esc(t('addToPlaylist'))}</button>
-          <span class="radio-vol" ${tip('volumeAll')}><button class="btn icon" id="radio-mute" aria-label="${esc(t('mute'))}"></button><input type="range" id="radio-volume" min="0" max="100" step="1" value="${player.volume().volume}" aria-label="${esc(t('volumeAll'))}"><output id="radio-volume-out"></output></span>
-        </div>
-        <div class="radio-out">
+    // the ON AIR strip (D10): lamp, the song (renderStrip), the song's actions, Export and Record in "More" when the strip
+    // is narrow (a container query on the strip's width), the volume, the Guide's "?"
+    root.querySelector('#radio-strip').innerHTML = `<span class="onair ${on && !paused ? 'on' : ''}" ${tip('tipOnAir')}>${esc(paused ? t('radioPaused') : on ? t('radioOnAir') : t('radioOffAir'))}</span>
+      <span class="rs-now" id="radio-strip-now"></span>
+      <button class="g-help" data-g-help="radio" data-own title="${esc(t('guideHelp'))}" aria-label="${esc(t('guideHelp'))}">?</button>
+      <div class="radio-onair rs-acts">
+        ${phSlot('radio')}
+        <button class="btn" id="radio-save" ${on ? '' : 'disabled'} ${tip('tipSave')}>${esc(t('radioSave'))}</button>
+        <button class="btn" id="radio-open" ${on ? '' : 'disabled'} ${tip('tipOpen')}>${esc(t('radioOpen'))}</button>
+        <button class="btn" id="radio-pl" ${on && !S.limit ? '' : 'disabled'} ${tip('tipSessionPl')}>${esc(t('addToPlaylist'))}</button>
+        <div class="rs-more radio-out${moreOpen ? ' open' : ''}" id="radio-more" role="group" aria-label="${esc(t('radioMoreTip'))}">
           <span class="out-combo"><button class="btn" id="radio-export" data-export="radio" aria-expanded="false" ${tip('tipRadioExport')}>${iconLabel(EXPORT, t('exportWav'))}</button><button class="btn rec-btn" id="radio-rec" aria-pressed="${!!recS}" ${tip(recS ? 'tipRecStop' : 'tipRec')}>${recS ? `${STOP}<span class="ico-l">${esc(t('recStop'))}</span> <span class="rec-time" id="radio-rec-time">${clockOf(recElapsed())}</span>` : iconLabel(RECORD, t('recStart'))}</button>${player.outKindButton()}<button class="combo-gear" id="radio-video-set" data-export-gear aria-label="${esc(t('tipVideoSettings'))}" ${tip('tipVideoSettings')}>${GEAR}</button></span>
-
         </div>
-        <div class="comp-row"><span class="out-combo"><button class="btn comp-btn" id="radio-comp" aria-pressed="${opts.compilation !== 'off'}" title="${esc(t('compTip'))} · ${esc(opts.compilation === 'song' ? t('compEverySong') : opts.compilation === 'some' ? t('compEverySome') : t('compOff'))}">${esc(t('compBtn'))}<span class="comp-lamps" aria-hidden="true"><i class="${opts.compilation === 'song' ? 'on' : ''}"></i><b>1</b><i class="${opts.compilation === 'some' ? 'on' : ''}"></i><b>2–4</b></span></button>
+        <button class="btn icon rs-more-btn${recS ? ' rec-on' : ''}" id="radio-more-btn" aria-expanded="${moreOpen}" aria-controls="radio-more" aria-label="${esc(t('radioMore'))}: ${esc(t('radioMoreTip'))}" title="${esc(t('radioMoreTip'))}">${MORE}</button>
+        <span class="radio-vol" ${tip('volumeAll')}><button class="btn icon" id="radio-mute" aria-label="${esc(t('mute'))}"></button><input type="range" id="radio-volume" min="0" max="100" step="1" value="${player.volume().volume}" aria-label="${esc(t('volumeAll'))}"><output id="radio-volume-out"></output></span>
+      </div>`;
+    // the panels (D9): each one's html; the choices for the next songs share one card
+    const P = {
+      'radio.curve': () => '<div class="card radio-curvecard" id="radio-curve" data-panel="radio.curve"></div>',
+      'radio.console': () => '<div class="card radio-steer" id="radio-steer" data-panel="radio.console"></div>',
+      'radio.now': () => '<div class="card radio-now" id="radio-now" data-panel="radio.now"></div>',
+      'radio.compilation': () => `<div class="comp-row"><span class="out-combo"><button class="btn comp-btn" id="radio-comp" aria-pressed="${opts.compilation !== 'off'}" title="${esc(t('compTip'))} · ${esc(opts.compilation === 'song' ? t('compEverySong') : opts.compilation === 'some' ? t('compEverySome') : t('compOff'))}">${esc(t('compBtn'))}<span class="comp-lamps" aria-hidden="true"><i class="${opts.compilation === 'song' ? 'on' : ''}"></i><b>1</b><i class="${opts.compilation === 'some' ? 'on' : ''}"></i><b>2–4</b></span></button>
           <button class="comp-setup-btn" id="radio-comp-setup" aria-expanded="${compOpen}" aria-label="${esc(t('compSetup'))}" ${tip('compSetupTip')}>${GEAR}<span class="comp-lcd">${esc(presetName(opts.compPreset))}</span></button></span></div>
-        ${compOpen ? setupPanel() : ''}
-        ${(() => {
+        ${compOpen ? setupPanel() : ''}`,
+      'radio.next': () => `${(() => {
           // the compilation sets artist and styles aside; the invented style's chip is live, so it sits outside the dimming
           const aside = h => (comp ? `<div class="set-aside">${h}</div>` : h), cs = compStyleOf(S && S.stream[S.onAir]);
           const hintP = comp ? `<p class="hint muted small">${esc(t('compAside'))}</p>` : '';
@@ -2394,45 +2516,50 @@ export function createRadio({ liveBus = null, root, t, tx, esc, store, options, 
         })()}
         ${diceRow(sc)}
         ${comp ? `<p class="hint muted small comp-knobs-hint">${esc(t('compKnobAutoTip'))}</p>` : ''}<div class="ctrls three">${slider('chaos', 'radioChaos', 'tipChaos')}${slider('energy', 'radioEnergy', 'tipEnergy')}${slider('complexity', 'radioComplexity', 'tipComplexity')}</div>
-        ${materialSeg(sc, { showDefault: true })}
-        <div class="radio-how">
+        ${materialSeg(sc, { showDefault: true })}`,
+      'radio.how': () => `<div class="radio-how">
           <label class="ctrl" ${tip('tipTransition')}><span class="lbl">${esc(t('radioTransition'))}</span><select id="radio-transition" data-no-knob>${['artist', ...TRANSITION_KINDS].map(k => `<option value="${k}"${opts.transition === k ? ' selected' : ''}>${esc(t(k === 'artist' ? 'byArtist' : `tx:${k}`))}</option>`).join('')}</select></label>
           <label class="ctrl" ${tip('tipHarmony')}><span class="lbl">${esc(t('radioHarmony'))}</span><select id="radio-harmony" data-no-knob>${['artist', ...HARMONY_MODES].map(k => `<option value="${k}"${opts.harmony === k ? ' selected' : ''}>${esc(t(k === 'artist' ? 'byArtist' : `harmony:${k}`))}</option>`).join('')}</select></label>
           ${profileSelect(sc)}
           <label class="ctrl" ${tip('radioIncomingTip')}><span class="lbl">${esc(t('radioIncoming'))}</span><select id="radio-incoming" data-no-knob>${['profile', 'hidden', 'visible'].map(k => `<option value="${k}"${opts.incoming === k ? ' selected' : ''}>${esc(t(`incoming:${k}`))}</option>`).join('')}</select></label>
         </div>
-        <div class="radio-length">${lengthChips(sc)}<p class="hint muted small" id="radio-length-line">${esc(t(hasLength(opts.length) ? 'radioLenOn' : 'radioLenOff'))}</p>${ctl.freed ? `<p class="hint muted small" id="radio-target-off">${esc(t('radioTargetOff'))}</p>` : ''}</div>
-        ${voicesGroup(sc, { talkKnob: slider('talk', 'radioTalk', 'tipTalk'), vfold })}
-        ${opts.profile === 'custom' ? customPanel(sc, { open: customOpen, ...radioCustomC() }) : ''}
-        <p class="hint muted">${esc(t('radioNextHint'))}</p>
-        <div class="radio-seed">
-          <div class="ctrl grow" ${tip('tipSeed')}><label class="lbl" for="radio-seed">${esc(t('radioSeed'))}</label><input id="radio-seed" type="text" maxlength="40" autocomplete="off" placeholder="${esc(t('radioSeedAuto'))}" value="${esc(on ? S.recipe.seed : seedField)}" ${on ? 'readonly' : ''}></div>
+        <div class="radio-length">${lengthChips(sc)}<p class="hint muted small" id="radio-length-line">${esc(t(hasLength(opts.length) ? 'radioLenOn' : 'radioLenOff'))}</p>${ctl.freed ? `<p class="hint muted small" id="radio-target-off">${esc(t('radioTargetOff'))}</p>` : ''}</div>`,
+      'radio.voices': () => voicesGroup(sc, { talkKnob: slider('talk', 'radioTalk', 'tipTalk'), vfold }),
+      'radio.custom': () => (opts.profile === 'custom' ? customPanel(sc, { open: customOpen, ...radioCustomC() }) : ''),
+      'radio.seed': () => `<p class="hint muted">${esc(t('radioNextHint'))}</p>
+        <div class="radio-seed"><div class="ctrl grow" ${tip('tipSeed')}><label class="lbl" for="radio-seed">${esc(t('radioSeed'))}</label><input id="radio-seed" type="text" maxlength="40" autocomplete="off" placeholder="${esc(t('radioSeedAuto'))}" value="${esc(on ? S.recipe.seed : seedField)}" ${on ? 'readonly' : ''}></div></div>`,
+      'radio.history': () => `<div class="card radio-history" data-panel="radio.history">
+        <div class="radio-seed radio-hist-acts">
           <button class="btn" id="radio-replay" ${on || history.length ? '' : 'disabled'} ${tip('tipReplay')}>${iconLabel(REPLAY, t('radioReplay'))}</button>
           <button class="btn" id="radio-rec-start" ${on || history.length ? '' : 'disabled'} ${tip('tipRecFromStart')}>${iconLabel(RECORD, t('recFromStart'))}</button>
         </div>
-        <div class="actions">
-          <button class="btn" id="radio-save" ${on ? '' : 'disabled'} ${tip('tipSave')}>${esc(t('radioSave'))}</button>
-          <button class="btn" id="radio-open" ${on ? '' : 'disabled'} ${tip('tipOpen')}>${esc(t('radioOpen'))}</button>
-        </div>
-      </div>
-      <div class="card radio-now" id="radio-now" aria-live="polite"></div>
-    </div>
-    <div class="card radio-steer" id="radio-steer"></div>
-    <div class="card radio-history">
-      <div class="lbl">${esc(t('radioHistory'))}</div>
-      ${history.length ? `<ol class="radio-hist">${history.map((h, i) => `<li><span class="when">${esc(new Date(h.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }))}</span> <strong>${esc(h.title)}</strong> <span class="muted">${esc(h.styles.map(styleName).join(' + '))} · ${esc(t('radioSeed'))} ${esc(h.seed)}</span>
-        <span class="hist-actions"><button class="btn small" data-hist-save="${i}" ${tip('tipSave')}>${esc(t('radioSave'))}</button><button class="btn small" data-hist-open="${i}" ${tip('tipOpen')}>${esc(t('radioOpen'))}</button>${h.recipe ? `<button class="btn small" data-hist-pl="${i}" ${tip('tipSessionPl')}>${esc(t('addToPlaylist'))}</button>` : ''}</span></li>`).join('')}</ol>` : `<p class="muted">${esc(t('radioNoHistory'))}</p>`}
-    </div>`;
+        <div class="lbl">${esc(t('radioHistory'))}</div>
+        ${history.length ? `<ol class="radio-hist">${history.map((h, i) => `<li><span class="when">${esc(new Date(h.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }))}</span> <strong>${esc(h.title)}</strong> <span class="muted">${esc(h.styles.map(styleName).join(' + '))} · ${esc(t('radioSeed'))} ${esc(h.seed)}</span>
+          <span class="hist-actions"><button class="btn small" data-hist-save="${i}" ${tip('tipSave')}>${esc(t('radioSave'))}</button><button class="btn small" data-hist-open="${i}" ${tip('tipOpen')}>${esc(t('radioOpen'))}</button>${h.recipe ? `<button class="btn small" data-hist-pl="${i}" ${tip('tipSessionPl')}>${esc(t('addToPlaylist'))}</button>` : ''}</span></li>`).join('')}</ol>` : `<p class="muted">${esc(t('radioNoHistory'))}</p>`}
+      </div>`,
+    };
+    const OWN_CARD = new Set(['radio.curve', 'radio.console', 'radio.now', 'radio.history']);
+    const viewHtml = v => {
+      let out = '', group = [];
+      const flush = () => { if (group.length) out += `<div class="card radio-ctrls">${group.map(id => `<div class="rpanel" data-panel="${id}">${P[id]()}</div>`).join('')}</div>`; group = []; };
+      for (const id of viewPanels(place(), 'radio', v)) { if (!P[id]) continue; if (OWN_CARD.has(id)) { flush(); out += P[id](); } else group.push(id); }
+      flush();
+      return out;
+    };
+    root.querySelector('#radio-body').innerHTML = VIEW_IDS.map(v => `<section class="radio-view radio-v-${v}" id="radio-v-${v}" data-radio-view="${v}"${v === curView ? '' : ' hidden'}>${viewHtml(v)}</section>`).join('');
+    stripMemo = null; curveMemo = null; nowMemo = null; stale.curve = true; stale.now = true; stale.steer = true;
     steerKey = '';
     renderNow();
     const fresh = oldSteer && root.querySelector('#radio-steer');
-    if (fresh && oldSteer.dataset.k !== undefined) { fresh.replaceWith(oldSteer); const mine = S; setTimeout(() => { if (S === mine && root.contains(oldSteer)) renderSteer(true); }, 0); }
+    if (fresh && oldSteer.dataset.k !== undefined) { fresh.replaceWith(oldSteer); const mine = S; stale.steer = !viewShown('console'); setTimeout(() => { if (S === mine && root.contains(oldSteer)) renderSteer(true); }, 0); }
     else renderSteer(true);
     player.renderVolume();
+    nav.render();
   }
 
   root.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
+    if (b.id === 'radio-more-btn') { e.stopPropagation(); return setMore(!moreOpen); }
     if (b.id === 'radio-rec') return recS ? stopRec() : startRec(player.outKind() === 'video');
     // (#radio-video-set: the app's export gear opens Settings, export-gear-playlist D1)
     if (b.id === 'radio-video-set') return;
@@ -2592,7 +2719,7 @@ export function createRadio({ liveBus = null, root, t, tx, esc, store, options, 
     if (b.dataset.unlock) { delete opts.compLocks[b.dataset.unlock]; saveOpts(); render(); return toast(t('compKnobBack')); }
     if (b.dataset.curveReset) return command({ kind: 'curve-reset', curve: b.dataset.curveReset });
     if (b.id === 'custom-toggle') { customOpen = !customOpen; try { store.set('coding-misk-radio-custom-open', customOpen); } catch (err) {} return render(); }
-    if (b.id === 'curves-toggle') { detailsOpen = !detailsOpen; try { store.set('coding-misk-radio-details', detailsOpen); } catch (err) {} return renderNow(); }
+    if (b.id === 'curves-toggle') { detailsOpen = !detailsOpen; try { store.set('coding-misk-radio-details', detailsOpen); } catch (err) {} return renderCurve(); }
   });
   // dragging a handle of a curve: the square follows the pointer, the values box shows the part, the command is
   // queued on release
@@ -2621,7 +2748,7 @@ export function createRadio({ liveBus = null, root, t, tx, esc, store, options, 
       if (e.pointerType !== 'mouse') return;
       const svg = e.target.closest && e.target.closest('.curves svg.radio-curve');
       const d = svg ? partAt(svg, e.clientX) : null;
-      if (d !== hoverD) { hoverD = d; renderNow(); }
+      if (d !== hoverD) { hoverD = d; renderCurve(); }
       showTip(onAir(), d, e.clientX, e.clientY);
       return;
     }
@@ -2637,7 +2764,7 @@ export function createRadio({ liveBus = null, root, t, tx, esc, store, options, 
     const line = svg.querySelector('polyline.line'), pts = line.getAttribute('points').split(' ');
     pts[dragging.d] = `${pts[dragging.d].split(',')[0]},${cy.toFixed(1)}`; line.setAttribute('points', pts.join(' '));
   });
-  root.addEventListener('pointerleave', () => { if (hoverD !== null && !dragging) { hoverD = null; tipBox.hidden = true; renderNow(); } });
+  root.addEventListener('pointerleave', () => { if (hoverD !== null && !dragging) { hoverD = null; tipBox.hidden = true; renderCurve(); } });
   const endDrag = () => { if (!dragging) return; const { d, value, curve } = dragging; dragging = null; tipBox.hidden = true; if (value !== null) command({ kind: 'curve', d, value, ...(curve ? { curve } : {}) }); else renderNow(); };
   root.addEventListener('pointerup', endDrag);
   root.addEventListener('pointercancel', endDrag);
@@ -2662,7 +2789,11 @@ export function createRadio({ liveBus = null, root, t, tx, esc, store, options, 
   });
   root.addEventListener('scroll', e => { if (e.target.classList && e.target.classList.contains('sp-scroll')) { spScroll = e.target.scrollTop; spFade(e.target); } }, true);
   document.addEventListener('keydown', e => {
-    if (root.hidden || !S || e.ctrlKey || e.metaKey || e.altKey || e.target.closest('input, select, textarea, [contenteditable], strudel-editor, .cm-editor')) return;
+    if (e.defaultPrevented || root.hidden || !S || e.ctrlKey || e.metaKey || e.altKey || e.target.closest('input, select, textarea, [contenteditable], strudel-editor, .cm-editor')) return;
+    // (the shortcuts work in every view, owner decision 5: the console is drawn first when its view is hidden, so a
+    // button is found as it is now; P and I, which focus a part of the console, open its view)
+    if (/^Digit[1-8]$/.test(e.code || '') || Object.values(KEYS_OF).includes(e.key)) consoleNow();
+    if (['p', 'P', 'i'].includes(e.key) && curView !== 'console') showView('console');
     // digits 1 to 8: + of the instruments in the console's order; with Shift: − (by the key's position, any layout)
     const digit = /^Digit([1-8])$/.exec(e.code || '');
     if (digit) {
@@ -2822,6 +2953,9 @@ export function createRadio({ liveBus = null, root, t, tx, esc, store, options, 
     get sessionNow() { return S && !S.limit ? sessionItem(S.recipe, S.onAir + 1, S.stream[0].song.title) : null; },
     get steering() { if (!S) return null; const it = S.stream[S.onAir]; if (!it.plan) return { n: it.n, lead: true, commands: [], plan: null, song: it.song, recipe: clone(S.recipe) }; return { n: it.n, commands: it.commands.map(c => ({ ...c })), plan: { bars: it.plan.bars, phrase: it.plan.phrase, targets: it.plan.plan.map(d => d.target), curves: it.plan.plan.map(d => d.curves || {}), roles: it.plan.plan.map(d => d.role), locked: it.plan.locked || [], lockedParts: it.plan.lockedParts || [], added: clone(it.plan.added || []), risers: clone(it.plan.risers || []), usualHigh: it.plan.usualHigh, hardMax: it.plan.hardMax, gestures: clone(it.plan.gestures || []) }, song: it.song, recipe: clone(S.recipe) }; },
     get paused() { return !!S && S.paused !== undefined; },
+    // the Radio's views (layouts-and-navigation D10): open one, the one shown (tools/radio-view.cjs, the Guide)
+    view(id) { showView(id); },
+    get currentView() { return curView; },
     // the console alone drawn again: my phrases changed (a typed row's save button, #82)
     renderConsole() { renderSteer(true); },
     // the assistant's row (ai-assistant; tools/check-ai.cjs): send a request, the last prompt sent

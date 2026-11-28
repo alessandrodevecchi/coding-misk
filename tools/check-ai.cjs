@@ -7,6 +7,7 @@
 // Cancel while waiting, What is sent, the Italian hint, Settings → AI, one line at 400 px, no page errors.
 // Usage: PLAYWRIGHT_CORE=... [PORT=5173] node tools/check-ai.cjs [shots-dir]   (dev server on PORT, default 5173)
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+const { follow } = require('./radio-view.cjs');
 const fs = require('node:fs'), path = require('node:path');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let failed = 0;
@@ -48,7 +49,7 @@ const FAKE = () => {
   const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--autoplay-policy=no-user-gesture-required'] });
   const ctxB = await browser.newContext({ viewport: { width: 1300, height: 1300 } });
   await ctxB.addInitScript(FAKE);
-  const page = await ctxB.newPage();
+  const page = follow(await ctxB.newPage());
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   const base = `http://localhost:${process.env.PORT || 5173}/`;

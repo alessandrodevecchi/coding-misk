@@ -3,13 +3,14 @@
 // Usage: PORT=5173 PLAYWRIGHT_CORE=... node tools/convolver-bench.cjs [trials=10] [rate=1] [seconds=3] [more=0]
 // (more: other convolvers playing beside it, as the orbits of a song; #82, the reverb limit of notes 8 November)
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+const { follow } = require('./radio-view.cjs');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const TRIALS = +(process.argv[2] || 10), RATE = +(process.argv[3] || 1), SECS = +(process.argv[4] || 3), MANY = +(process.argv[5] || 0);
 (async () => {
   const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--autoplay-policy=no-user-gesture-required'] });
   const ctx = await browser.newContext({ viewport: { width: 1300, height: 1300 } });
   await ctx.addInitScript(() => { window.__lt = []; try { new PerformanceObserver(l => { for (const e of l.getEntries()) window.__lt.push({ s: e.startTime, d: e.duration }); }).observe({ type: 'longtask', buffered: true }); } catch (e) {} });
-  const page = await ctx.newPage();
+  const page = follow(await ctx.newPage());
   const cdp = await ctx.newCDPSession(page);
   await page.goto(`http://localhost:${process.env.PORT || 5173}/`); await sleep(2500);
   const R = (fn, a) => page.evaluate(fn, a);

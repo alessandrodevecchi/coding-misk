@@ -2,10 +2,11 @@
 // the tempo that follows the slider, the shape of a composed melody, "Song harmony" with its hint and "This song" in
 // the radio export. Dev server on PORT (default 5173). Usage: PORT=5191 node tools/check-test-fixes.cjs [shots-dir]
 const { chromium } = require(process.env.PLAYWRIGHT_CORE);
+const { follow } = require('./radio-view.cjs');
 const path = require('path'); const shots = process.argv[2];
 (async () => {
   const b = await chromium.launch({ channel: 'chrome', args: ['--autoplay-policy=no-user-gesture-required'] });
-  const page = await b.newPage({ viewport: { width: 1440, height: 1000 } });
+  const page = follow(await b.newPage({ viewport: { width: 1440, height: 1000 } }));
   const errs = []; page.on('pageerror', e => errs.push(e.message));
   await page.goto(`http://localhost:${process.env.PORT || 5173}`); await page.waitForTimeout(2500);
   await page.evaluate(() => { localStorage.clear(); localStorage.setItem('coding-misk-lang', 'en'); localStorage.setItem('coding-misk-panel', JSON.stringify('one')); }); await page.reload(); await page.waitForTimeout(3000);

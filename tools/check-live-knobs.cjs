@@ -6,6 +6,7 @@
 // track's device holds the value), the knob off while paused, a locked track's card closed. Pictures at 1300 and 400 px.
 // Usage: PLAYWRIGHT_CORE=... [PORT=5173] node tools/check-live-knobs.cjs [shots-dir] [--lang it|en]
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+const { follow } = require('./radio-view.cjs');
 // (the theme and language buttons live in the top bar's menu, header-menu D5)
 const { pickUi } = require('./ui-menu.cjs');
 const fs = require('node:fs'), path = require('node:path');
@@ -21,7 +22,7 @@ const shot = async (page, name, el = null) => { if (!shots) return; if (el) awai
 (async () => {
   const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--autoplay-policy=no-user-gesture-required'] });
   const ctx = await browser.newContext({ viewport: { width: 1300, height: 1100 } });
-  const page = await ctx.newPage();
+  const page = follow(await ctx.newPage());
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   page.on('dialog', d => d.accept().catch(() => {}));

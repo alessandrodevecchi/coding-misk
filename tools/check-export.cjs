@@ -7,6 +7,7 @@
 // Needs ffmpeg and ffprobe. Real time exports take as long as the songs.
 // Usage: PLAYWRIGHT_CORE=... [PORT=5173] node tools/check-export.cjs [song-id,song-id…] [--quick] [--gear]   (--gear: only the export gear on each row)   (dev server on PORT, default 5173)
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+const { follow } = require('./radio-view.cjs');
 const { CLIP, tapRender, renderPeak, filePeak } = require('./output-peak.cjs');
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os'), { execFileSync } = require('node:child_process');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -34,7 +35,7 @@ const align = (F, R) => { const ef = env(F, 480), er = env(R, 480); let best = 0
 (async () => {
   const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--autoplay-policy=no-user-gesture-required'] });
   const ctx = await browser.newContext({ viewport: { width: 1300, height: 1000 }, acceptDownloads: true });
-  const page = await ctx.newPage();
+  const page = follow(await ctx.newPage());
   const errors = [], downloads = [];
   page.on('pageerror', e => errors.push(e.message));
   page.on('download', d => downloads.push(d));

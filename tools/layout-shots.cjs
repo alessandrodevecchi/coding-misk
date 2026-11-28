@@ -5,6 +5,7 @@
 // --layouts: written as coding-misk-layout before the page loads (an older build ignores it; leave it out for "before").
 // --radio: starts a Classic radio song first, so the Radio tab shows a song on air.
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+const { follow } = require('./radio-view.cjs');
 const fs = require('fs'), path = require('path');
 const PORT = process.env.PORT || 5173;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -31,7 +32,7 @@ const TABS = arg('--tabs', '') ? arg('--tabs', '').split(',') : ALL;
       if (layout) localStorage.setItem('coding-misk-layout', JSON.stringify(layout));
       localStorage.setItem('coding-misk-radio', JSON.stringify({ styles: ['berlin-techno'], chaos: 0.3, energy: 0.6, complexity: 0.5, talk: 0, artist: null, transition: 'cut', harmony: 'compatible', scope: 'song', profile: 'classic', compilation: 'off' }));
     }, [theme, layout, LANG]);
-    const page = await ctx.newPage();
+    const page = follow(await ctx.newPage());
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
     await page.goto(`http://localhost:${PORT}/`); await sleep(4000);

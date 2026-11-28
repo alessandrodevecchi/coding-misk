@@ -6,6 +6,7 @@
 // level through the global volume, its own orbit, export, leaving Compose, another song; the bar counter in Compose,
 // while dragging the timeline, in the Patterns loop and for grown songs (Live coder, Crescendo), and at 400 px.
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+const { follow } = require('./radio-view.cjs');
 const { pickUi } = require('./ui-menu.cjs');
 const path = require('path');
 const fs = require('fs');
@@ -20,7 +21,7 @@ const shot = async (page, name) => { if (shots) await page.screenshot({ path: pa
 (async () => {
   const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--autoplay-policy=no-user-gesture-required'] });
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: false });
-  const page = await ctx.newPage();
+  const page = follow(await ctx.newPage());
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   // (opening another song over an edited one asks first)

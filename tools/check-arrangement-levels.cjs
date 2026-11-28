@@ -10,6 +10,7 @@
 // bass, a riser into the next change, a saved bassline as a new track and Part harmony on the pad; then every phrase up
 // to the outro: the added tracks still play (a break may take one out), no evaluation error, the output below clipping
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+const { follow } = require('./radio-view.cjs');
 const { CLIP, tapOutput, outputPeak, limiterInput } = require('./output-peak.cjs');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const args = process.argv.slice(2), opt = k => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : null; };
@@ -63,7 +64,7 @@ async function runScenario(page, style) {
 
 (async () => {
   const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--autoplay-policy=no-user-gesture-required'] });
-  const page = await (await browser.newContext({ viewport: { width: 1300, height: 1000 } })).newPage();
+  const page = follow(await (await browser.newContext({ viewport: { width: 1300, height: 1000 } })).newPage());
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.goto(`http://localhost:${PORT}/`); await sleep(2500);

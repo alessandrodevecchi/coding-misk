@@ -6,6 +6,7 @@
 // disabled with its hint while it is off, kept after a reload; the same chip in the radio's Custom section.
 // Usage: PLAYWRIGHT_CORE=... [PORT=5173] node tools/check-song-config.cjs [shots-dir]   (dev server on PORT, default 5173)
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+const { follow } = require('./radio-view.cjs');
 const fs = require('node:fs'), path = require('node:path');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let failed = 0;
@@ -18,7 +19,7 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
   let browser;
   try { browser = await chromium.launch({ channel: 'chrome', headless: true }); } catch (e) { browser = await chromium.launch({ headless: true }); }
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 1100 } });
-  const page = await ctx.newPage();
+  const page = follow(await ctx.newPage());
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.goto(`http://localhost:${PORT}/`); await sleep(2500);

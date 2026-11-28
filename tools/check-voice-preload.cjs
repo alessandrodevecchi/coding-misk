@@ -20,6 +20,7 @@
 // Needs the voice samples in public/samples/say_*.
 // Usage: PLAYWRIGHT_CORE=... [PORT=5173] node tools/check-voice-preload.cjs [--seed vp82a] [--rate 4] [--list] [--speaker]
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+const { follow } = require('./radio-view.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -50,7 +51,7 @@ const putBack = () => { if (!aside) return; try { fs.copyFileSync(aside.to, asid
 process.on('exit', putBack);
 async function narratorStep(ctx) {
   const RADIO = { styles: ['synthwave'], chaos: 0.3, energy: 0.5, complexity: 0.5, talk: 0.5, artist: null, transition: 'cut', harmony: 'compatible', scope: 'song', profile: 'switch', compilation: 'off', voice: { presence: 'always', phrases: 'many', kind: 'mixed' } };
-  const page = await ctx.newPage(), errors = [];
+  const page = follow(await ctx.newPage()), errors = [];
   page.on('pageerror', e => errors.push(e.message));
   const st = () => page.evaluate(() => { const r = globalThis.codingMiskRadio.state; return r ? { onAir: r.onAir, bar: window.__bar(), stream: r.stream.map(x => ({ start: x.start, bars: x.bars, growing: x.growing })) } : null; });
   const until = async (f, ms) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await f()) return true; await sleep(250); } return false; };
@@ -140,7 +141,7 @@ async function narratorStep(ctx) {
       return st.call(this, when, ...a);
     };
   });
-  const page = await ctx.newPage();
+  const page = follow(await ctx.newPage());
   const errors = [], logs = { long: 0, late: 0 };
   page.on('pageerror', e => errors.push(e.message));
   page.on('console', m => { const x = m.text(); if (/took too long/.test(x)) logs.long++; if (/skip query: too late/.test(x)) logs.late++; });

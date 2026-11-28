@@ -13,6 +13,7 @@
 // Screenshots of each part when a folder is given.
 // Usage: PLAYWRIGHT_CORE=... [PORT=5173] node tools/check-voices.cjs [shots-dir]   (dev server on PORT, default 5173)
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+const { follow } = require('./radio-view.cjs');
 const fs = require('node:fs'), path = require('node:path');
 // the combos table the page uses (voice-style-combos): the module at the URL the page loaded (Vite adds ?t= to a file
 // changed since the server started; another URL would be another copy of the module)
@@ -28,7 +29,7 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
   let browser;
   try { browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--autoplay-policy=no-user-gesture-required'] }); } catch (e) { browser = await chromium.launch({ headless: true }); }
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 1100 } });
-  const page = await ctx.newPage();
+  const page = follow(await ctx.newPage());
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   const shot = async (sel, name, pad = 12) => {

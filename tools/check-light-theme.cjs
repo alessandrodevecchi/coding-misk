@@ -9,6 +9,7 @@
 //        [--lang it|en] [--static] [--compare <dir>] [--only scene,scene] [--widths 1300,400]   (dev server on PORT)
 // --static: only the scenes without playback (the pictures are then deterministic, for --compare).
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+const { follow } = require('./radio-view.cjs');
 const fs = require('node:fs'), path = require('node:path');
 const PORT = process.env.PORT || 5173;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -150,7 +151,7 @@ const LAB = new Set(['artisti', 'stili', 'generi', 'suoni', 'voci', 'pattern', '
   for (const width of widths) {
     const phone = width < 600;
     const ctx = await browser.newContext({ viewport: { width, height: phone ? 860 : 1000 }, deviceScaleFactor: 1, isMobile: phone, hasTouch: phone, reducedMotion: 'reduce' });
-    const page = await ctx.newPage();
+    const page = follow(await ctx.newPage());
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
     const scenes = SCENES.filter(s => (!still || !s.play) && (!only || only.split(',').includes(s.id)));

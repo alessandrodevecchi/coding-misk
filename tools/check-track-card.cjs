@@ -6,6 +6,7 @@
 // key, Italian, 400 px without horizontal scroll, no evaluation error.
 // Usage: PLAYWRIGHT_CORE=... [PORT=5173] node tools/check-track-card.cjs [shots-dir] [--profile classic|switch|crescendo]
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+const { follow } = require('./radio-view.cjs');
 const { pickLang } = require('./ui-menu.cjs');
 const fs = require('node:fs'), path = require('node:path');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -20,7 +21,7 @@ const shot = async (page, name) => { if (shots) await page.screenshot({ path: pa
 (async () => {
   const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--autoplay-policy=no-user-gesture-required'] });
   const ctx = await browser.newContext({ viewport: { width: 1300, height: 1300 } });
-  const page = await ctx.newPage();
+  const page = follow(await ctx.newPage());
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   const base = `http://localhost:${process.env.PORT || 5173}/`;

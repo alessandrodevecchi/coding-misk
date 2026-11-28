@@ -4,6 +4,7 @@
 // without it the control room says so and shows the app's picture.
 // Usage: PLAYWRIGHT_CORE=... node tools/check-live.cjs [shots-dir]   (dev server on PORT, default 5173)
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+const { follow } = require('./radio-view.cjs');
 const fs = require('node:fs'), path = require('node:path');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const SHOTS = process.argv[2] || '';
@@ -14,7 +15,7 @@ const shot = async (p, name) => { if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: 
 (async () => {
   const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--autoplay-policy=no-user-gesture-required'] });
   const ctx = await browser.newContext({ viewport: { width: 1300, height: 950 } });
-  const page = await ctx.newPage();
+  const page = follow(await ctx.newPage());
   const errors = [];
   const watch = (p, tag) => p.on('pageerror', e => errors.push(`${tag}: ${e.message}`));
   watch(page, 'app');
@@ -41,7 +42,7 @@ const shot = async (p, name) => { if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: 
   await shot(win, 'live-window-visual.png');
 
   // 2. the control room in another tab
-  const room = await ctx.newPage(); watch(room, 'room');
+  const room = follow(await ctx.newPage()); watch(room, 'room');
   // a port where no OBS answers, even when OBS runs on this computer
   await page.evaluate(() => localStorage.setItem('coding-misk-obs', JSON.stringify({ host: '127.0.0.1', port: 4499, password: '' })));
   await room.goto(`http://localhost:${process.env.PORT || 5173}/live.html`); await sleep(3500);

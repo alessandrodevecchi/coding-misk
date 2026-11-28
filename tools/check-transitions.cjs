@@ -5,6 +5,7 @@
 // Live coder song grown on air, the incoming song hidden on its own orbits; the orbits in use per window are reported.
 // Usage: PLAYWRIGHT_CORE=... node tools/check-transitions.cjs [kind,kind…] [--classic | --coder]   (dev server on PORT, default 5173)
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+const { follow } = require('./radio-view.cjs');
 const { CLIP, tapOutput, outputPeak, songHeadroom } = require('./output-peak.cjs');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let failed = 0;
@@ -14,7 +15,7 @@ const RUNS = [...(argv.includes('--coder') ? [] : [{ profile: 'artist', kinds: K
 
 (async () => {
   const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--autoplay-policy=no-user-gesture-required'] });
-  const page = await (await browser.newContext({ viewport: { width: 1300, height: 1000 } })).newPage();
+  const page = follow(await (await browser.newContext({ viewport: { width: 1300, height: 1000 } })).newPage());
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.goto(`http://localhost:${process.env.PORT || 5173}/`); await sleep(2500);

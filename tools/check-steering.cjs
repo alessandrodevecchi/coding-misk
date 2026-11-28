@@ -10,6 +10,7 @@
 // Usage: PLAYWRIGHT_CORE=... [PORT=5173] node tools/check-steering.cjs [shots-dir] [--typed]   (dev server on PORT, default 5173;
 // --typed runs only the typed lines with the real voice helper, --lock only the locked kick)
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+const { follow } = require('./radio-view.cjs');
 const { pickUi } = require('./ui-menu.cjs');
 const fs = require('node:fs'), path = require('node:path');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -31,7 +32,7 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
 
 (async () => {
   const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--autoplay-policy=no-user-gesture-required'] });
-  const page = await (await browser.newContext({ viewport: { width: 1300, height: 1300 } })).newPage();
+  const page = follow(await (await browser.newContext({ viewport: { width: 1300, height: 1300 } })).newPage());
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.goto(`http://localhost:${process.env.PORT || 5173}/`); await sleep(2500);
@@ -330,7 +331,7 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
 
   // the curve: drag the last handle down
   // (the curve itself in view: the card is as tall as the controls column, taller than the window with the Voices group)
-  await page.$eval('#radio-now svg.steer', el => el.scrollIntoView({ block: 'center' })); await sleep(300);
+  await page.$eval('#radio-curve svg.steer', el => el.scrollIntoView({ block: 'center' })); await sleep(300);
   // the card redraws four times a second: take the handle and its box in one go, retrying until both are there
   const lastHandle = sel => until(() => page.evaluate(sel => {
     const hs = [...document.querySelectorAll(`${sel} rect.handle`)], h = hs[hs.length - 1], sv = document.querySelector(`${sel}`);
@@ -339,7 +340,7 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
     if (!r.width || !q.width) return null;
     return { d: +h.dataset.d, box: { x: r.x, y: r.y, width: r.width, height: r.height }, svg: { x: q.x, y: q.y, width: q.width, height: q.height } };
   }, sel), 10000);
-  const lh0 = await lastHandle('#radio-now svg.steer');
+  const lh0 = await lastHandle('#radio-curve svg.steer');
   const d = lh0 ? lh0.d : -1, box = lh0 && lh0.box, svg = lh0 && lh0.svg;
   if (box && svg) {
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await page.mouse.down();
@@ -347,24 +348,24 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
     st = await until(async () => { const x = await ST(); return x.commands.some(c => c.kind === 'curve') ? x : null; }) || await ST();
     const c = st.commands.find(x => x.kind === 'curve');
     check(c && c.d === d && c.value <= 0.15 && st.plan.targets[d] === c.value, 'dragging a curve handle queues a curve command', `${JSON.stringify(c)} d=${d} targets=${JSON.stringify(st.plan.targets)} cmds=${JSON.stringify(st.commands.map(x => x.kind))}`);
-    if (shots) await (await page.$('#radio-now')).screenshot({ path: path.join(shots, 'curve.png') });
+    if (shots) await (await page.$('#radio-curve')).screenshot({ path: path.join(shots, 'curve.png') });
   } else check(false, 'curve handles shown');
 
   // the other curves (#40): folded by default under a summary (#47); the toggle opens four lanes and is remembered
-  check(!(await page.isVisible('#radio-now .radio-lanes')) && /density/i.test(await page.innerText('#curves-toggle')), 'details folded by default with a summary');
+  check(!(await page.isVisible('#radio-curve .radio-lanes')) && /density/i.test(await page.innerText('#curves-toggle')), 'details folded by default with a summary');
   await page.click('#curves-toggle'); await sleep(300);
-  check(await page.isVisible('#radio-now .radio-lanes') && await page.evaluate(() => JSON.parse(localStorage.getItem('coding-misk-radio-details')) === true), 'the toggle opens the details and is remembered');
+  check(await page.isVisible('#radio-curve .radio-lanes') && await page.evaluate(() => JSON.parse(localStorage.getItem('coding-misk-radio-details')) === true), 'the toggle opens the details and is remembered');
   // hover: a line in every curve and the values box
-  { await page.$eval('#radio-now svg.steer', el => el.scrollIntoView({ block: 'center' })); await sleep(200);
-    const sv = await page.$('#radio-now svg.steer'), bb = sv && await sv.boundingBox();
+  { await page.$eval('#radio-curve svg.steer', el => el.scrollIntoView({ block: 'center' })); await sleep(200);
+    const sv = await page.$('#radio-curve svg.steer'), bb = sv && await sv.boundingBox();
     if (bb) { await page.mouse.move(bb.x + bb.width * 0.7, bb.y + bb.height * 0.4); await sleep(400); }
     const tip = await page.evaluate(() => { const el = document.querySelector('.curve-tip'); return el && !el.hidden ? el.querySelectorAll('[data-lane]').length : 0; });
-    check(tip === 5 && (await page.$$('#radio-now line.hover')).length === 5, 'hover shows a line in every curve and the values of the part', `${tip}`);
+    check(tip === 5 && (await page.$$('#radio-curve line.hover')).length === 5, 'hover shows a line in every curve and the values of the part', `${tip}`);
     await page.mouse.move(5, 5); await sleep(300); }
-  check((await page.$$eval('#radio-now .radio-lanes .radio-lane', xs => xs.map(x => x.dataset.lane).join())) === 'density,brightness,tension,voice', 'four curve lanes under the energy curve');
-  check(await page.$$eval('#radio-now .radio-lanes .radio-lane', xs => xs.every(x => x.title.length > 40)) && /main|principale/i.test(await page.$eval('#radio-now svg.steer > title', x => x.textContent)), 'tooltips explain the curves, energy first');
-  await page.$eval('#radio-now [data-lane="density"]', el => el.scrollIntoView({ block: 'center' })).catch(() => {}); await sleep(200);
-  const lh1 = await lastHandle('#radio-now [data-lane="density"]');
+  check((await page.$$eval('#radio-curve .radio-lanes .radio-lane', xs => xs.map(x => x.dataset.lane).join())) === 'density,brightness,tension,voice', 'four curve lanes under the energy curve');
+  check(await page.$$eval('#radio-curve .radio-lanes .radio-lane', xs => xs.every(x => x.title.length > 40)) && /main|principale/i.test(await page.$eval('#radio-curve svg.steer > title', x => x.textContent)), 'tooltips explain the curves, energy first');
+  await page.$eval('#radio-curve [data-lane="density"]', el => el.scrollIntoView({ block: 'center' })).catch(() => {}); await sleep(200);
+  const lh1 = await lastHandle('#radio-curve [data-lane="density"]');
   const ld = lh1 ? lh1.d : -1, lbox = lh1 && lh1.box, lsvg = lh1 && lh1.svg;
   if (lbox && lsvg) {
     await page.mouse.move(lbox.x + lbox.width / 2, lbox.y + lbox.height / 2); await page.mouse.down();
@@ -372,9 +373,9 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
     st = await until(async () => { const x = await ST(); return x.commands.some(c => c.kind === 'curve' && c.curve === 'density') ? x : null; }) || await ST();
     const c = st.commands.find(x => x.kind === 'curve' && x.curve === 'density');
     check(c && c.d === ld && c.value === 1 && st.plan.curves[ld].density === 1, 'dragging a density handle sets a track count', JSON.stringify(c));
-    check(await page.isVisible(`#radio-now [data-lane="density"] rect.handle.set[data-d="${ld}"]`), 'a set part is drawn solid');
-    if (shots) await (await page.$('#radio-now')).screenshot({ path: path.join(shots, 'lanes.png') });
-    await page.click('#radio-now [data-curve-reset="density"]'); await sleep(300);
+    check(await page.isVisible(`#radio-curve [data-lane="density"] rect.handle.set[data-d="${ld}"]`), 'a set part is drawn solid');
+    if (shots) await (await page.$('#radio-curve')).screenshot({ path: path.join(shots, 'lanes.png') });
+    await page.click('#radio-curve [data-curve-reset="density"]'); await sleep(300);
     st = await ST();
     check(st.commands.some(x => x.kind === 'curve-reset' && x.curve === 'density') && st.plan.curves.every(x => x.density === undefined), 'reset makes the lane automatic again');
     check(/density|densità/i.test(await queueText()), 'curve commands in the queue');
@@ -382,15 +383,15 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
   // phone width: the lanes fit the card
   if (await page.evaluate(() => !!globalThis.codingMiskRadio.on)) {
     await page.setViewportSize({ width: 390, height: 900 }); await sleep(600);
-    const fit = await page.evaluate(() => { const card = document.querySelector('#radio-now'), lanes = [...document.querySelectorAll('#radio-now .curves .radio-lane')]; return lanes.length === 5 && lanes.every(l => l.getBoundingClientRect().right <= card.getBoundingClientRect().right + 1) && document.documentElement.scrollWidth <= 392; });
+    const fit = await page.evaluate(() => { const card = document.querySelector('#radio-curve'), lanes = [...document.querySelectorAll('#radio-curve .curves .radio-lane')]; return lanes.length === 5 && lanes.every(l => l.getBoundingClientRect().right <= card.getBoundingClientRect().right + 1) && document.documentElement.scrollWidth <= 392; });
     check(fit, 'phone: the lanes fit without horizontal scroll');
-    if (shots) await (await page.$('#radio-now')).screenshot({ path: path.join(shots, 'lanes-phone.png') });
+    if (shots) await (await page.$('#radio-curve')).screenshot({ path: path.join(shots, 'lanes-phone.png') });
     await page.setViewportSize({ width: 1300, height: 1300 }); await sleep(400);
     // HW theme: the curves become oscilloscope screens
     await pickUi(page, 'hw'); await sleep(500);
-    const hw = await page.evaluate(() => { const sc = document.querySelector('#radio-now .curves .screen'); return sc && getComputedStyle(sc).backgroundColor; });
+    const hw = await page.evaluate(() => { const sc = document.querySelector('#radio-curve .curves .screen'); return sc && getComputedStyle(sc).backgroundColor; });
     check(hw === 'rgb(11, 10, 6)', 'HW theme draws the curves on dark screens', hw);
-    if (shots) await (await page.$('#radio-now')).screenshot({ path: path.join(shots, 'lanes-hw.png') });
+    if (shots) await (await page.$('#radio-curve')).screenshot({ path: path.join(shots, 'lanes-hw.png') });
     await pickUi(page, 'neon'); await sleep(300);
   }
 
@@ -401,7 +402,7 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
     await page.click('#radio-steer [data-cmd="extend"]'); await sleep(300);
     let x = await ST();
     const ext = x.commands.find(c => c.kind === 'extend');
-    check(ext && x.plan.bars === b0 + 2 * x.plan.phrase && /extended|esteso/.test(await page.innerText('#radio-now .curves-where')), 'extend makes the song longer and shows the total', `${b0} → ${x.plan.bars}`);
+    check(ext && x.plan.bars === b0 + 2 * x.plan.phrase && /extended|esteso/.test(await page.innerText('#radio-curve .curves-where')), 'extend makes the song longer and shows the total', `${b0} → ${x.plan.bars}`);
     await page.evaluate(d => globalThis.codingMiskRadio.command({ kind: 'curve', curve: 'tension', d, value: 0.8 }), ext.ins); await sleep(200);
     await page.evaluate(id => globalThis.codingMiskRadio.cancel(id), ext.id); await sleep(300);
     x = await ST();

@@ -9,6 +9,7 @@
 //    playback stats), long tasks, notes per second. Underruns with gestures should be no more than without.
 // Usage: PORT=5270 PLAYWRIGHT_CORE=... node tools/check-gestures.cjs [style,style…] [--songs 5] [--seconds 30] [--cost darksynth,industrial]
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+const { follow } = require('./radio-view.cjs');
 const { CLIP, tapOutput, outputPeak } = require('./output-peak.cjs');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const args = process.argv.slice(2), opt = k => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : null; };
@@ -51,7 +52,7 @@ async function play(page, code, at, ms, ids) {
 (async () => {
   const { rackCode } = await import('../src/song/rack.js');
   const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--autoplay-policy=no-user-gesture-required'] });
-  const page = await (await browser.newContext({ viewport: { width: 1300, height: 1000 } })).newPage();
+  const page = follow(await (await browser.newContext({ viewport: { width: 1300, height: 1000 } })).newPage());
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.goto(`http://localhost:${PORT}/`); await sleep(3500);

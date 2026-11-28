@@ -2,6 +2,7 @@
 // Usage: PLAYWRIGHT_CORE=... PORT=5173 node tools/check-hand.cjs [shots-dir]   (dev server on PORT, default 5173)
 // With a shots dir: the code panel right after a mid-edit takeover (the completed lines flash) in neon, light and hw.
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+const { follow } = require('./radio-view.cjs');
 const { pickUi } = require('./ui-menu.cjs');
 const path = require('path'), fs = require('fs');
 const shots = process.argv[2] || null;
@@ -13,7 +14,7 @@ const check = (ok, name, extra = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'}  
 (async () => {
   const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--autoplay-policy=no-user-gesture-required'] });
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 1000 }, permissions: ['clipboard-read', 'clipboard-write'] });
-  const page = await ctx.newPage();
+  const page = follow(await ctx.newPage());
   page.setDefaultTimeout(45000);
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
