@@ -3026,3 +3026,54 @@ body.lay-drag-y, body.lay-drag-y * { cursor: row-resize !important; }
   .lab-nav[data-form="tabs"] { margin-inline: -16px; padding-inline: 6px; }
   .snav[data-form="tabs"] .snav-item { padding: 8px 10px; font-size: 12px; }
 }
+
+/* ---------- the Radio in three views (layouts-and-navigation D10) ----------
+   The ON AIR strip on top (sticky under the header), the section navigation under it (a row of tabs, sticky under the
+   strip, or the side index), then the view. Export and Record go into "More" when the strip is narrower than 1040 px
+   (a container query on the strip's own width, never the layout's name). */
+#tab-radio.radio { gap: 12px; align-items: start; }
+.radio-strip { position: sticky; top: var(--hdr-h); z-index: 7; container: rstrip / inline-size; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-width: 0; padding: 8px 12px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-card); }
+.radio-strip .onair { margin: 0; flex: none; }
+.rs-now { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; min-width: 0; flex: 1 1 200px; font: 13px var(--mono); }
+.rs-n { color: var(--muted); white-space: nowrap; text-transform: uppercase; font-size: 11px; letter-spacing: .08em; }
+.rs-title { min-width: min(8em, 100%); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 14px var(--sans, inherit); letter-spacing: .02em; }
+.rs-bar { color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.rs-idle { color: var(--muted); }
+.rs-pend { flex: none; align-self: center; min-width: 20px; padding: 0 6px; border-radius: 10px; font: 600 11px/18px var(--mono); text-align: center; color: var(--bg); background: var(--a1); }
+.rs-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-left: auto; min-width: 0; }
+.rs-acts .radio-vol input[type=range] { width: 80px; }
+.rs-more { display: flex; align-items: center; gap: 8px; }
+.rs-more-btn { display: none; position: relative; }
+.rs-more-btn.rec-on::after { content: ""; position: absolute; top: 3px; right: 3px; width: 7px; height: 7px; border-radius: 50%; background: #e3261c; box-shadow: 0 0 6px #ff2a48; }
+@container rstrip (max-width: 1040px) {
+  .rs-more-btn { display: inline-flex; }
+  .rs-more { display: none; position: absolute; right: 8px; top: calc(100% + 6px); z-index: 8; flex-direction: column; align-items: stretch; padding: 10px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-card); box-shadow: 0 8px 24px rgba(0,0,0,.35); }
+  .rs-more.open { display: flex; }
+  .rs-more .out-combo { flex-wrap: wrap; }
+  .rs-acts .radio-vol output { display: none; }
+  .rs-acts .radio-vol input[type=range] { width: 60px; }
+}
+/* the navigation: tabs stick under the strip; the index is the first column, the view the second */
+.radio-nav[data-form="tabs"] { position: sticky; top: calc(var(--hdr-h) + var(--rstrip-h, 52px)); z-index: 6; background: var(--bg); }
+#tab-radio[data-nav="index"] { grid-template-columns: 208px minmax(0, 1fr); column-gap: 20px; }
+#tab-radio[data-nav="index"] > .radio-strip { grid-column: 1 / -1; }
+#tab-radio[data-nav="index"] > .radio-nav { grid-column: 1; position: sticky; top: calc(var(--hdr-h) + var(--rstrip-h, 52px) + 12px); align-self: start; }
+#tab-radio[data-nav="index"] > .radio-body { grid-column: 2; }
+.radio-body { min-width: 0; }
+.radio-view { display: grid; gap: 12px; min-width: 0; }
+.radio-view[hidden] { display: none; }
+.radio-view .radio-steer { margin-top: 0; }
+.rpanel { display: contents; }
+/* Program: the song on air and the choices, side by side when the tab has room for both (else one under the other) */
+.radio-v-program { grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); align-items: start; }
+.radio-where { font: 12px var(--mono); }
+.radio-hist-acts { justify-content: flex-start; margin-bottom: 8px; }
+/* the phone: the strip scrolls away with the page (two or three rows would take a third of the screen), the tabs stick
+   under the header */
+@media (max-width: 640px) {
+  .radio-strip { position: static; padding: 6px 8px; gap: 6px 8px; }
+  .radio-nav[data-form="tabs"] { top: var(--hdr-h); margin-inline: -16px; padding-inline: 6px; }
+  .rs-acts { margin-left: 0; }
+}
+:root[data-ui="hw"] .radio-strip { background: linear-gradient(#2c2c31, #1e1e22); }
+.radio-v-history .radio-hist { max-height: none; }

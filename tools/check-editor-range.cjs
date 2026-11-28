@@ -6,6 +6,7 @@
 // code still changes, and Strudel's widgets and sliders placed past the text (by hand) leave the editor working.
 // Usage: PLAYWRIGHT_CORE=... [PORT=5173] node tools/check-editor-range.cjs [--seconds 40]
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+const { follow } = require('./radio-view.cjs');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i >= 0 ? process.argv[i + 1] : d; };
 const SECONDS = +arg('--seconds', 40);
@@ -14,7 +15,7 @@ const check = (ok, name, extra = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'}  
 
 (async () => {
   const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--autoplay-policy=no-user-gesture-required'] });
-  const page = await (await browser.newContext({ viewport: { width: 1440, height: 1000 } })).newPage();
+  const page = follow(await (await browser.newContext({ viewport: { width: 1440, height: 1000 } })).newPage());
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   page.on('console', m => { if (/out of range/.test(m.text())) errors.push(m.text().split('\n')[0]); });

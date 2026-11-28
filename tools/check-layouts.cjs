@@ -7,6 +7,7 @@
 // Without --only every part runs except radio-perf.
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
 const fs = require('fs'), path = require('path'), os = require('os'), { execSync } = require('child_process');
+const { follow, radioView } = require('./radio-view.cjs');
 const PORT = process.env.PORT || 5173, URL = `http://localhost:${PORT}/`;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const argv = process.argv.slice(2);
@@ -22,40 +23,49 @@ const load = () => os.loadavg().map(x => +x.toFixed(2));
 const out = {};
 
 // ---------------------------------------------------------------------------------------------------------------------
-// radio-perf (D12): over 15 s of a Classic radio song (seed radio-perf, berlin-techno) at 1440 × 900, the rebuilds of
-// #radio-now and #radio-steer (a childList change of the element itself: its content replaced), the time with renderNow
-// and renderSteer on the stack (CPU profile, 200 µs samples), the longest task and the tasks over 100 ms, at 1× and with
-// the CPU slowed 4×; then a curve drag of four sweeps up and down at 4× (longest task, tasks over 100 ms).
+// radio-perf (D12): over 15 s of a Classic radio song (seed radio-perf, berlin-techno) at 1440 × 900 with the Console
+// view open, the rebuilds of the on-air parts (a childList change of the element itself: its content replaced; since
+// group 4 the sum of the strip's song line #radio-strip-now, the curve #radio-curve and the details #radio-now, before
+// it the one card #radio-now) and of #radio-steer, the time with renderNow and renderSteer on the stack (CPU profile,
+// 200 µs samples), the longest task and the tasks over 100 ms, at 1× and with the CPU slowed 4×; then a curve drag of
+// four sweeps up and down at 4× (longest task, tasks over 100 ms). Run in each layout (--layouts l1,l2,l3, the default;
+// the baseline was taken in the one layout of the time); --write records the first.
 const PERF_SECONDS = 15;
+const PERF_LAYOUTS = arg('--layouts', 'l1,l2,l3').split(',');
+const ON_AIR = ['radio-strip-now', 'radio-curve', 'radio-now'];
 async function radioPerf(browser) {
+  for (const lay of PERF_LAYOUTS) { console.log(`      radio-perf in ${lay}`); await radioPerfIn(browser, lay); if (WRITE) break; }
+}
+async function radioPerfIn(browser, lay) {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   await ctx.addInitScript(() => {
     window.__lt = [];
     try { new PerformanceObserver(l => { for (const e of l.getEntries()) window.__lt.push({ s: e.startTime, d: e.duration }); }).observe({ type: 'longtask', buffered: true }); } catch (e) {}
   });
-  const page = await ctx.newPage();
+  const page = follow(await ctx.newPage());
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   const cdp = await ctx.newCDPSession(page);
   const R = (fn, a) => page.evaluate(fn, a);
   await page.goto(URL); await sleep(2500);
-  await R(() => { localStorage.clear(); localStorage.setItem('coding-misk-lang', 'en'); localStorage.setItem('coding-misk-radio', JSON.stringify({ styles: ['berlin-techno'], chaos: 0.3, energy: 0.6, complexity: 0.5, talk: 0, artist: null, transition: 'cut', harmony: 'compatible', scope: 'song', profile: 'classic', compilation: 'off' })); });
+  await R(lay => { localStorage.clear(); localStorage.setItem('coding-misk-lang', 'en'); localStorage.setItem('coding-misk-layout', JSON.stringify(lay)); localStorage.setItem('coding-misk-radio', JSON.stringify({ styles: ['berlin-techno'], chaos: 0.3, energy: 0.6, complexity: 0.5, talk: 0, artist: null, transition: 'cut', harmony: 'compatible', scope: 'song', profile: 'classic', compilation: 'off' })); }, lay);
   await page.reload(); await sleep(3500);
   await page.click('[data-mode="ascolta"]');
   await page.click('[data-tab="radio"]'); await sleep(300);
   await page.fill('#radio-seed', 'radio-perf');
   await page.click('#radio-start');
+  await radioView(page, 'console');
   let ready = false;
-  for (let k = 0; k < 200 && !ready; k++) { await sleep(250); ready = await R(() => { const r = globalThis.codingMiskRadio, s = r && r.state, it = s && s.stream[s.onAir]; return !!(r && r.on && it && !it.growing && document.querySelector('#radio-now svg.steer')); }); }
-  check(ready, 'radio-perf: the radio song plays');
+  for (let k = 0; k < 200 && !ready; k++) { await sleep(250); ready = await R(() => { const r = globalThis.codingMiskRadio, s = r && r.state, it = s && s.stream[s.onAir]; return !!(r && r.on && it && !it.growing && document.querySelector('#radio-curve svg.steer')); }); }
+  check(ready, `radio-perf (${lay}): the radio song plays`);
   await sleep(3000);
-  const observe = () => R(() => {
+  const observe = () => R(ids => {
     window.__rb = { now: 0, steer: 0 };
     if (window.__rbObs) window.__rbObs.disconnect();
-    const obs = new MutationObserver(list => { const seen = new Set(); for (const m of list) if (m.type === 'childList' && (m.target.id === 'radio-now' || m.target.id === 'radio-steer')) seen.add(m.target.id); for (const id of seen) window.__rb[id === 'radio-now' ? 'now' : 'steer']++; });
-    for (const id of ['radio-now', 'radio-steer']) { const el = document.getElementById(id); if (el) obs.observe(el, { childList: true }); }
+    const obs = new MutationObserver(list => { const seen = new Set(); for (const m of list) if (m.type === 'childList' && (ids.includes(m.target.id) || m.target.id === 'radio-steer')) seen.add(m.target.id); for (const id of seen) window.__rb[id === 'radio-steer' ? 'steer' : 'now']++; });
+    for (const id of [...ids, 'radio-steer']) { const el = document.getElementById(id); if (el) obs.observe(el, { childList: true }); }
     window.__rbObs = obs;
-  });
+  }, ON_AIR);
   await cdp.send('Profiler.enable');
   await cdp.send('Profiler.setSamplingInterval', { interval: 200 });
   const onStack = (profile, names) => {
@@ -88,8 +98,8 @@ async function radioPerf(browser) {
   console.log(`      4×: ${JSON.stringify(x4)}`);
   // the curve drag: the last handle of the energy curve, moved up and down four times at 4×, then the command cancelled
   let drag = null;
-  await page.$eval('#radio-now svg.steer', el => el.scrollIntoView({ block: 'center' })); await sleep(400);
-  const h = await R(() => { const hs = [...document.querySelectorAll('#radio-now svg.steer rect.handle')], x = hs[hs.length - 1], sv = document.querySelector('#radio-now svg.steer'); if (!x || !sv) return null; const r = x.getBoundingClientRect(), q = sv.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2, top: q.y + 6, bottom: q.y + q.height - 6 }; });
+  await page.$eval('#radio-curve svg.steer', el => el.scrollIntoView({ block: 'center' })); await sleep(400);
+  const h = await R(() => { const hs = [...document.querySelectorAll('#radio-curve svg.steer rect.handle')], x = hs[hs.length - 1], sv = document.querySelector('#radio-curve svg.steer'); if (!x || !sv) return null; const r = x.getBoundingClientRect(), q = sv.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2, top: q.y + 6, bottom: q.y + q.height - 6 }; });
   if (h) {
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
     const t0 = await R(() => performance.now());
@@ -104,12 +114,12 @@ async function radioPerf(browser) {
     console.log(`      drag at 4×: ${JSON.stringify(drag)}`);
     await R(() => { for (const b of document.querySelectorAll('#radio-steer [data-cancel]')) b.click(); });
   }
-  check(!!drag, 'radio-perf: the curve can be dragged');
-  check(!errors.length, 'radio-perf: no page error', errors.slice(0, 3).join(' | '));
+  check(!!drag, `radio-perf (${lay}): the curve can be dragged`);
+  check(!errors.length, `radio-perf (${lay}): no page error`, errors.slice(0, 3).join(' | '));
   await page.click('#stop').catch(() => {});
   await ctx.close();
   const res = { x1, x4, drag, load: load() };
-  out.radioPerf = res;
+  out.radioPerf = { ...(out.radioPerf || {}), [lay]: res };
   if (WRITE) {
     let rev = '';
     try { rev = execSync('git rev-parse --short HEAD', { cwd: path.join(__dirname, '..') }).toString().trim(); } catch (e) {}
@@ -121,12 +131,12 @@ async function radioPerf(browser) {
     // 5 ms of render time); the longest task at 4× within 25 % or under 100 ms, the tasks over 100 ms within one
     const b = JSON.parse(fs.readFileSync(SNAP, 'utf8'));
     const le = (a, base, pct, abs) => a <= base * (1 + pct) + abs;
-    check(le(x1.rebuildsNow, b.x1.rebuildsNow, 0.25, 2), 'radio-perf: rebuilds of the on-air card at 1× within the baseline', `${x1.rebuildsNow} vs ${b.x1.rebuildsNow}`);
-    check(le(x4.rebuildsNow, b.x4.rebuildsNow, 0.25, 2), 'radio-perf: rebuilds of the on-air card at 4× within the baseline', `${x4.rebuildsNow} vs ${b.x4.rebuildsNow}`);
-    check(le(x4.renderNowMs, b.x4.renderNowMs, 0.25, 5), 'radio-perf: time in renderNow at 4× within the baseline', `${x4.renderNowMs} vs ${b.x4.renderNowMs} ms`);
-    check(le(x4.renderSteerMs, b.x4.renderSteerMs, 0.25, 5), 'radio-perf: time in renderSteer at 4× within the baseline', `${x4.renderSteerMs} vs ${b.x4.renderSteerMs} ms`);
-    check(x4.longest <= Math.max(b.x4.longest * 1.25, 100) && x4.over100 <= b.x4.over100 + 1, 'radio-perf: long tasks at 4× within the baseline', `longest ${x4.longest} vs ${b.x4.longest} ms, over 100 ms ${x4.over100} vs ${b.x4.over100}`);
-    if (drag && b.drag) check(drag.longest <= Math.max(b.drag.longest * 1.25, 100) && drag.over100 <= b.drag.over100 + 1, 'radio-perf: curve drag at 4× within the baseline', `longest ${drag.longest} vs ${b.drag.longest} ms, over 100 ms ${drag.over100} vs ${b.drag.over100}`);
+    check(le(x1.rebuildsNow, b.x1.rebuildsNow, 0.25, 2), `radio-perf (${lay}): rebuilds of the on-air card at 1× within the baseline`, `${x1.rebuildsNow} vs ${b.x1.rebuildsNow}`);
+    check(le(x4.rebuildsNow, b.x4.rebuildsNow, 0.25, 2), `radio-perf (${lay}): rebuilds of the on-air card at 4× within the baseline`, `${x4.rebuildsNow} vs ${b.x4.rebuildsNow}`);
+    check(le(x4.renderNowMs, b.x4.renderNowMs, 0.25, 5), `radio-perf (${lay}): time in renderNow at 4× within the baseline`, `${x4.renderNowMs} vs ${b.x4.renderNowMs} ms`);
+    check(le(x4.renderSteerMs, b.x4.renderSteerMs, 0.25, 5), `radio-perf (${lay}): time in renderSteer at 4× within the baseline`, `${x4.renderSteerMs} vs ${b.x4.renderSteerMs} ms`);
+    check(x4.longest <= Math.max(b.x4.longest * 1.25, 100) && x4.over100 <= b.x4.over100 + 1, `radio-perf (${lay}): long tasks at 4× within the baseline`, `longest ${x4.longest} vs ${b.x4.longest} ms, over 100 ms ${x4.over100} vs ${b.x4.over100}`);
+    if (drag && b.drag) check(drag.longest <= Math.max(b.drag.longest * 1.25, 100) && drag.over100 <= b.drag.over100 + 1, `radio-perf (${lay}): curve drag at 4× within the baseline`, `longest ${drag.longest} vs ${b.drag.longest} ms, over 100 ms ${drag.over100} vs ${b.drag.over100}`);
     console.log(`      load average now ${load().join(' ')}, at the baseline ${(b.load || []).join(' ')}`);
   }
 }

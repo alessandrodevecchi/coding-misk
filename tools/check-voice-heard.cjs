@@ -12,6 +12,7 @@
 // Needs the voice samples in public/samples/say_* and the dev server's voice helper (macOS say and ffmpeg).
 // Usage: PLAYWRIGHT_CORE=... [PORT=5173] node tools/check-voice-heard.cjs [--bars 8] [--seed fx1-a]
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+const { follow } = require('./radio-view.cjs');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i >= 0 ? process.argv[i + 1] : d; };
 const BARS = +arg('--bars', 8), SEED = arg('--seed', 'fx1-a');
@@ -43,7 +44,7 @@ const slug = t => t.replace(/[“”]/g, '').normalize('NFD').replace(/[̀-ͯ]/g
       return st.call(this, when, ...a);
     };
   });
-  const page = await ctx.newPage();
+  const page = follow(await ctx.newPage());
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   // the sound guard's stand-ins of a voice bank (#82: "[sounds] say_en_kathy 324 is broken, playing 325")

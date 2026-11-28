@@ -183,5 +183,12 @@ export const LAB_ICONS = {
 };
 // the quick switch (D7): an index beside a row of tabs, with the arrows of a cycle
 export const NAV_SWITCH = line20('M3 4h5v12H3zM11 4h6M11 7.5h6M11.5 12.5l2.5 2.5 2.5-2.5M14 15V10', 'ico-nav-switch');
+// the Radio's three views (layouts-and-navigation D10): the console's faders, the program's list with what comes next,
+// the history's clock turning back
+export const RADIO_ICONS = {
+  console: line20('M5 3v14M10 3v14M15 3v14M3 12h4M8 6.5h4M13 10h4', 'ico-radio-console'),
+  program: line20('M3 4.5h10M3 9h10M3 13.5h5M11.5 11.5l5 2.8-5 2.8z', 'ico-radio-program'),
+  history: line20('M3.6 10a6.4 6.4 0 1 0 1.9-4.6M3.3 3.4v3.2h3.2M10 6.6V10l2.6 1.8', 'ico-radio-history'),
+};
 // the phone row's "All" key: the whole list
 export const NAV_ALL = line20('M4 5h12M4 10h12M4 15h12', 'ico-nav-all');

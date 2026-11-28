@@ -11,6 +11,7 @@
 // for the short lo-fi songs); the default is the kit of baseline/run.sh.
 // Usage: PLAYWRIGHT_CORE=... [PORT=5173] node tools/check-add-waves.cjs [--runs switch:berlin-techno:8,...] [--patterns p1,p3,p6] [--rate 4] [--json out.jsonl] [--no-check]
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+const { follow } = require('./radio-view.cjs');
 const fs = require('fs');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i >= 0 ? process.argv[i + 1] : d; };
@@ -25,7 +26,7 @@ const NAMES = { switch: 'Live coder', classic: 'Classic', crescendo: 'Crescendo'
   const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--autoplay-policy=no-user-gesture-required'] });
   const ctx = await browser.newContext({ viewport: { width: 1300, height: 1300 } });
   await ctx.addInitScript(() => { window.__lt = []; try { new PerformanceObserver(l => { for (const e of l.getEntries()) window.__lt.push({ s: e.startTime, d: e.duration }); }).observe({ type: 'longtask', buffered: true }); } catch (e) {} });
-  const page = await ctx.newPage();
+  const page = follow(await ctx.newPage());
   const cdp = await ctx.newCDPSession(page);
   const logs = [], errors = [];
   let late = 0;

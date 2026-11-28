@@ -7,6 +7,7 @@
 // On the production build (npm run build && npx vite preview --port 5430 --strictPort); with --dev on the dev server,
 // where the chunks are the modules themselves (src/guide.js, src/decode/tab.js, ...).
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+const { follow } = require('./radio-view.cjs');
 // (the theme and language buttons live in the top bar's menu, header-menu D5)
 const { pickLang } = require('./ui-menu.cjs');
 const PORT = process.env.PORT || 5430, APP = `http://localhost:${PORT}/`, DEV = process.argv.includes('--dev');
@@ -23,7 +24,7 @@ const MODES = { ascolta: ['componi', 'brani', 'decode', 'playlist', 'radio'], la
   let browser;
   try { browser = await chromium.launch({ channel: 'chrome', headless: true }); } catch (e) { browser = await chromium.launch({ headless: true }); }
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
-  const page = await ctx.newPage();
+  const page = follow(await ctx.newPage());
   const errors = [], reqs = [];
   page.on('pageerror', e => errors.push(String(e).slice(0, 200)));
   page.on('request', r => reqs.push(r.url()));

@@ -4,6 +4,7 @@
 // edited, the backup, the Styles tab's trial card, a Genres card, the New song panel, both languages, 400 px.
 // Usage: PLAYWRIGHT_CORE=... PORT=5173 node tools/check-invented.cjs [shots-dir] [--no-play]   (dev server on PORT)
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+const { follow } = require('./radio-view.cjs');
 const fs = require('node:fs'), path = require('node:path');
 const { CLIP, tapOutput, outputPeak } = require('./output-peak.cjs');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -17,7 +18,7 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
   let browser;
   try { browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--autoplay-policy=no-user-gesture-required'] }); } catch (e) { browser = await chromium.launch({ headless: true }); }
   const ctx = await browser.newContext({ viewport: { width: 1300, height: 1100 } });
-  const page = await ctx.newPage();
+  const page = follow(await ctx.newPage());
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.goto(`http://localhost:${PORT}/`); await sleep(2500);

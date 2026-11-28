@@ -1,6 +1,7 @@
 // Browser checks for the Styles and Artists tabs (#35).
 // Usage: PLAYWRIGHT_CORE=... node tools/check-library.cjs [shots-dir]   (dev server on PORT, default 5173)
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+const { follow } = require('./radio-view.cjs');
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let failed = 0;
@@ -10,7 +11,7 @@ const shots = process.argv[2];
 (async () => {
   const browser = await chromium.launch({ channel: 'chrome', headless: true });
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 1100 }, acceptDownloads: true });
-  const page = await ctx.newPage();
+  const page = follow(await ctx.newPage());
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.goto(`http://localhost:${process.env.PORT || 5173}/`); await sleep(4000);

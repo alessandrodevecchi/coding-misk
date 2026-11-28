@@ -4,6 +4,7 @@
 // the knobs, saved with the session (material-generator, radio-variation 6.1 and 6.2).
 // Usage: PLAYWRIGHT_CORE=... node tools/check-compilation.cjs [shots-dir]   (dev server on PORT, default 5173)
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+const { follow } = require('./radio-view.cjs');
 const fs = require('node:fs'), path = require('node:path');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let failed = 0;
@@ -13,7 +14,7 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
 
 (async () => {
   const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--autoplay-policy=no-user-gesture-required'] });
-  const page = await (await browser.newContext({ viewport: { width: 1300, height: 1200 } })).newPage();
+  const page = follow(await (await browser.newContext({ viewport: { width: 1300, height: 1200 } })).newPage());
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.goto(`http://localhost:${process.env.PORT || 5173}/`); await sleep(2500);

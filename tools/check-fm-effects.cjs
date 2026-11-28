@@ -16,6 +16,7 @@
 // unchanged. The cost numbers are reported, not judged: the owner decides step 3 of #90 on them.
 // Usage: PORT=5201 PLAYWRIGHT_CORE=... node tools/check-fm-effects.cjs [style,style…] [--seconds 30] [--no-cost]
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+const { follow } = require('./radio-view.cjs');
 const { CLIP } = require('./output-peak.cjs');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const args = process.argv.slice(2), opt = k => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : null; };
@@ -47,7 +48,7 @@ async function linePeak(page, code, ms = 2400) {
   const { rackCode, newDevice, FOLD_PEAK } = await import('../src/song/rack.js');
   const TYPE = { drums: 'drums', voice: 'voice', pad: 'pad' };
   const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--autoplay-policy=no-user-gesture-required'] });
-  const page = await (await browser.newContext({ viewport: { width: 1300, height: 1000 } })).newPage();
+  const page = follow(await (await browser.newContext({ viewport: { width: 1300, height: 1000 } })).newPage());
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   page.on('console', m => { if (/getTrigger\] error|worklet/i.test(m.text()) && /error/i.test(m.text())) errors.push(m.text().slice(0, 160)); });

@@ -19,6 +19,7 @@
 // Pictures: the record dot, the recorded curve on the graph, the editor slider (in shots-dir).
 // Usage: PLAYWRIGHT_CORE=... PORT=5173 node tools/check-knobs-in-note.cjs [shots-dir] [--no-export] [--no-radio]
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+const { follow } = require('./radio-view.cjs');
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os');
 const { execFileSync } = require('node:child_process');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -33,7 +34,7 @@ const r2 = x => Math.round(x * 100) / 100;
 (async () => {
   const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--autoplay-policy=no-user-gesture-required'] });
   const ctx = await browser.newContext({ viewport: { width: 1300, height: 1100 }, acceptDownloads: true });
-  const page = await ctx.newPage();
+  const page = follow(await ctx.newPage());
   const errors = [], downloads = [];
   page.on('pageerror', e => errors.push(e.message));
   page.on('console', m => { if (m.type() === 'error' && /bmod|knob|Could not|control data/i.test(m.text())) errors.push(m.text().slice(0, 200)); });

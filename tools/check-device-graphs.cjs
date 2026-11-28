@@ -10,6 +10,7 @@
 // No page error, no console error.
 // Usage: PLAYWRIGHT_CORE=... [PORT=5173] node tools/check-device-graphs.cjs [shots-dir] [--lang it|en] [--no-radio]
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+const { follow } = require('./radio-view.cjs');
 // (the theme and language buttons live in the top bar's menu, header-menu D5)
 const { pickUi } = require('./ui-menu.cjs');
 const fs = require('node:fs'), path = require('node:path');
@@ -31,7 +32,7 @@ const shot = async (page, name, el = null) => {
 (async () => {
   const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--autoplay-policy=no-user-gesture-required'] });
   const ctx = await browser.newContext({ viewport: { width: 1300, height: 1100 } });
-  const page = await ctx.newPage();
+  const page = follow(await ctx.newPage());
   const errors = [], consoleErr = [];
   page.on('pageerror', e => errors.push(e.message));
   page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|net::|404|sample|fetch/i.test(m.text())) consoleErr.push(m.text()); });

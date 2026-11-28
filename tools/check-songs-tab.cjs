@@ -2,6 +2,7 @@
 // delete, the trash and the Test chip (#68), the trash icon on every card and hidden built-in songs (D3b).
 // Usage: PLAYWRIGHT_CORE=... [PORT=5173] node tools/check-songs-tab.cjs [shots-dir]   (dev server on PORT, default 5173)
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+const { follow } = require('./radio-view.cjs');
 const fs = require('node:fs'), path = require('node:path');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let failed = 0;
@@ -13,7 +14,7 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
 (async () => {
   const browser = await chromium.launch({ channel: 'chrome', headless: true });
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 1100 } });
-  const page = await ctx.newPage();
+  const page = follow(await ctx.newPage());
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.goto(`http://localhost:${PORT}/`); await sleep(3000);

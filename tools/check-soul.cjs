@@ -2,6 +2,7 @@
 // draws and moves, HW amber, analyzing on a new song, recalibrating on steering, lock, full screen.
 // Usage: PLAYWRIGHT_CORE=... node tools/check-soul.cjs [shots-dir]   (dev server on :5173)
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+const { follow } = require('./radio-view.cjs');
 const { pickUi } = require('./ui-menu.cjs');
 const fs = require('node:fs'), path = require('node:path');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -12,7 +13,7 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
 
 (async () => {
   const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--autoplay-policy=no-user-gesture-required'] });
-  const page = await (await browser.newContext({ viewport: { width: 1300, height: 1000 } })).newPage();
+  const page = follow(await (await browser.newContext({ viewport: { width: 1300, height: 1000 } })).newPage());
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.goto(`http://localhost:${process.env.PORT || 5173}/`); await sleep(2500);

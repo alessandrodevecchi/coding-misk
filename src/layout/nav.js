@@ -121,8 +121,9 @@ export function createNav(o) {
     const back = vertical ? 'ArrowUp' : 'ArrowLeft', fwd = vertical ? 'ArrowDown' : 'ArrowRight';
     const items = [...host.querySelectorAll('.snav-item')], i = items.indexOf(b);
     const j = e.key === fwd ? i + 1 : e.key === back ? i - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? items.length - 1 : null;
-    // the arrows across the form do nothing (and are not left to the page's own tab-row keys)
-    if (j === null) { if (e.key.startsWith('Arrow')) e.preventDefault(); return; }
+    // Left and Right across the index do nothing (and are not left to the page's own tab-row keys); Up and Down on a
+    // row of tabs are left to the page (the Radio's energy shortcuts work with the focus on its tabs, owner decision 5)
+    if (j === null) { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') e.preventDefault(); return; }
     e.preventDefault();
     const next = items[(j + items.length) % items.length], id = next.dataset.view;
     o.onSelect(id, 'key');

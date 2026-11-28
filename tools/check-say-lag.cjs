@@ -12,6 +12,7 @@
 // --cpu-profile <dir>: a CPU profile of each measure (<profile>-<button>.cpuprofile, for Chrome's Performance panel)
 // Usage: PLAYWRIGHT_CORE=... [PORT=5173] node tools/check-say-lag.cjs [--budget 100] [--rate 4] [--profiles switch,classic,crescendo] [--cpu-profile dir]
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+const { follow } = require('./radio-view.cjs');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i >= 0 ? process.argv[i + 1] : d; };
 const BUDGET = +arg('--budget', 100), RATE = +arg('--rate', 4), PROFILES = arg('--profiles', 'switch,classic,crescendo').split(',');
@@ -35,7 +36,7 @@ const worst = [];
     window.__lt = [];
     try { new PerformanceObserver(l => { for (const e of l.getEntries()) window.__lt.push({ s: e.startTime, d: e.duration }); }).observe({ type: 'longtask', buffered: true }); } catch (e) {}
   });
-  const page = await ctx.newPage();
+  const page = follow(await ctx.newPage());
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   const cdp = await ctx.newCDPSession(page);

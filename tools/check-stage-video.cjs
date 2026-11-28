@@ -11,6 +11,7 @@
 // folders in the origin private file system), track (the Decode track video), session (the session video).
 // Usage: PORT=5311 PLAYWRIGHT_CORE=... node tools/check-stage-video.cjs [shots-dir] [--only look,renders,…] [--json out]
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+const { follow } = require('./radio-view.cjs');
 const { pickUi } = require('./ui-menu.cjs');
 const fs = require('node:fs'), path = require('node:path'), { execFileSync } = require('node:child_process');
 const { tapOutput, outputPeak } = require('./output-peak.cjs');
@@ -33,7 +34,7 @@ const FILE_RGB = { red: [200, 40, 50], green: [40, 170, 70], blue: [40, 80, 200]
 
 async function open(browser, store = {}, { width = 1400, height = 950 } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height } });
-  const page = await ctx.newPage(), errors = [], late = [];
+  const page = follow(await ctx.newPage()), errors = [], late = [];
   page.on('pageerror', e => errors.push(e.message));
   page.on('console', m => { if (m.text() === 'skip query: too late') late.push(Date.now()); });
   await page.goto(URL0); await sleep(1500);
@@ -270,7 +271,7 @@ const play = async page => { if (!(await page.evaluate(() => document.querySelec
     const opens0 = (await S(page)).stats.opens;
     // background tab: a headless browser keeps every page visible, so the page is told it is hidden (document.hidden
     // and the visibilitychange event, what the layer reads)
-    const other = await ctx.newPage(); await other.goto('about:blank'); await other.bringToFront(); await sleep(500);
+    const other = follow(await ctx.newPage()); await other.goto('about:blank'); await other.bringToFront(); await sleep(500);
     const realHidden = await page.evaluate(() => document.hidden);
     const setHidden = h => page.evaluate(h => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => h }); document.dispatchEvent(new Event('visibilitychange')); }, h);
     if (!realHidden) await setHidden(true);
@@ -523,7 +524,7 @@ const play = async page => { if (!(await page.evaluate(() => document.querySelec
   if (ONLY.includes('folders')) {
     const ctx = await browser.newContext({ viewport: { width: 1300, height: 950 } });
     await ctx.addInitScript(INIT);
-    const page = await ctx.newPage(), errors = [];
+    const page = follow(await ctx.newPage()), errors = [];
     page.on('pageerror', e => errors.push(e.message));
     await page.goto(URL0); await sleep(1500);
     await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); localStorage.setItem('coding-misk-lang', '"en"'); });
@@ -602,7 +603,7 @@ const play = async page => { if (!(await page.evaluate(() => document.querySelec
     {
       const c2 = await browser.newContext({ viewport: { width: 1300, height: 950 } });
       await c2.addInitScript(INIT);
-      const p2 = await c2.newPage();
+      const p2 = follow(await c2.newPage());
       await p2.goto(URL0); await sleep(1000);
       await p2.evaluate(() => { sessionStorage.setItem('svNoFolders', '1'); localStorage.setItem('coding-misk-lang', '"en"'); });
       await p2.reload(); await sleep(2500);
@@ -689,7 +690,7 @@ const play = async page => { if (!(await page.evaluate(() => document.querySelec
     const diff = (a, b) => { let n = 0; for (let i = 0; i < Math.min(a.length, b.length); i++) n += Math.abs(a[i] - b[i]); return n / a.length; };
     const px = (buf, x, y) => [0, 1, 2].map(c => buf[(y * 64 + x) * 3 + c]);
     const ctx = await browser.newContext({ viewport: { width: 1300, height: 1000 }, acceptDownloads: true });
-    const page = await ctx.newPage(), errors = [], downloads = [];
+    const page = follow(await ctx.newPage()), errors = [], downloads = [];
     page.on('pageerror', e => errors.push(e.message)); page.on('download', d => downloads.push(d));
     await page.goto(URL0); await sleep(1500);
     await page.evaluate(() => { localStorage.clear(); for (const [k, v] of Object.entries({ 'coding-misk-look': 'video', 'coding-misk-export-speed': 'real', 'coding-misk-video': { layout: 'visual', quality: '720p30', card: 'never', soulPanel: false, render: 'led' } })) localStorage.setItem(k, JSON.stringify(v)); });
@@ -746,7 +747,7 @@ const play = async page => { if (!(await page.evaluate(() => document.querySelec
     const rms = a => Math.sqrt(a.reduce((n, v) => n + v * v, 0) / Math.max(1, a.length));
     const load = () => require('node:os').loadavg().map(x => x.toFixed(1)).join(' ');
     const ctx = await browser.newContext({ viewport: { width: 1300, height: 950 }, acceptDownloads: true });
-    const page = await ctx.newPage(), errors = [], downloads = [], logs = [];
+    const page = follow(await ctx.newPage()), errors = [], downloads = [], logs = [];
     page.on('pageerror', e => errors.push(e.message)); page.on('download', d => downloads.push(d));
     page.on('console', m => { if (/\[fast video\] Video/.test(m.text())) logs.push(m.text()); });
     await page.goto(URL0); await sleep(1500);

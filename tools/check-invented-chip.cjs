@@ -4,6 +4,7 @@
 // redrawn), both chips follow the song, and with the compilation off the Invent trial chip is as before.
 // Usage: PLAYWRIGHT_CORE=... PORT=5173 node tools/check-invented-chip.cjs [shots-dir]   (dev server on PORT)
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+const { follow, radioView } = require('./radio-view.cjs');
 const fs = require('node:fs'), path = require('node:path');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let failed = 0;
@@ -15,7 +16,7 @@ const NOW = '#radio-now [data-comp-keep-style]', LEFT = '.comp-style-live [data-
 (async () => {
   let browser;
   try { browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--autoplay-policy=no-user-gesture-required'] }); } catch (e) { browser = await chromium.launch({ headless: true }); }
-  const page = await (await browser.newContext({ viewport: { width: 1300, height: 1200 } })).newPage();
+  const page = follow(await (await browser.newContext({ viewport: { width: 1300, height: 1200 } })).newPage());
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.goto(`http://localhost:${process.env.PORT || 5173}/`); await sleep(2500);
@@ -25,10 +26,12 @@ const NOW = '#radio-now [data-comp-keep-style]', LEFT = '.comp-style-live [data-
   const shot = async name => { if (shots) await page.screenshot({ path: path.join(shots, name) }); };
   // the centre of a button, after scrolling it into view (Now playing is rebuilt often, so one evaluate does both)
   const centerOf = sel => page.evaluate(s => { const b = document.querySelector(s); b.scrollIntoView({ block: 'center' }); const r = b.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; }, sel);
-  const count = sel => page.locator(sel).count();
+  const count = async sel => (await page.$$(sel)).length;
   // the invented style names shown in the two places
   const names = () => page.evaluate(() => [...document.querySelectorAll('[data-comp-keep-style]')].map(b => b.closest('.trial-style').querySelector('strong').textContent));
   await page.click('[data-tab="radio"]'); await sleep(300);
+  // (the chips live in the Program view: the check works there, layouts-and-navigation D10)
+  await radioView(page, 'program');
 
   // ---------- compilation on, invented styles ----------
   await page.click('#radio-comp-setup'); await sleep(300);
@@ -86,6 +89,7 @@ const NOW = '#radio-now [data-comp-keep-style]', LEFT = '.comp-style-live [data-
   await page.click('[data-mode="lab"]'); await page.click('[data-tab="stili"]'); await sleep(500);
   check((await page.innerText('#tab-stili')).includes(keptName), 'the style is in the Styles tab');
   await page.click('[data-mode="ascolta"]'); await page.click('[data-tab="radio"]'); await sleep(300);
+  await radioView(page, 'program');
 
   // ---------- Keep in the left column ----------
   found = false;

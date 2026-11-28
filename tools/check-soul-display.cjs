@@ -4,6 +4,7 @@
 // off with the bar's note, the size back on close, a layout change while open.
 // Usage: PLAYWRIGHT_CORE=... node tools/check-soul-display.cjs [shots-dir]   (dev server on :5173)
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+const { follow } = require('./radio-view.cjs');
 const { pickUi } = require('./ui-menu.cjs');
 const fs = require('node:fs'), path = require('node:path');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -87,7 +88,7 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
   for (const l of ['l2', 'l3']) {
     const L = l.toUpperCase();
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
-    const pg = await ctx.newPage(), errs = [];
+    const pg = follow(await ctx.newPage()), errs = [];
     pg.on('pageerror', e => errs.push(e.message));
     await pg.goto(`http://localhost:${process.env.PORT || 5173}/`); await sleep(1500);
     await pg.evaluate(l => { localStorage.clear(); localStorage.setItem('coding-misk-layout', JSON.stringify(l)); }, l); await pg.reload(); await sleep(3500);

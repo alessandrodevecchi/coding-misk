@@ -44,6 +44,7 @@
 // --convolvers: prints, per case, every reverb response put on a convolver from the press on (its time, cost, orbit, and
 // whether it replaced the buffer of a convolver that had one)
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+const { follow } = require('./radio-view.cjs');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i >= 0 ? process.argv[i + 1] : d; };
 const BUDGET = +arg('--budget', 100), RATE = +arg('--rate', 4), PROFILES = arg('--profiles', 'classic,crescendo,switch').split(','), STYLE = arg('--style', 'berlin-techno');
@@ -79,7 +80,7 @@ const table = [];
       if (window.__conv.length < 2000) window.__conv.push({ s: t, ms: performance.now() - t, orbit, had, len: b ? +(b.length / b.sampleRate).toFixed(2) : 0 });
     } });
   });
-  const page = await ctx.newPage();
+  const page = follow(await ctx.newPage());
   const errors = [], logs = [];
   let late = [];
   page.on('pageerror', e => errors.push(e.message));
