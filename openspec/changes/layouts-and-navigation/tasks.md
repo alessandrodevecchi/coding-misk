@@ -22,12 +22,12 @@ Starting estimate: 45-60 agent hours. Each group ends in a usable state and gets
 - [ ] 2.1 The component in `src/layout/nav.js`: tabs and index forms, icons, grey and accent counters, dot, status line, the remembered view (`coding-misk-section-views`), keyboard and tab roles, sticky under the header, phone row with "All" (D6).
 - [ ] 2.2 The Automatic rule on the tab's width (D7), the "Section navigation" setting, the quick-switch icon and its tooltip.
 - [ ] 2.3 Settings on the component (index form), keeping search, "Only changed", the section reset, `coding-misk-settings-sec` and every deep link.
-- [ ] 2.4 The Groove Lab's nine tabs as views on the index, opened at once by the Groove Lab button, the old remembered tab read as the first view (D3); Guide "Show me" links open the right view.
+- [ ] 2.4 The Groove Lab's nine tabs as views of the component in the form of the setting (Automatic: index in most cases, tabs on a narrow tab, scrolling sideways when they do not fit; owner decision 7), opened at once by the Groove Lab button, the old remembered tab read as the first view (D3); Guide "Show me" links open the right view.
 - [ ] 2.5 The panel registry and placement (`src/layout/panels.js`, `coding-misk-panels` in the backup), the normaliser at start (D9); a test without a browser.
 - **Checks:** new `tools/check-navigation.cjs` (both forms, the Automatic rule at the widths of D7, the setting and the icon, counters, memory after a reload, keys, phone row, Italian); new `npm run check:panels` (normaliser, no browser); adapt `check-settings`, `check-library`, `check-patterns`, `check-voices-tab`, `check-fm-lab`, `check-sound-dice` and every check that opens Settings or a Groove Lab tab.
 - **Guide:** `settings` (the navigation setting), a new `section-navigation` card, every Groove Lab card's "Show me".
 - **Knowledge:** `settings.md`, a navigation note (criterion of D7) linked from `README.md`, `library.md` (Groove Lab views), `decisions.md` (criterion for sub-views).
-- **Owner checklist:** the index of Settings and the Groove Lab; the navigation icon cycling its three values; arrows on the index; a reload keeping the view; the Groove Lab at 390 px with "All".
+- **Owner checklist:** the index of Settings; the Groove Lab as index and as tabs (the icon, a narrow window); the navigation icon cycling its three values; arrows on the index; a reload keeping the view; the Groove Lab at 390 px with "All".
 
 ## 3. L2 and the Soul display (6-8 h)
 
