@@ -142,6 +142,15 @@ async function data() {
   check(S.clampSize('codeW', 700, { w: 900, h: 900 }) === 320, 'data: the code never below 320 px');
   check(S.clampSize('stageH', 900, win) === 450 && S.clampSize('stageH', 10, win) === 160 && S.clampSize('bandH', 10, win) === 200, 'data: the stage between 160 px and half the height, the band from 200 px');
   check(S.startSize('stageH', win) === 378 && S.startSize('codeW', win) === 591 && S.startSize('sideW', win) === 520 && S.startSize('bandH', win) === 300, 'data: the starting sizes (stage as today, code 42 %, column 520, band 300)', `${S.startSize('stageH', win)} ${S.startSize('codeW', win)}`);
+  // the splits between the stage and the code (L2: the stage's height in the column; L3: the stage's width in the band)
+  const lh = S.limits('splitH', win), lw = S.limits('splitW', win);
+  check(lh[0] === 160 && lh[1] === 450 && S.limits('splitH', { w: 1440, h: 700 })[1] === 700 - S.L2_KEEP, 'data: L2\'s stage in the column from 160 to 450 px high, leaving the code its room on a short window', `${lh} ${S.limits('splitH', { w: 1440, h: 700 })}`);
+  check(lw[0] === 564 && lw[1] === 1056, 'data: L3\'s stage from 40 % to 75 % of the band (1408 px at 1440)', `${lw}`);
+  check(S.limits('splitW', { w: 1000, h: 800 })[1] === 1000 - 32 - 20 - 320, 'data: on a 1000 px window the code beside L3\'s stage keeps 320 px', `${S.limits('splitW', { w: 1000, h: 800 })}`);
+  check(S.startSize('splitH', win, { sideW: 520 }) === 293 && S.startSize('splitW', win, { bandH: 300 }) === 564 && S.startSize('splitW', win, { bandH: 450 }) === 718, 'data: the splits start at 16:9 (L2 of the column\'s width, L3 of the band\'s drawing height, within the limits)', `${S.startSize('splitH', win, { sideW: 520 })} ${S.startSize('splitW', win, { bandH: 300 })} ${S.startSize('splitW', win, { bandH: 450 })}`);
+  const sz = S.normalizeSizes({ l2: { sideW: 640, splitH: 300.2 }, l3: { bandH: 450 } });
+  check(sz.l2.splitH === 300 && S.sizeNow(S.normalizeSizes({ l2: { sideW: 640 } }), 'l2', 'splitH', win) === 360 && S.sizeNow(sz, 'l3', 'splitW', win) === 718, 'data: the split\'s size in use follows the stored column and band', JSON.stringify(sz));
+  check(S.HANDLE_SIZE.l2.splitY === 'splitH' && S.HANDLE_SIZE.l3.splitX === 'splitW' && !S.HANDLE_SIZE.l1.splitY && !S.HANDLE_SIZE.l1.splitX, 'data: L2 and L3 have a split handle, L1 none');
   const store = { 'coding-misk-code-w': 600, 'coding-misk-code-collapsed': true };
   const m = S.migrateSizes(k => (k in store ? store[k] : null));
   check(m.migrated && m.sizes.l1.codeW === 600 && m.sizes.l2.codeHidden && m.sizes.l3.codeHidden && m.sizes.l2.sideW === null, 'data: the old code width becomes L1\'s, the old hidden code every layout\'s', JSON.stringify(m.sizes));
@@ -157,7 +166,7 @@ async function open(browser, vp, ls = {}, lang = 'en') {
     window.__cls = 0;
     // what the inline script of index.html set before the first paint (the dev server injects the CSS with the module,
     // so its CLS is not the build's: check-light-start measures that on the production build)
-    document.addEventListener('DOMContentLoaded', () => { const d = document.documentElement; window.__first = { layout: d.dataset.layout, codeW: d.style.getPropertyValue('--code-w'), bandH: d.style.getPropertyValue('--band-h'), stageH: d.style.getPropertyValue('--stage-h'), codeHidden: 'codeHidden' in d.dataset }; }, { once: true });
+    document.addEventListener('DOMContentLoaded', () => { const d = document.documentElement; window.__first = { layout: d.dataset.layout, codeW: d.style.getPropertyValue('--code-w'), bandH: d.style.getPropertyValue('--band-h'), splitH: d.style.getPropertyValue('--split-h'), splitW: d.style.getPropertyValue('--split-w'), stageH: d.style.getPropertyValue('--stage-h'), codeHidden: 'codeHidden' in d.dataset }; }, { once: true });
     try { new PerformanceObserver(l => { for (const e of l.getEntries()) if (!e.hadRecentInput) window.__cls += e.value; }).observe({ type: 'layout-shift', buffered: true }); } catch (e) {}
     if (sessionStorage.getItem('cl-init')) return;
     sessionStorage.setItem('cl-init', '1');
@@ -292,12 +301,72 @@ async function handles(browser) {
   check(await side() === 520, 'handles: L2\'s column keeps its own width', `${await side()}`);
   await page.focus('#code-resize'); await page.keyboard.press('ArrowRight'); await sleep(150);
   check(await side() === 504 && (await sizes()).l2.sideW === 504, 'handles: L2\'s column handle works and stores its width', `${await side()}`);
-  check(await page.isHidden('#stage-resize'), 'handles: L2 has no row handle yet (the split comes with task 3.1)');
+  check(await page.isHidden('#stage-resize') && await page.isHidden('#split-resize-x'), 'handles: L2 has no row handle and no band split');
+  // L2's split: the stage's height inside the column, over the code
+  const stageW = () => page.evaluate(() => Math.round(document.getElementById('stagein').getBoundingClientRect().width));
+  const codeTop = () => page.evaluate(() => { const c = document.getElementById('codecol').getBoundingClientRect(), s = document.getElementById('stagein').getBoundingClientRect(); return { gap: Math.round(c.top - s.bottom), h: Math.round(c.height) }; });
+  {
+    const a2 = await page.evaluate(() => { const h = document.getElementById('split-resize-y'); return { vis: !h.hidden && h.getBoundingClientRect().height > 0, role: h.getAttribute('role'), label: h.getAttribute('aria-label'), now: +h.getAttribute('aria-valuenow'), min: h.getAttribute('aria-valuemin'), max: h.getAttribute('aria-valuemax'), or: h.getAttribute('aria-orientation') }; });
+    const h0 = await stageH(), w0 = await stageW();
+    check(a2.vis && a2.role === 'separator' && a2.label && a2.or === 'horizontal' && a2.min === '160' && a2.max === '450' && Math.abs(a2.now - h0) <= 1, 'handles: L2 has the stage and code split, a separator with a name and the range 160-450 px', JSON.stringify(a2) + ` stage ${h0}`);
+    check(Math.abs(h0 - Math.round(w0 * 9 / 16)) <= 2, 'handles: L2\'s stage starts at 16:9 of the column', `${w0}×${h0}`);
+    const c0 = await codeTop();
+    check(c0.gap >= 0 && c0.gap <= 24 && c0.h >= 200, 'handles: the split sits between the stage and the code, the code keeps its room', JSON.stringify(c0));
+    await page.focus('#split-resize-y'); await page.keyboard.press('ArrowDown'); await sleep(150);
+    check(await stageH() === h0 + 16 && (await sizes()).l2.splitH === h0 + 16, 'handles: Down makes L2\'s stage 16 px taller and stores it', `${h0} → ${await stageH()}`);
+    await page.keyboard.press('Shift+ArrowUp'); await sleep(150);
+    check(await stageH() === h0 - 48, 'handles: Shift+Up makes it 64 px shorter', `${await stageH()}`);
+    p = await hb('split-resize-y');
+    await page.mouse.move(p.x, p.y); await page.mouse.down(); await page.mouse.move(p.x, Math.min(p.y + 500, 880), { steps: 8 }); await page.mouse.up(); await sleep(200);
+    check(await stageH() === 450 && (await codeTop()).h >= 150, 'handles: dragging L2\'s split down stops the stage at 450 px, the code still below', `${await stageH()} ${JSON.stringify(await codeTop())}`);
+    p = await hb('split-resize-y');
+    await page.mouse.move(p.x, p.y); await page.mouse.down(); await page.mouse.move(p.x, Math.max(p.y - 500, 10), { steps: 8 }); await page.mouse.up(); await sleep(200);
+    check(await stageH() === 160, 'handles: and up stops it at 160 px', `${await stageH()}`);
+    await page.reload(); await page.waitForFunction(() => document.documentElement.dataset.ready === '1'); await sleep(500);
+    { const f = await page.evaluate(() => window.__first); check(await stageH() === 160 && f && f.layout === 'l2' && f.splitH === '160px', 'handles: a reload in L2 paints the split at its size from the start', `${await stageH()} ${JSON.stringify(f)}`); }
+    await page.dblclick('#split-resize-y'); await sleep(200);
+    check(Math.abs(await stageH() - Math.round(await stageW() * 9 / 16)) <= 2 && (await sizes()).l2.splitH === null, 'handles: a double click puts L2\'s stage back at 16:9', `${await stageW()}×${await stageH()}`);
+    await page.click('#code-collapse'); await sleep(250);
+    check(await page.isHidden('#split-resize-y'), 'handles: with the code hidden L2 has no split');
+    await page.click('#code-collapse'); await sleep(250);
+    check(await page.isVisible('#split-resize-y'), 'handles: the split comes back with the code');
+    if (shots) await page.screenshot({ path: path.join(shots, 'handle-split-l2.png') });
+  }
   await pick('l3');
   const band = () => page.evaluate(() => Math.round(document.getElementById('rig').getBoundingClientRect().height));
-  check(await band() === 300 && await page.isHidden('#code-resize'), 'handles: L3\'s band starts at 300 px, no column handle yet (task 5.1)', `${await band()}`);
+  check(await band() === 300 && await page.isHidden('#code-resize') && await page.isHidden('#split-resize-y'), 'handles: L3\'s band starts at 300 px, no column handle and no column split', `${await band()}`);
   await page.focus('#stage-resize'); await page.keyboard.press('ArrowDown'); await sleep(150);
   check(await band() === 316 && (await sizes()).l3.bandH === 316, 'handles: L3\'s band handle works and stores its height', `${await band()}`);
+  // L3's split: the stage's width inside the band, beside the code
+  {
+    const wrapW = () => page.evaluate(() => Math.round(document.getElementById('stagewrap').getBoundingClientRect().width));
+    const cw = () => page.evaluate(() => Math.round(document.getElementById('codecol').getBoundingClientRect().width));
+    const a3 = await page.evaluate(() => { const h = document.getElementById('split-resize-x'); return { vis: !h.hidden && h.getBoundingClientRect().width > 0, role: h.getAttribute('role'), label: h.getAttribute('aria-label'), now: +h.getAttribute('aria-valuenow'), min: +h.getAttribute('aria-valuemin'), max: +h.getAttribute('aria-valuemax'), or: h.getAttribute('aria-orientation') }; });
+    const x0 = await wrapW();
+    // (the band is the page less its padding; a pixel of rounding between the CSS percentage and the window's width)
+    check(a3.vis && a3.role === 'separator' && a3.label && a3.or === 'vertical' && a3.min === 564 && a3.max === 1056 && Math.abs(a3.now - x0) <= 2, 'handles: L3 has the stage and code split, a separator with a name and the range 40-75 % of the band', JSON.stringify(a3) + ` stage ${x0}`);
+    check(Math.abs(x0 - 564) <= 1, 'handles: L3\'s stage starts at 16:9 of the band, within 40 % of it', `${x0}`);
+    await page.focus('#split-resize-x'); await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowRight'); await sleep(150);
+    check(Math.abs(await wrapW() - 596) <= 1 && (await sizes()).l3.splitW === 596, 'handles: two Right arrows make L3\'s stage 32 px wider and store it', `${x0} → ${await wrapW()}`);
+    p = await hb('split-resize-x');
+    await page.mouse.move(p.x, p.y); await page.mouse.down(); await page.mouse.move(p.x + 900, p.y, { steps: 8 }); await page.mouse.up(); await sleep(200);
+    check(Math.abs(await wrapW() - 1056) <= 1 && await cw() >= 320, 'handles: dragging L3\'s split right stops the stage at 75 % of the band, the code at least 320 px', `stage ${await wrapW()}, code ${await cw()}`);
+    if (shots) await page.screenshot({ path: path.join(shots, 'handle-split-l3.png') });
+    p = await hb('split-resize-x');
+    await page.mouse.move(p.x, p.y); await page.mouse.down(); await page.mouse.move(Math.max(p.x - 1200, 5), p.y, { steps: 8 }); await page.mouse.up(); await sleep(200);
+    check(Math.abs(await wrapW() - 564) <= 1, 'handles: and left stops it at 40 %', `${await wrapW()}`);
+    await page.focus('#split-resize-x'); await page.keyboard.press('Shift+ArrowRight'); await sleep(150);
+    await page.reload(); await page.waitForFunction(() => document.documentElement.dataset.ready === '1'); await sleep(500);
+    { const f = await page.evaluate(() => window.__first); check(Math.abs(await wrapW() - 628) <= 1 && f && f.splitW === '628px', 'handles: a reload in L3 paints the split at its size from the start', `${await wrapW()} ${JSON.stringify(f)}`); }
+    await page.dblclick('#split-resize-x'); await sleep(200);
+    check(Math.abs(await wrapW() - 564) <= 1 && (await sizes()).l3.splitW === null, 'handles: a double click puts L3\'s stage back at its starting width', `${await wrapW()}`);
+    await page.setViewportSize({ width: 1100, height: 900 }); await sleep(400);
+    check(await cw() >= 320 && Math.abs(await wrapW() - 520) <= 1, 'handles: on a 1100 px window L3\'s stage starts at 520 px (16:9 at least 520, within 40-75 %) and the code beside it', `stage ${await wrapW()}, code ${await cw()}`);
+    await page.setViewportSize(vp); await sleep(400);
+    await page.click('#code-collapse'); await sleep(250);
+    check(await page.isHidden('#split-resize-x'), 'handles: with the code hidden L3 has no split');
+    await page.click('#code-collapse'); await sleep(250);
+  }
   await pick('l1');
   check(await codeW() === w1, 'handles: back in L1 the code has the width given to it', `${await codeW()} vs ${w1}`);
   await page.reload(); await page.waitForFunction(() => document.documentElement.dataset.ready === '1'); await sleep(400);

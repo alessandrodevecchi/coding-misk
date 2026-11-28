@@ -10,16 +10,28 @@ export const OLD_CODE_W = 'coding-misk-code-w', OLD_CODE_HIDDEN = 'coding-misk-c
 export const STACK_BELOW = 920;
 // the page's side padding (16 px each side), a handle's track and the tab's minimum width (D2)
 export const PAD = 32, HANDLE = 20, TAB_MIN = 560, CODE_MIN = 320;
-// the size each handle sets, per layout: [layout, size] → the CSS variable and the axis (x: a column, y: a row)
-export const SIZE_VARS = { stageH: '--stage-h', codeW: '--code-w', sideW: '--side-w', bandH: '--band-h' };
-export const HANDLE_SIZE = { l1: { row: 'stageH', col: 'codeW' }, l2: { row: null, col: 'sideW' }, l3: { row: 'bandH', col: null } };
+// the size each handle sets, per layout: [layout, handle] → the size it sets (its CSS variable in SIZE_VARS). The four
+// handles: row (L1's stage height, L3's band height), col (L1's code width, L2's column width), splitY (L2's stage
+// height inside the column, over the code) and splitX (L3's stage width inside the band, beside the code)
+export const SIZE_VARS = { stageH: '--stage-h', codeW: '--code-w', sideW: '--side-w', bandH: '--band-h', splitH: '--split-h', splitW: '--split-w' };
+export const HANDLE_SIZE = {
+  l1: { row: 'stageH', col: 'codeW', splitY: null, splitX: null },
+  l2: { row: null, col: 'sideW', splitY: 'splitH', splitX: null },
+  l3: { row: 'bandH', col: null, splitY: null, splitX: 'splitW' },
+};
+// the stage bar's height (the band's drawing is the band minus the bar) and the room L2's column keeps for the header,
+// the player bar and the code under the stage (D2)
+export const BAR_H = 46, L2_KEEP = 426;
+// L2: the stage inside the column from 160 to 450 px high; L3: the stage from 40 % to 75 % of the band's width, at
+// least 240 px, and the code beside it at least 320 px (D1, D2)
+export const SPLIT_H = [160, 450], SPLIT_W = [0.4, 0.75], SPLIT_STAGE_MIN = 240;
 
 export const layoutOf = v => (LAYOUTS.includes(v) ? v : 'l1');
 // the layout shown at a window width: the stacked form under STACK_BELOW, else the chosen one
 export const effectiveLayout = (layout, width) => (width < STACK_BELOW ? 'stack' : layoutOf(layout));
 
 const num = v => (Number.isFinite(v) && v > 0 ? Math.round(v) : null);
-const blank = () => ({ l1: { stageH: null, codeW: null, codeHidden: false }, l2: { sideW: null, codeHidden: false }, l3: { bandH: null, codeHidden: false } });
+const blank = () => ({ l1: { stageH: null, codeW: null, codeHidden: false }, l2: { sideW: null, splitH: null, codeHidden: false }, l3: { bandH: null, splitW: null, codeHidden: false } });
 // a stored value → the sizes of the three layouts (unknown fields dropped, sizes positive whole pixels or null: the
 // layout's starting size)
 export function normalizeSizes(v) {
@@ -49,18 +61,32 @@ export function limits(kind, win) {
   if (kind === 'codeW' || kind === 'sideW') return [CODE_MIN, Math.max(CODE_MIN, Math.floor(Math.min(w / 2, w - PAD - HANDLE - TAB_MIN)))];
   if (kind === 'stageH') return [160, Math.max(160, Math.floor(h / 2))];
   if (kind === 'bandH') return [200, Math.max(200, Math.floor(h / 2))];
+  if (kind === 'splitH') return [SPLIT_H[0], Math.max(SPLIT_H[0], Math.min(SPLIT_H[1], Math.floor(h / 2), h - L2_KEEP))];
+  if (kind === 'splitW') {
+    const band = w - PAD, a = Math.max(SPLIT_STAGE_MIN, Math.ceil(band * SPLIT_W[0]));
+    return [a, Math.max(a, Math.floor(Math.min(band * SPLIT_W[1], band - HANDLE - CODE_MIN)))];
+  }
   return [0, Infinity];
 }
 export const clampSize = (kind, v, win) => { const [a, b] = limits(kind, win); return Math.max(a, Math.min(b, Math.round(v))); };
 // the starting size of each handle (the size a double click puts back): the stage as today (42 % of the window's
 // height between 240 and 460 px), the code at 42 % of the page, L2's column 520 px, L3's band 300 px (the mockup's
-// measures, measures-handles.json)
-export function startSize(kind, win) {
+// measures, measures-handles.json); the splits draw the stage at 16:9: in L2 at the column's width (ctx.sideW), in L3
+// at the band's drawing height (ctx.bandH less the stage bar), at least 520 px wide, within their limits
+export function startSize(kind, win, ctx = {}) {
   if (kind === 'stageH') return clampSize(kind, Math.min(460, Math.max(240, win.h * 0.42)), win);
   if (kind === 'codeW') return clampSize(kind, Math.max(360, (win.w - PAD) * 0.42), win);
   if (kind === 'sideW') return clampSize(kind, 520, win);
   if (kind === 'bandH') return clampSize(kind, 300, win);
+  if (kind === 'splitH') return clampSize(kind, (ctx.sideW || startSize('sideW', win)) * 9 / 16, win);
+  if (kind === 'splitW') return clampSize(kind, Math.max(520, ((ctx.bandH || startSize('bandH', win)) - BAR_H) * 16 / 9), win);
   return 0;
 }
-// the size in use: the stored one within today's limits, or the starting size
-export const sizeNow = (sizes, layout, kind, win) => { const v = sizes[layout] && sizes[layout][kind]; return v ? clampSize(kind, v, win) : startSize(kind, win); };
+// the size in use: the stored one within today's limits, or the starting size (a split's from the size in use of its
+// column or band)
+export function sizeNow(sizes, layout, kind, win) {
+  const v = sizes[layout] && sizes[layout][kind];
+  if (v) return clampSize(kind, v, win);
+  const ctx = kind === 'splitH' ? { sideW: sizeNow(sizes, layout, 'sideW', win) } : kind === 'splitW' ? { bandH: sizeNow(sizes, layout, 'bandH', win) } : {};
+  return startSize(kind, win, ctx);
+}

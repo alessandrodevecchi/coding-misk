@@ -31,7 +31,7 @@ Starting estimate: 45-60 agent hours. Each group ends in a usable state and gets
 
 ## 3. L2 and the Soul display (6-8 h)
 
-- [ ] 3.1 L2: the column on the right with stage (16:9) and code, its two handles (column width, stage and code split), the code's buttons in a menu when the column is narrow.
+- [ ] 3.1 L2: the column on the right with stage (16:9) and code, its two handles (column width, stage and code split; both done in the group 1 fix), the code's buttons in a menu when the column is narrow.
 - [ ] 3.2 The Soul display in L2 and L3: the stage to zero, the display in its box at the same size, the cable off with the bar's note, the stage back on close; L1 unchanged (D5).
 - [ ] 3.3 The Video look told "hidden" by the layout when the stage is hidden or at zero; L2's column counts as visible.
 - **Checks:** `check-layouts` (L2 cases), `check-soul-display` (each layout: open, size, cable off, close, size back), `check-stage-video --only hidden` (hidden stage, Soul display in L2 and L3), `check-code-over` and `check-captions` at L2's stage size, `check-render-styles` light form.
@@ -52,7 +52,7 @@ Starting estimate: 45-60 agent hours. Each group ends in a usable state and gets
 
 ## 5. L3 with pin, hide and columns (7-9 h)
 
-- [ ] 5.1 L3: the band with stage and code, its two handles (band height, split).
+- [x] 5.1 L3: the band with stage and code, its two handles (band height, split) (done in group 1 and its fix).
 - [ ] 5.2 Pin in L1 and L3 (about 220 px, sticky, own handle); hide the stage (strip with time, bar, title) and the code, per layout (D2).
 - [ ] 5.3 Columns by the tab's width (container queries) for the Radio console and Program, Settings sections, the Groove Lab lists; the D7 index in L3.
 - [ ] 5.4 The largest stage per layout measured (Risks, render cost); the light form or a pixel cap if a render goes over budget.

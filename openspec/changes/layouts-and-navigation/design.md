@@ -24,11 +24,11 @@
 
 ### D1. Three layouts and the stacked form
 
-| Layout       | Stage                         | Code                               | Tab                                        | Handles                            |
-| ------------ | ----------------------------- | ---------------------------------- | ------------------------------------------ | ---------------------------------- |
-| L1 (default) | on top, full width            | right column                       | below the stage, left of the code          | stage height, code width           |
-| L2           | top of the right column, 16:9 | below the stage in the same column | left, full height, starts under the header | column width, stage and code split |
-| L3           | band on top, left             | band on top, right                 | below the band at full width               | band height, stage and code split  |
+| Layout       | Stage                                          | Code                               | Tab                                        | Handles                                                       |
+| ------------ | ---------------------------------------------- | ---------------------------------- | ------------------------------------------ | ------------------------------------------------------------- |
+| L1 (default) | on top, full width                             | right column                       | below the stage, left of the code          | stage height, code width                                      |
+| L2           | top of the right column, 16:9 (then the split) | below the stage in the same column | left, full height, starts under the header | column width, stage and code split (stage 160-450 px high)    |
+| L3           | band on top, left                              | band on top, right                 | below the band at full width               | band height, stage and code split (stage 40-75 % of the band) |
 
 - The layout is stored (`coding-misk-layout`) and applied before the first paint by the inline script in `index.html` that already sets the theme (`data-layout` on `<html>`), so a reload does not jump (`check-light-start` keeps CLS under 0.1).
 - Below about 920 px of window width the tab (560) and the code (320) do not fit side by side: every layout shows the stacked form (stage, tab, code in one column, as the phone today). The stored choice does not change.
@@ -38,6 +38,7 @@
 ### D2. Resizing, limits, hiding and pinning
 
 - **Handles:** one handle component (a separator with `role="separator"`, focusable) on every column and row of the layout in use. Drag moves it; arrow keys move it by 16 px (Shift: 64 px); a double click puts back the layout's starting size. Starting sizes and ranges from the mockup's measures (`measures-handles.json`): L1 stage 160-450 px high, code 320-720 px wide; L2 column 320-720 px, stage 160-450 px high; L3 band 200-450 px high.
+- **Splits** (the handle between the stage and the code inside L2's column and L3's band): L2's split sets the stage's height in the column, 160-450 px and never more than half the window or less than the room the code keeps below it (about 426 px of the window for the header, the player bar and the code); it starts at 16:9 of the column's width. L3's split sets the stage's width in the band, from 40 % (at least 240 px) to 75 % of the band, the code beside it at least 320 px; it starts at 16:9 of the band's drawing height (the band less the stage bar), at least 520 px, within those limits. Each split is stored per layout with the other sizes (`splitH` in L2, `splitW` in L3) and hides while the code is hidden.
 - **Limits** (checked on drag, on keys, on load and on every window resize): code at least 320 px wide; tab at least about 560 px wide; stage at least about 160 px high; stage and code at most half the window (width for columns, height for rows). When the window shrinks, the tab's minimum wins: the code narrows to 320 px, then the stacked form takes over.
 - **Stored per layout** (`coding-misk-layout-sizes`: `{ l1: {…}, l2: {…}, l3: {…} }`), so switching layouts keeps each one's sizes. `coding-misk-code-w` becomes L1's code width once, then is no longer written.
 - **Hiding:** the stage hides to a thin strip (time, bar, song title, a button to show it again); the code hides to a button (today's collapse). The tab never hides. Hidden states are stored per layout with the sizes; `coding-misk-code-collapsed` becomes the hidden code of every layout once.

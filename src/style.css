@@ -2853,9 +2853,16 @@ body.lay-drag-y, body.lay-drag-y * { cursor: row-resize !important; }
   :root[data-layout="l2"] .shell { --side: clamp(320px, var(--side-w, 520px), max(320px, min(50vw, 100% - 580px)));
     grid-template-columns: minmax(0, 1fr) var(--gut) var(--side); grid-template-areas: "main hcol rig"; }
   :root[data-layout="l2"] .lay-handle.v { position: sticky; top: calc(var(--hdr-h) + 12px); height: calc(100dvh - var(--hdr-h) - var(--pbar-h, 64px) - 24px); }
-  :root[data-layout="l2"] .rig { grid-area: rig; display: flex; flex-direction: column; gap: 12px; min-width: 0; position: sticky; top: calc(var(--hdr-h) + 12px); height: calc(100dvh - var(--hdr-h) - var(--pbar-h, 64px) - 24px); }
+  :root[data-layout="l2"] .rig { grid-area: rig; display: flex; flex-direction: column; gap: 0; min-width: 0; position: sticky; top: calc(var(--hdr-h) + 12px); height: calc(100dvh - var(--hdr-h) - var(--pbar-h, 64px) - 24px); }
   :root[data-layout="l2"] .stagerow { flex: none; }
-  :root[data-layout="l2"] .stagein { height: clamp(160px, calc(var(--side) * 9 / 16), max(160px, min(50vh, 100dvh - var(--hdr-h) - var(--pbar-h, 64px) - 300px))); }
+  /* the stage's height in the column: 16:9 of the column's width, or what the split handle set (160 to 450 px), never
+     more than half the window, and leaving the code its room (src/layout/sizes.js, L2_KEEP) */
+  /* (--side holds a percentage of the page's width, which inside the stage would read as a percentage of its height:
+     --side-px says the same with the window's width, as src/layout/sizes.js limits it) */
+  :root[data-layout="l2"] .stagein { --side-px: clamp(320px, var(--side-w, 520px), max(320px, min(50vw, 100vw - 612px)));
+    height: clamp(160px, var(--split-h, calc(var(--side-px) * 9 / 16)), max(160px, min(450px, 50vh, 100dvh - 426px))); }
+  :root[data-layout="l2"] .lay-handle.split-y { flex: none; height: var(--gut); }
+  :root[data-layout="l2"][data-code-hidden] .codecol:not(.full) { margin-top: 12px; }
   :root[data-layout="l2"] .codecol:not(.full) { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; }
   :root[data-layout="l2"] .codecol:not(.full) .edhost { flex: 1 1 auto; max-height: none; min-height: 160px; }
   :root[data-layout="l2"][data-code-hidden] .codecol:not(.full) { flex: none; }
@@ -2867,7 +2874,11 @@ body.lay-drag-y, body.lay-drag-y * { cursor: row-resize !important; }
 @media (min-width: 920px) {
   :root[data-layout="l3"] .shell { --band: clamp(200px, var(--band-h, 300px), max(200px, 50vh));
     grid-template-columns: minmax(0, 1fr); grid-template-areas: "rig" "hstage" "main"; }
-  :root[data-layout="l3"] .rig { grid-area: rig; display: grid; grid-template-columns: clamp(240px, max(520px, (var(--band) - 46px) * 16 / 9), 100% - 340px) var(--gut) minmax(0, 1fr); height: var(--band); min-width: 0; }
+  /* the stage's width in the band: 16:9 of the drawing's height (at least 520 px), or what the split handle set; from
+     40 % (at least 240 px) to 75 % of the band, the code beside it at least 320 px (src/layout/sizes.js, SPLIT_W) */
+  :root[data-layout="l3"] .rig { grid-area: rig; display: grid; height: var(--band); min-width: 0;
+    grid-template-columns: clamp(max(240px, 40%), var(--split-w, max(520px, (var(--band) - 46px) * 16 / 9)), max(240px, 40%, min(75%, 100% - 340px))) var(--gut) minmax(0, 1fr); }
+  :root[data-layout="l3"] .lay-handle.split-x { grid-area: 1 / 2; align-self: stretch; height: auto; }
   :root[data-layout="l3"][data-code-hidden] .rig { grid-template-columns: minmax(0, 1fr) var(--gut) 48px; }
   :root[data-layout="l3"] .stagerow { grid-area: 1 / 1; height: 100%; min-height: 0; }
   :root[data-layout="l3"] .stagewrap:not(:fullscreen) { height: 100%; }

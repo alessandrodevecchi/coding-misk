@@ -18,7 +18,7 @@
   // old code width and hidden code), so a reload paints in the right layout at the right sizes; src/layout/ keeps them
   try { const g = k => JSON.parse(localStorage.getItem(k)), d = document.documentElement, L = ['l1', 'l2', 'l3'].includes(g('coding-misk-layout')) ? g('coding-misk-layout') : 'l1';
     let z = g('coding-misk-layout-sizes'); if (!z || typeof z !== 'object') { const w = g('coding-misk-code-w'), c = g('coding-misk-code-collapsed') === true; z = { l1: { codeW: w > 0 ? w : null, codeHidden: c }, l2: { codeHidden: c }, l3: { codeHidden: c } }; }
-    const s = z[L] || {}, V = { stageH: '--stage-h', codeW: '--code-w', sideW: '--side-w', bandH: '--band-h' }, H = { l1: ['stageH', 'codeW'], l2: ['sideW'], l3: ['bandH'] }[L];
+    const s = z[L] || {}, V = { stageH: '--stage-h', codeW: '--code-w', sideW: '--side-w', bandH: '--band-h', splitH: '--split-h', splitW: '--split-w' }, H = { l1: ['stageH', 'codeW'], l2: ['sideW', 'splitH'], l3: ['bandH', 'splitW'] }[L];
     d.dataset.layout = L; if (s.codeHidden === true) d.dataset.codeHidden = '';
     for (const k of H) if (s[k] > 0) d.style.setProperty(V[k], `${Math.round(s[k])}px`); } catch (e) {}
 </script>
@@ -95,6 +95,8 @@
   <div class="pop-panel osc-panel" id="osc-panel" role="dialog" hidden data-i18n-aria="oscPanel"><div class="pop-panel-head"><b data-i18n="oscPanel"></b><button type="button" class="btn small" id="osc-panel-close" data-i18n="oscPanelClose"></button></div><div class="pop-panel-body" id="osc-panel-body"></div></div>
 </section>
 </div>
+<div class="lay-handle split-y" id="split-resize-y" hidden></div>
+<div class="lay-handle split-x" id="split-resize-x" hidden></div>
   <aside class="codecol" id="codecol" data-i18n-aria="code">
     <div class="codehead">
       <div><div class="lbl" data-i18n="liveCode"></div><div class="src" id="src"></div></div>
