@@ -8,7 +8,7 @@ Starting estimate: 45-60 agent hours. Each group ends in a usable state and gets
 
 - [ ] 1.1 `src/layout/`: the layout state (`coding-misk-layout`, L1 default), `data-layout` set by the inline script in `index.html` before the first paint, the stacked form under about 920 px, the chooser in Settings → Appearance and in the ☰ menu (D1).
 - [ ] 1.2 The handle component (drag, arrows 16 px and Shift 64 px, double click, separator role, accessible name), sizes per layout in `coding-misk-layout-sizes`, the limits on drag, keys, load and resize; L1's two handles (stage height, code width); `coding-misk-code-w` and `coding-misk-code-collapsed` read once (D2).
-- [ ] 1.3 The compact header in one row (D3), with the decision on the two mode buttons (open question 1) and the Groove Lab as a main tab if (a) is chosen; `coding-misk-mode-tabs` and `coding-misk-tab` kept working.
+- [ ] 1.3 The compact header in one row (D3): logo, the two compact mode buttons, Listen's five tabs, ☰ and gear; the Groove Lab with no header tabs (until group 2 its tabs stay a row under the header); sideways scroll of the tabs when narrow; the two-row phone form; `coding-misk-mode-tabs` and `coding-misk-tab` kept working.
 - [ ] 1.4 The stage bar above the stage with its three forms (labels, icons, "Show controls") measured on its own width; the HUD leaves the drawing; the captions stay (D4).
 - [ ] 1.5 Styles in neon, hardware, light and ALU; texts in English and Italian; drawn icons in `src/icons.js`.
 - [ ] 1.6 `src/settings/backup.js`: `coding-misk-layout` and `coding-misk-nav-form` in, `coding-misk-layout-sizes` and `coding-misk-section-views` out; `tools/check-backup.mjs`.
@@ -22,7 +22,7 @@ Starting estimate: 45-60 agent hours. Each group ends in a usable state and gets
 - [ ] 2.1 The component in `src/layout/nav.js`: tabs and index forms, icons, grey and accent counters, dot, status line, the remembered view (`coding-misk-section-views`), keyboard and tab roles, sticky under the header, phone row with "All" (D6).
 - [ ] 2.2 The Automatic rule on the tab's width (D7), the "Section navigation" setting, the quick-switch icon and its tooltip.
 - [ ] 2.3 Settings on the component (index form), keeping search, "Only changed", the section reset, `coding-misk-settings-sec` and every deep link.
-- [ ] 2.4 The Groove Lab's nine tabs as views on the index; Guide "Show me" links open the right view.
+- [ ] 2.4 The Groove Lab's nine tabs as views on the index, opened at once by the Groove Lab button, the old remembered tab read as the first view (D3); Guide "Show me" links open the right view.
 - [ ] 2.5 The panel registry and placement (`src/layout/panels.js`, `coding-misk-panels` in the backup), the normaliser at start (D9); a test without a browser.
 - **Checks:** new `tools/check-navigation.cjs` (both forms, the Automatic rule at the widths of D7, the setting and the icon, counters, memory after a reload, keys, phone row, Italian); new `npm run check:panels` (normaliser, no browser); adapt `check-settings`, `check-library`, `check-patterns`, `check-voices-tab`, `check-fm-lab`, `check-sound-dice` and every check that opens Settings or a Groove Lab tab.
 - **Guide:** `settings` (the navigation setting), a new `section-navigation` card, every Groove Lab card's "Show me".
@@ -43,7 +43,7 @@ Starting estimate: 45-60 agent hours. Each group ends in a usable state and gets
 
 - [ ] 4.1 The ON AIR strip with the song's actions and the "More" menu (D10).
 - [ ] 4.2 The curve as its own component with its own memo, mounted in Console; `renderNow` split into strip, curve and Program details, each with its signature; hidden views marked stale and drawn on show (D11).
-- [ ] 4.3 Program and History views with the panels of the map; the intro line to the Guide; shortcuts working in every view (open question 5).
+- [ ] 4.3 Program and History views with the panels of the map; the intro line to the Guide; shortcuts working in every view (owner decision 5).
 - [ ] 4.4 The D12 measure: `check-layouts --only radio-perf` in each layout against `tests/snapshots/radio-perf.json`.
 - **Checks:** `check-steering` (all modes, `--many`, `--typed`, `--lock`), `check-radio`, `check-add-lag` (full and `--owner`), `check-voices` (radio Voices group), `check-arrangement-levels --scenario`, `check-ai`, `check-invented-chip`, `check-compilation`, `check-random`, `check-recording`, `check-transitions`, `check-track-card`; the view helper for selectors.
 - **Guide:** `radio` and its sub-cards (panel, next, console, curves, seed, recording, extend): where each part lives now.
@@ -72,7 +72,7 @@ Starting estimate: 45-60 agent hours. Each group ends in a usable state and gets
 ## 7. Compose in four views (6-8 h)
 
 - [ ] 7.1 The Compose strip and the four views with the panels of the map (D13); Arrangement first.
-- [ ] 7.2 One open track (with the outcome of open question 3), the section's track count and the edit scope in view.
+- [ ] 7.2 One open track (the other two views stay in the switch, owner decision 3), the section's track count and the edit scope in view.
 - [ ] 7.3 Links into a view: Guide "Show me", the voice track's "Open the track", New song, a song opened from Songs, Radio or Decode.
 - [ ] 7.4 Columns in L3 (tracks on two columns above about 1200 px).
 - **Checks:** `check-timeline`, `check-new-song`, `check-voices`, `check-patterns --row`, `check-song-config`, `check-preview`, `check-sound-dice`, `check-hand`, `check-growth-background`, `check-device-graphs`, `check-knobs-in-note`, `check-live-knobs`, `check-modulation`, `check-continue`, `check-test-fixes`, `check-layouts` (Compose in each layout).

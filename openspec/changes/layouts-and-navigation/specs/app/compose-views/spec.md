@@ -38,12 +38,17 @@ Compose SHALL show a strip above its navigation with the song picker, the title,
 
 ### Requirement: One open track
 
-The Arrangement view SHALL open with one track open at a time, the one selected in the timeline. Selecting another track SHALL open it in place of the first. Whether the track panel's other views (every track of the section, the section rack) stay reachable is decided by the owner before implementation (design, open question 3).
+The Arrangement view SHALL open with one track open at a time, the one selected in the timeline. Selecting another track SHALL open it in place of the first. The track panel's other two views (every track of the section, the section summary) SHALL stay reachable from its switch.
 
 #### Scenario: Selecting a track
 
 - **WHEN** the person clicks the bass row of the timeline
 - **THEN** the bass's panel replaces the open track's panel
+
+#### Scenario: Every track of the section
+
+- **WHEN** the person picks "Every track" in the track panel's switch
+- **THEN** every track of the section shows, as today, and the choice is remembered
 
 ### Requirement: Links into a view
 

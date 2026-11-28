@@ -1,7 +1,7 @@
 ## Context
 
 - **Shell today** (`index.html`): a header (logo, ☰ menu, gear), the stage row (`#stagerow` with `#stagewrap`: the stage canvas, `#stage-over`, the captions `#say` and the HUD drawn over the stage: readout, look and render pickers, the Video chip, Transcript, Code over, Oscilloscope, stage widgets, full screen, the Soul controls), then `.work` with `main` (the two mode buttons Listen and Groove Lab, the tab row, the tab sections) and the code column `#codecol` (resizable 320 px to half the window, `coding-misk-code-w`; collapsible, `coding-misk-code-collapsed`; full screen). The player bar `.pbar` is fixed at the bottom.
-- **Mockup approved** on 2026-11-27 (`notes/ui-analisi-2026-11-27/sottoschede/`, measures in `tools/measures-*.json`, its "Why" panel with the criteria and the estimates) after the layout review (`redesign-review/sintesi.md`) and the review of 12 November (P3, P5, P6, P8). The owner's later decisions take precedence over the mockup; they are D1 to D14 below.
+- **Mockup approved** on 2026-11-27 (`notes/ui-analisi-2026-11-27/sottoschede/`, measures in `tools/measures-*.json`, its "Why" panel with the criteria and the estimates) after the layout review (`redesign-review/sintesi.md`) and the review of 12 November (P3, P5, P6, P8). The owner's later decisions take precedence over the mockup; they are D1 to D14 below. The mockup's header (six main tabs, no mode buttons) is replaced by D3, chosen on 2026-11-28 after a page comparing four header forms (`notes/ui-analisi-2026-11-28/testata/`).
 - **Settings index** (`settings-index`, `#44`) already shows one section at a time with an index, counters, search, "Only changed" and a remembered section (`coding-misk-settings-sec`). It is the model for the shared component.
 - **Radio today** (`src/radio/radio.js`, `render()`): one grid with the controls card (`.radio-ctrls`) and the now playing card (`#radio-now`), then the console (`#radio-steer`) and the history. `#radio-now` holds the song's details, the energy curve and the curve lanes (`curvePanel`, draggable), Coming next and the song after.
 - **Redraw limits today** (found in `DEVLOG.md` and the code):
@@ -43,9 +43,17 @@
 - **Hiding:** the stage hides to a thin strip (time, bar, song title, a button to show it again); the code hides to a button (today's collapse). The tab never hides. Hidden states are stored per layout with the sizes; `coding-misk-code-collapsed` becomes the hidden code of every layout once.
 - **Pinning** (L1 and L3): a pin in the stage bar keeps the stage (L1) or the band (L3) on top while the tab scrolls; pinned, it starts at about 220 px high and keeps its own handle. L2's column is always in view, so it has no pin.
 
-### D3. Compact header
+### D3. Compact header with the two mode buttons
 
-One row: logo, the main tabs (Compose, Songs, Decode, Playlists, Radio, Groove Lab), the ☰ menu and the gear. It takes the place of the header, the two mode buttons and the tab row (P3 d, measured 72 px in L2 against 250 today). The section's own strip and navigation sit under it. See Open question 1 for the two mode buttons.
+One row: the logo, the two mode buttons Listen and Groove Lab, then, while Listen is chosen, its five tabs (Compose, Songs, Decode, Playlists, Radio), the ☰ menu and the gear. It takes the place of today's header, the two large mode buttons under the stage and the tab row. The tab starts at about 70 px in L2 (250 today).
+
+- **Mode buttons:** compact (about 32 px high, drawn icon and name, no subtitle), the chosen one filled with the accent; the hardware theme keeps their amber.
+- **Listen's tabs** are the first level of navigation and stay visible while Listen is chosen: each is a separate, complex feature. Their own views (Radio, Compose) sit in the section navigation under the header.
+- **Groove Lab** is a collection: choosing it shows no tabs in the header. Its nine sections (Artists, Styles, Genres, Sounds, Voices, Patterns, Guide, Strudel lessons, References) open at once as views of the section navigation (D6), in the content.
+- **Memory:** each mode keeps its last place, Listen its last tab (`coding-misk-mode-tabs`, as today) and the Groove Lab its last view (`coding-misk-section-views`). The old remembered Groove Lab tab becomes the Groove Lab's view on first start.
+- **Narrow window:** when Listen's tabs do not fit the row they scroll sideways in place; the logo, the buttons, the ☰ menu and the gear stay put.
+- **Phone:** two rows. The first holds the logo, the two buttons, the ☰ menu and the gear; the second holds Listen's tabs or the Groove Lab's views, in one row that scrolls (the navigation's phone form, D6).
+- **Rejected on 2026-11-28:** the buttons in the header with the tabs in a second row (with views under them, too many levels), one row with a small switch (the nine Groove Lab tabs overflow it), six flat tabs without the buttons (the mockup; the owner keeps the buttons).
 
 ### D4. Stage bar above the stage
 
@@ -99,7 +107,7 @@ One row on top of a section, above its navigation: the object being worked on an
 - **Console** (first view): the curve of the song on air on top, compact (the energy curve; the lanes folded by default as today) and draggable, then the console as it is today. Nothing changes inside the console.
 - **Program:** the song on air in detail (artist, styles per part, key, tempo, meter, profile, trial or compilation tags, Coming next, the song after) and the choices for the next songs (compilation, artist, styles and dice, knobs, material, transition, harmony, profile, incoming, length, voices, Custom profile, seed).
 - **History:** the songs heard, with Replay and Record from the start on top.
-- The Radio's intro line goes into the Guide card (open question 4).
+- The Radio's intro line goes into the Guide card (owner decision 4).
 
 ### D11. One curve component
 
@@ -121,7 +129,7 @@ One row on top of a section, above its navigation: the object being worked on an
 - **Voices:** the voices block of today (`#live-voices`, the voice track's phrase list, the narrator), so all of it closes with one click.
 - **Song:** the rare actions: Save as, the New song panel, Export, Fragments, Continue in radio, Delete, Restore original.
 - The strip holds the song picker, the title, the changed marks, Save and "Play this".
-- One open track: see open question 3 for the "every track" and "section rack" views.
+- One open track: the "every track" and "section summary" views stay in the track panel's switch (owner decision 3).
 
 ### D14. Decode
 
@@ -170,14 +178,14 @@ No views; the shared strip (file, tempo, "Play this", "Open in Compose"); its ca
 | `coding-misk-panels`                               | panel placement (D9)                                                                          | in (phase 2 makes it the person's own views)                   |
 | `coding-misk-code-w`, `coding-misk-code-collapsed` | read once into `coding-misk-layout-sizes`, then left alone                                    | out, as today                                                  |
 | `coding-misk-settings-sec`                         | Settings' last section, kept                                                                  | out, as today                                                  |
-| `coding-misk-mode-tabs`, `coding-misk-tab`         | the last main tab; `mode-tabs` loses its meaning if the two mode buttons go (open question 1) | as today                                                       |
-| `coding-misk-panel`                                | the track panel's view; with one open track only `one` is used in Arrangement                 | out, as today                                                  |
+| `coding-misk-mode-tabs`, `coding-misk-tab`         | the mode and Listen's last tab, as today (D3)                                                 | as today                                                       |
+| `coding-misk-panel`                                | the track panel's view; Arrangement opens on `one`, `full` and `all` stay reachable           | out, as today                                                  |
 
 `tools/check-backup.mjs` gains the new keys on both sides of `SKIP`.
 
 ## Risks / Trade-offs
 
-- **Console timing (`#82`).** The console is the part most sensitive to timing: early presses, waves, rebuilds. Moving it into a view must not add work per press or per tick. Mitigation: nothing inside the console changes; the curve leaves `renderNow` with its own memo (D11); hidden parts are not drawn; the D12 measure against a baseline; `check-add-lag` and `check-steering` in each layout. Keyboard shortcuts keep working from every Radio view (open question 5).
+- **Console timing (`#82`).** The console is the part most sensitive to timing: early presses, waves, rebuilds. Moving it into a view must not add work per press or per tick. Mitigation: nothing inside the console changes; the curve leaves `renderNow` with its own memo (D11); hidden parts are not drawn; the D12 measure against a baseline; `check-add-lag` and `check-steering` in each layout. Keyboard shortcuts keep working from every Radio view (owner decision 5).
 - **Video look and "hidden".** The Video look decides "hidden" with an IntersectionObserver. In L2 the stage never leaves the screen, so the video keeps decoding while the person works at the bottom of the tab: accepted (the stage is really in view). A stage hidden by the person, or sent to zero by the Soul display, may still count as intersecting (a zero-size box at the edge of the root can report true). Mitigation: the layout tells the stage video "hidden" directly when the stage is hidden or at zero; the 60 s and 30 s graces apply as today; `check-stage-video --only hidden` gains the hidden stage, the Soul display in L2 and L3, and the pinned stage.
 - **Soul display, the old rule A.** Rule A (the page shown as L1 while the display is on) is replaced by D5. Risks: the display and the cable assume the bay beside the stage; in L2 and L3 the display must draw at the stage's size (a narrower box in L2, a wide low one in L3), the cable must be off, and the stored stage size must come back on close. `check-soul-display.cjs` covers each layout.
 - **Render cost with a bigger stage.** Handles let the stage grow to half the window; on an ultra-wide screen L1's stage can be over 3000 px wide, and the pixel passes (1-bit, LED, ASCII, Terminal), the Oscilloscope and Code over scale with the pixels. Mitigation: measure the largest stage of each layout with `measure-render-density.cjs` and `check-render-styles.cjs` (light form at 4×); if a pass goes over its budget, the render's light form or a cap on the stage's backing pixels applies, as on slow devices today. Exports and fragments use their own sizes and do not change (`check-video`).
@@ -191,11 +199,11 @@ No views; the shared strip (file, tempo, "Play this", "Open in Compose"); its ca
 - Each task group ships behind no flag: L1 stays the default until the owner picks another layout, so groups 1 and 2 change little visible beyond the header, the stage bar and the navigation.
 - Rollback: the stored keys are new; an older build ignores them.
 
-## Open Questions
+## Owner decisions on the open questions (2026-11-28)
 
-1. **The two mode buttons Listen and Groove Lab.** The mockup puts the Groove Lab as one main tab with its nine tabs as views on the index, and drops the two buttons. Options: (a) one header row with six main tabs, the Groove Lab one of them; (b) keep the two buttons in the header row (P3 d) and the tabs in a second row. **Recommended: (a)**, it is what makes the header one row; the buttons' amber in the hardware theme moves to the Groove Lab tab.
-2. **The quick switch: global or per section.** Options: (a) the icon writes the one setting, for every section; (b) each section remembers its own form. **Recommended: (a)**, one rule to learn; with the ultra-wide screen Automatic already gives the index where there is room.
-3. **One open track in Arrangement.** Options: (a) only the selected track in Arrangement, "every track of the section" and "section rack" removed; (b) one track by default, the other two views still reachable from the track panel's switch. **Recommended: (b)** for this phase: nothing the owner uses goes away, and the first screen is still short; remove later if unused.
-4. **Radio's first view.** Options: (a) Console first (as decided), the view remembered after that; (b) Program first when the radio is off. **Recommended: (a)** always, with the view remembered; with the radio off the Console shows its idle note and the strip's Start.
-5. **Console shortcuts from the other Radio views.** Options: (a) they work in every Radio view, and the strip's counter shows the pending command; (b) only in the Console view. **Recommended: (a)**, as today they work anywhere in the Radio tab.
-6. **Where the layout chooser sits.** Settings → Appearance and the ☰ menu, as in the review. Should the stage bar also have a layout button? **Recommended: no**, the bar is already the most crowded row; the ☰ menu is one click away.
+1. **Mode buttons:** kept, in the header row, with Listen's tabs beside them and the Groove Lab as views (D3).
+2. **Quick switch:** global. The icon writes the one setting for every section.
+3. **Track panel in Arrangement:** all three views stay. Arrangement opens on the selected track; every track of the section and the section summary stay reachable from the track panel's switch.
+4. **Radio's first view:** Console the first time, then the view remembered.
+5. **Console shortcuts:** they work in every Radio view, and the strip's counter shows the pending command.
+6. **Layout chooser:** Settings → Appearance and the ☰ menu only, no button in the stage bar.

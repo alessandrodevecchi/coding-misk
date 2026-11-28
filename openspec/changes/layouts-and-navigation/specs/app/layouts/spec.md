@@ -84,12 +84,28 @@ In L1 and L3 the stage bar SHALL have a pin that keeps the stage (L1) or the ban
 
 ### Requirement: Compact header
 
-The header SHALL be one row with the logo, the main tabs, the ☰ menu and the settings gear, in every layout. The section's strip and navigation SHALL sit under it.
+The header SHALL be one row with the logo, the two mode buttons Listen and Groove Lab, Listen's five tabs while Listen is chosen, the ☰ menu and the settings gear, in every layout. Choosing the Groove Lab SHALL show no tabs in the header and SHALL open its sections as views of the section navigation. Each mode SHALL keep its last tab or view. The section's strip and navigation SHALL sit under the header.
 
 #### Scenario: First row of the tab
 
 - **WHEN** the page opens in L2 at 1440 × 900
 - **THEN** the first row of the tab starts within about 120 px of the top
+
+#### Scenario: Switching to the Groove Lab
+
+- **WHEN** Listen is on Radio and the person presses the Groove Lab button
+- **THEN** Listen's tabs leave the header and the Groove Lab opens on its last view, with its sections in the section navigation
+- **AND** pressing Listen brings back its tabs with Radio chosen
+
+### Requirement: Header on a narrow window and a phone
+
+When Listen's tabs do not fit the header row, they SHALL scroll sideways while the logo, the buttons, the menu and the gear stay in place. At phone width the header SHALL take two rows: the logo, the buttons, the menu and the gear, then Listen's tabs or the Groove Lab's views in one scrolling row.
+
+#### Scenario: Phone header
+
+- **WHEN** the page opens at 390 × 844 with Listen chosen
+- **THEN** the first row shows the logo, Listen, Groove Lab, the menu and the gear
+- **AND** the second row shows Compose, Songs, Decode, Playlists and Radio, scrolling sideways
 
 ### Requirement: Stage bar above the stage
 
