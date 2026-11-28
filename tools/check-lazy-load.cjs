@@ -45,7 +45,7 @@ const MODES = { ascolta: ['componi', 'brani', 'decode', 'playlist', 'radio'], la
     await page.click(`.mode-btn[data-mode="${mode}"]`); await sleep(200);
     for (const tab of tabs) {
       const t0 = Date.now();
-      await page.click(`.tab[data-tab="${tab}"]`);
+      await page.click(`.tab[data-tab="${tab}"], #lab-nav [data-tab="${tab}"]`);
       let ok = false;
       while (Date.now() - t0 < 4000) { if (await filled(tab)) { ok = true; break; } await sleep(25); }
       check(ok, `${tab} shows its contents on the first click`, ok ? `${Date.now() - t0} ms` : 'empty after 4 s');

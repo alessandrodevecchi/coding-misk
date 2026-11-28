@@ -15,7 +15,7 @@ const shots = process.argv[2], URL = `http://localhost:${process.env.PORT || 517
 if (shots) fs.mkdirSync(shots, { recursive: true });
 
 // the sections and their options (settings-index D1), the rows with a control that are actions or information
-const COUNTS = { look: 6, code: 49, stage: 53, listen: 9, voices: 3, video: 30, decode: 1, data: 0, advanced: 6 };
+const COUNTS = { look: 7, code: 49, stage: 53, listen: 9, voices: 3, video: 30, decode: 1, data: 0, advanced: 6 };
 const NOT_OPTIONS = ['set-phrases/Space of the samples', 'set-video/Texts on stage', 'set-video/Direction presets', 'set-fragments/Next number'];
 
 (async () => {
@@ -324,7 +324,7 @@ const NOT_OPTIONS = ['set-phrases/Space of the samples', 'set-video/Texts on sta
     await page.selectOption('#set-code-font', 'vt323'); await sleep(250);
     x = await idx();
     const fontRow = await page.evaluate(() => { const r = document.querySelector('#set-code-font').closest('.set-row'); return { mod: r.dataset.mod, label: r.querySelector('.lbl').textContent, after: getComputedStyle(r.querySelector('.lbl'), '::after').content }; });
-    check(x.counts.code[1] === 1 && await page.isVisible('[data-set-nav="code"] .set-badge') && (await page.innerText('[data-set-nav="code"] .set-badge')) === '1', 'the Code entry counts one changed option', JSON.stringify(x.counts.code));
+    check(x.counts.code[1] === 1 && await page.isVisible('[data-set-nav="code"] .snav-changed') && (await page.innerText('[data-set-nav="code"] .snav-changed')) === '1', 'the Code entry counts one changed option', JSON.stringify(x.counts.code));
     check(fontRow.mod === '1' && fontRow.label === 'Code font' && /changed/.test(fontRow.after), 'the Code font row is marked changed, its label text unchanged', JSON.stringify(fontRow));
     check(/49 options · 1 changed/.test(await page.innerText('#set-count')), 'the header counts options and changes', await page.innerText('#set-count'));
     // remembered after a reload
@@ -383,7 +383,7 @@ const NOT_OPTIONS = ['set-phrases/Space of the samples', 'set-video/Texts on sta
     check((await page.evaluate(() => JSON.parse(localStorage.getItem('coding-misk-code-theme') || '{}').font || 'jetbrains')) === 'jetbrains', 'Reset this section in Code: the font back to JetBrains Mono');
     // Italian names
     await setLang('it'); await sleep(300);
-    const itNames = await page.$$eval('[data-set-nav] .set-nav-name', b => b.map(x => x.textContent));
+    const itNames = await page.$$eval('[data-set-nav] .snav-name', b => b.map(x => x.textContent));
     check(itNames.join('|') === 'Aspetto|Codice|Palco|Ascolto e radio|Voci|Video ed export|Decodifica|Dati e backup|Avanzate' && /Ripristina questa scheda/.test(await page.innerText('#set-reset-sec')) && (await page.getAttribute('#set-q', 'placeholder')) === 'Cerca un\'opzione…', 'the index in Italian', itNames.join('|'));
     await setLang('en'); await sleep(300);
     // the Guide's "Show me" opens the card's section
@@ -398,7 +398,7 @@ const NOT_OPTIONS = ['set-phrases/Space of the samples', 'set-video/Texts on sta
       await page.evaluate(() => window.scrollTo(0, document.querySelector('#set-stage-widgets').getBoundingClientRect().top + window.scrollY - 200)); await sleep(200);
       const y0 = await page.evaluate(() => window.scrollY);
       const pick = l => page.evaluate(x => { const b = [...document.querySelectorAll(`[data-lang="${x}"]`)][0]; if (b) b.click(); return !!b; }, l);
-      const txt = () => page.evaluate(() => ({ nav: document.querySelector('[data-set-nav="stage"] .set-nav-name').textContent, title: document.querySelector('#set-title').textContent, count: document.querySelector('#set-count').textContent, hint: document.querySelector('#set-sec-hint').textContent, ph: document.querySelector('#set-q').placeholder, card: document.querySelector('#set-stage-render h3').textContent, cur: document.querySelector('[data-set-nav][aria-current="true"]')?.dataset.setNav, open: !document.querySelector('#tab-impostazioni').hidden, y: window.scrollY }));
+      const txt = () => page.evaluate(() => ({ nav: document.querySelector('[data-set-nav="stage"] .snav-name').textContent, title: document.querySelector('#set-title').textContent, count: document.querySelector('#set-count').textContent, hint: document.querySelector('#set-sec-hint').textContent, ph: document.querySelector('#set-q').placeholder, card: document.querySelector('#set-stage-render h3').textContent, cur: document.querySelector('[data-set-nav][aria-current="true"]')?.dataset.setNav, open: !document.querySelector('#tab-impostazioni').hidden, y: window.scrollY }));
       const had = await pick('it'); await sleep(500);
       let L = await txt();
       check(had && L.open && L.nav === 'Palco' && L.title === 'Palco' && /opzioni/.test(L.count) && /palco/i.test(L.hint) && L.ph === 'Cerca un\'opzione…' && L.card === 'Render del palco' && L.cur === 'stage', 'the language changed while Settings show: index, heading, counts, hint, search and cards in Italian at once', JSON.stringify(L));
@@ -411,23 +411,24 @@ const NOT_OPTIONS = ['set-phrases/Space of the samples', 'set-video/Texts on sta
       check(L.title === 'Results' && q === 'oscill' && res.includes('stage') && res === res0 && L.ph === 'Search an option…', 'with a search open, the language change keeps the search and its results', `${L.title} ${q} ${res0} → ${res}`);
       await page.press('#set-q', 'Escape'); await sleep(200);
     }
-    // a phone: the list first, a section in its place, Sections back
+    // a phone (layouts-and-navigation D6, D7): the whole list first ("All" open), a section in its place with the
+    // sections as a row of tabs and "All" first, "All" again for the list
     const ph = await (await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })).newPage();
     ph.on('pageerror', e => errors.push(e.message));
     await ph.goto(URL); await sleep(3000);
     await ph.evaluate(() => localStorage.removeItem('coding-misk-settings-sec'));
     await ph.click('#open-settings'); await sleep(400);
-    const vis = () => ph.evaluate(() => ({ list: !!document.querySelector('.set-nav').offsetParent, main: !!document.querySelector('.set-main').offsetParent, back: !!document.querySelector('#set-back').offsetParent, h: document.querySelector('[data-set-nav="voices"]').getBoundingClientRect().height, wide: document.documentElement.scrollWidth <= innerWidth }));
+    const vis = () => ph.evaluate(() => ({ list: !!document.querySelector('.set-nav').offsetParent, all: document.querySelector('.set-nav').classList.contains('snav-all-open'), form: document.querySelector('.set-nav').dataset.form, allKey: !!document.querySelector('.set-nav .snav-all'), main: !!document.querySelector('.set-main').offsetParent, back: !!document.querySelector('#set-back').offsetParent, h: document.querySelector('[data-set-nav="voices"]').getBoundingClientRect().height, wide: document.documentElement.scrollWidth <= innerWidth }));
     let v = await vis();
-    check(v.list && !v.main && v.h >= 44 && v.wide, 'phone: the list of sections first, entries at least 44 px, no sideways scroll', JSON.stringify(v));
+    check(v.list && v.all && v.form === 'tabs' && v.allKey && !v.main && v.h >= 44 && v.wide, 'phone: the list of sections first ("All" open), entries at least 44 px, no sideways scroll', JSON.stringify(v));
     if (shots) await ph.screenshot({ path: path.join(shots, 'index-phone-list.png') });
     await ph.click('[data-set-nav="voices"]'); await sleep(300);
     v = await vis();
-    check(!v.list && v.main && v.back && await ph.isVisible('#set-phrases') && v.wide, 'phone: Voices in place of the list, with Sections', JSON.stringify(v));
+    check(v.list && !v.all && v.form === 'tabs' && v.main && !v.back && await ph.isVisible('#set-phrases') && v.wide && (await ph.getAttribute('[data-set-nav="voices"]', 'aria-selected')) === 'true', 'phone: Voices in place of the list, the sections a row of tabs with "All" first', JSON.stringify(v));
     if (shots) await ph.screenshot({ path: path.join(shots, 'index-phone-voices.png') });
-    await ph.click('#set-back'); await sleep(250);
+    await ph.click('.set-nav .snav-all'); await sleep(250);
     v = await vis();
-    check(v.list && !v.main && (await ph.evaluate(() => document.activeElement.dataset.setNav)) === 'voices', 'phone: Sections brings the list back, the focus on Voices', JSON.stringify(v));
+    check(v.list && v.all && !v.main && (await ph.evaluate(() => document.activeElement.classList.contains('snav-all'))), 'phone: "All" brings the whole list back, the focus on it', JSON.stringify(v));
     await ph.fill('#set-q', 'tagline'); await sleep(250);
     check(await ph.isVisible('#set-fragments') && !(await ph.evaluate(() => !!document.querySelector('.set-nav').offsetParent)), 'phone: search results under the field');
     await ph.context().close();

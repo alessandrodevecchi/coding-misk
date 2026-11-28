@@ -19,7 +19,7 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
   // a tab remembered from before the modes existed
   await page.evaluate(() => { localStorage.clear(); localStorage.setItem('coding-misk-tab', JSON.stringify('stili')); });
   await page.reload(); await sleep(3500);
-  const visibleTabs = () => page.$$eval('.tabs .tab', xs => xs.filter(x => !x.hidden).map(x => x.dataset.tab).join());
+  const visibleTabs = () => page.$$eval('.tabs .tab, #lab-nav:not([hidden]) .snav-item', xs => xs.filter(x => !x.hidden).map(x => x.dataset.tab).join());
   const pressed = () => page.$$eval('.mode-btn', xs => xs.filter(x => x.getAttribute('aria-pressed') === 'true').map(x => x.dataset.mode).join());
   check((await pressed()) === 'lab' && await page.isVisible('#tab-stili'), 'an old remembered tab opens in its mode', await pressed());
   check((await visibleTabs()) === 'artisti,stili,generi,suoni,voci,pattern,guida,lezioni,riferimenti', 'Groove Lab tabs', await visibleTabs());
@@ -106,7 +106,7 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
   }
   // Italian names (the English strings had slipped into the Italian ones)
   await pickLang(page, 'it'); await sleep(400);
-  check((await page.innerText('[data-tab="artisti"]')).toLowerCase() === 'artisti' && (await page.innerText('[data-tab="stili"]')).toLowerCase() === 'stili', 'Artists and Styles in Italian');
+  check((await page.innerText('[data-tab="artisti"] .snav-name')).toLowerCase() === 'artisti' && (await page.innerText('[data-tab="stili"] .snav-name')).toLowerCase() === 'stili', 'Artists and Styles in Italian');
   await pickLang(page, 'en'); await sleep(300);
 
   // phone

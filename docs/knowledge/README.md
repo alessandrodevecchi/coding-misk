@@ -57,6 +57,7 @@ The detailed references stay in `docs/*.md`. Each note links them.
 | [library.md](library.md) | Songs tab, filters, playlists, trash, backup |
 | [decode.md](decode.md) | The Decode tab's library: the panel, folders, marks, Autoplay, mixtapes, the light index |
 | [settings.md](settings.md) | Appearance, audio, video, fragments, radio defaults, data |
+| [navigation.md](navigation.md) | The section navigation: index or tabs, the Automatic rule, the setting, memory, panels as data |
 | [from-a-reference.md](from-a-reference.md) | From a song, video, audio, MIDI, score or description to a style, artist, song or patterns |
 | [recipes-music.md](recipes-music.md) | Recipes: artists, styles, genres, material from a reference |
 | [recipes-parts.md](recipes-parts.md) | Recipes: sounds, songs, presets, patterns, generator rules, keys and progressions |

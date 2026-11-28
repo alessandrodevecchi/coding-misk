@@ -175,6 +175,13 @@ const CHECKS = {
     const { values } = mergeBackup(b, () => null);
     assert(values['coding-misk-layout'] === 'l3' && values['coding-misk-nav-form'] === 'tabs' && !('coding-misk-layout-sizes' in values), `imported: ${JSON.stringify(values)}`);
   },
+  'the panel placement travels in the backup (layouts-and-navigation D9, task 2.5)'() {
+    const placement = { format: 1, sections: { radio: { console: ['radio.curve', 'radio.console'] } } };
+    const b = makeBackup([['coding-misk-panels', placement]]);
+    assert(JSON.stringify(b.data['coding-misk-panels']) === JSON.stringify(placement), `in: ${Object.keys(b.data).join()}`);
+    const { values } = mergeBackup(b, () => null);
+    assert(JSON.stringify(values['coding-misk-panels']) === JSON.stringify(placement), `imported: ${JSON.stringify(values)}`);
+  },
   'a file that is not a backup is refused'() { assert(mergeBackup({ format: 'x' }, () => null).error, 'accepted'); },
 };
 let failed = 0;

@@ -2,7 +2,7 @@
 
 ### Requirement: One navigation component
 
-Every section with sub-views (Radio, Compose, Settings, the Groove Lab) SHALL use the same navigation component, in one of two forms: a side index or a row of tabs. Texts SHALL be in English and Italian.
+Every section with sub-views (Radio, Compose, Settings, the Groove Lab) SHALL use the same navigation component, in one of two forms: a side index or a row of tabs. Tabs that do not fit one row SHALL scroll sideways in place. Texts SHALL be in English and Italian.
 
 #### Scenario: Two sections, one component
 
@@ -52,7 +52,7 @@ In the Automatic setting the component SHALL show the side index when the sectio
 
 ### Requirement: Navigation setting and quick switch
 
-Settings, Appearance section, SHALL have "Section navigation" with Automatic (default), Always index and Always tabs, remembered and included in the backup. It SHALL apply to Radio, Compose and Decode. Settings and the Groove Lab SHALL always use the index, and a phone SHALL always use tabs, whatever the setting. An icon at the end of the navigation SHALL cycle the three values at once and write the same setting; its tooltip SHALL name the current form and, for Automatic, the reason.
+Settings, Appearance section, SHALL have "Section navigation" with Automatic (default), Always index and Always tabs, remembered and included in the backup. It SHALL apply to Radio, Compose, Decode and the Groove Lab. Settings SHALL always use the index, and a phone SHALL always use tabs, whatever the setting. An icon at the end of the navigation SHALL cycle the three values at once and write the same setting; its tooltip SHALL name the current form and, for Automatic, the reason.
 
 #### Scenario: Forcing the index
 
@@ -62,7 +62,12 @@ Settings, Appearance section, SHALL have "Section navigation" with Automatic (de
 #### Scenario: Settings unaffected
 
 - **WHEN** the setting is Always tabs
-- **THEN** Settings and the Groove Lab still show the index on a desktop
+- **THEN** Settings still shows the index on a desktop, and the Groove Lab shows tabs
+
+#### Scenario: Groove Lab with Automatic
+
+- **WHEN** the setting is Automatic and the Groove Lab is open with its tab 800 px wide, then 700 px wide
+- **THEN** it shows the side index at 800 px and a row of tabs at 700 px, the tabs that do not fit scrolling sideways
 
 ### Requirement: Sticky strip and navigation
 
@@ -84,7 +89,7 @@ Radio, Compose, Decode and Settings SHALL each have one strip on top with the ob
 
 ### Requirement: Settings and the Groove Lab on the component
 
-The Settings index and the Groove Lab's views SHALL use the shared component in its index form, keeping every Settings behaviour (sections, counters, search, "Only changed", reset of a section, remembered section, deep links) and every Groove Lab tab.
+The Settings index SHALL use the shared component in its index form and the Groove Lab's views SHALL use it in the form the navigation setting gives, keeping every Settings behaviour (sections, counters, search, "Only changed", reset of a section, remembered section, deep links) and every Groove Lab tab.
 
 #### Scenario: Deep link still works
 

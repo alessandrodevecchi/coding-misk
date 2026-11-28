@@ -19,19 +19,19 @@ Starting estimate: 45-60 agent hours. Each group ends in a usable state and gets
 
 ## 2. Navigation component on Settings and the Groove Lab, panels as data (7-10 h)
 
-- [ ] 2.1 The component in `src/layout/nav.js`: tabs and index forms, icons, grey and accent counters, dot, status line, the remembered view (`coding-misk-section-views`), keyboard and tab roles, sticky under the header, phone row with "All" (D6).
-- [ ] 2.2 The Automatic rule on the tab's width (D7), the "Section navigation" setting, the quick-switch icon and its tooltip.
-- [ ] 2.3 Settings on the component (index form), keeping search, "Only changed", the section reset, `coding-misk-settings-sec` and every deep link.
-- [ ] 2.4 The Groove Lab's nine tabs as views on the index, opened at once by the Groove Lab button, the old remembered tab read as the first view (D3); Guide "Show me" links open the right view.
-- [ ] 2.5 The panel registry and placement (`src/layout/panels.js`, `coding-misk-panels` in the backup), the normaliser at start (D9); a test without a browser.
+- [x] 2.1 The component in `src/layout/nav.js`: tabs and index forms, icons, grey and accent counters, dot, status line, the remembered view (`coding-misk-section-views`), keyboard and tab roles, sticky under the header, phone row with "All" (D6).
+- [x] 2.2 The Automatic rule on the tab's width (D7), the "Section navigation" setting, the quick-switch icon and its tooltip.
+- [x] 2.3 Settings on the component (index form), keeping search, "Only changed", the section reset, `coding-misk-settings-sec` and every deep link.
+- [x] 2.4 The Groove Lab's nine tabs as views of the component in the form of the setting (Automatic: index in most cases, tabs on a narrow tab, scrolling sideways when they do not fit; owner decision 7), opened at once by the Groove Lab button, the old remembered tab read as the first view (D3); Guide "Show me" links open the right view.
+- [x] 2.5 The panel registry and placement (`src/layout/panels.js`, `coding-misk-panels` in the backup), the normaliser at start (D9); a test without a browser.
 - **Checks:** new `tools/check-navigation.cjs` (both forms, the Automatic rule at the widths of D7, the setting and the icon, counters, memory after a reload, keys, phone row, Italian); new `npm run check:panels` (normaliser, no browser); adapt `check-settings`, `check-library`, `check-patterns`, `check-voices-tab`, `check-fm-lab`, `check-sound-dice` and every check that opens Settings or a Groove Lab tab.
 - **Guide:** `settings` (the navigation setting), a new `section-navigation` card, every Groove Lab card's "Show me".
 - **Knowledge:** `settings.md`, a navigation note (criterion of D7) linked from `README.md`, `library.md` (Groove Lab views), `decisions.md` (criterion for sub-views).
-- **Owner checklist:** the index of Settings and the Groove Lab; the navigation icon cycling its three values; arrows on the index; a reload keeping the view; the Groove Lab at 390 px with "All".
+- **Owner checklist:** the index of Settings; the Groove Lab as index and as tabs (the icon, a narrow window); the navigation icon cycling its three values; arrows on the index; a reload keeping the view; the Groove Lab at 390 px with "All".
 
 ## 3. L2 and the Soul display (6-8 h)
 
-- [ ] 3.1 L2: the column on the right with stage (16:9) and code, its two handles (column width, stage and code split), the code's buttons in a menu when the column is narrow.
+- [ ] 3.1 L2: the column on the right with stage (16:9) and code, its two handles (column width, stage and code split; both done in the group 1 fix), the code's buttons in a menu when the column is narrow.
 - [ ] 3.2 The Soul display in L2 and L3: the stage to zero, the display in its box at the same size, the cable off with the bar's note, the stage back on close; L1 unchanged (D5).
 - [ ] 3.3 The Video look told "hidden" by the layout when the stage is hidden or at zero; L2's column counts as visible.
 - **Checks:** `check-layouts` (L2 cases), `check-soul-display` (each layout: open, size, cable off, close, size back), `check-stage-video --only hidden` (hidden stage, Soul display in L2 and L3), `check-code-over` and `check-captions` at L2's stage size, `check-render-styles` light form.
@@ -52,7 +52,7 @@ Starting estimate: 45-60 agent hours. Each group ends in a usable state and gets
 
 ## 5. L3 with pin, hide and columns (7-9 h)
 
-- [ ] 5.1 L3: the band with stage and code, its two handles (band height, split).
+- [x] 5.1 L3: the band with stage and code, its two handles (band height, split) (done in group 1 and its fix).
 - [ ] 5.2 Pin in L1 and L3 (about 220 px, sticky, own handle); hide the stage (strip with time, bar, title) and the code, per layout (D2).
 - [ ] 5.3 Columns by the tab's width (container queries) for the Radio console and Program, Settings sections, the Groove Lab lists; the D7 index in L3.
 - [ ] 5.4 The largest stage per layout measured (Risks, render cost); the light form or a pixel cap if a render goes over budget.

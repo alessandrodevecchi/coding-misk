@@ -24,11 +24,11 @@
 
 ### D1. Three layouts and the stacked form
 
-| Layout       | Stage                         | Code                               | Tab                                        | Handles                            |
-| ------------ | ----------------------------- | ---------------------------------- | ------------------------------------------ | ---------------------------------- |
-| L1 (default) | on top, full width            | right column                       | below the stage, left of the code          | stage height, code width           |
-| L2           | top of the right column, 16:9 | below the stage in the same column | left, full height, starts under the header | column width, stage and code split |
-| L3           | band on top, left             | band on top, right                 | below the band at full width               | band height, stage and code split  |
+| Layout       | Stage                                          | Code                               | Tab                                        | Handles                                                       |
+| ------------ | ---------------------------------------------- | ---------------------------------- | ------------------------------------------ | ------------------------------------------------------------- |
+| L1 (default) | on top, full width                             | right column                       | below the stage, left of the code          | stage height, code width                                      |
+| L2           | top of the right column, 16:9 (then the split) | below the stage in the same column | left, full height, starts under the header | column width, stage and code split (stage 160-450 px high)    |
+| L3           | band on top, left                              | band on top, right                 | below the band at full width               | band height, stage and code split (stage 40-75 % of the band) |
 
 - The layout is stored (`coding-misk-layout`) and applied before the first paint by the inline script in `index.html` that already sets the theme (`data-layout` on `<html>`), so a reload does not jump (`check-light-start` keeps CLS under 0.1).
 - Below about 920 px of window width the tab (560) and the code (320) do not fit side by side: every layout shows the stacked form (stage, tab, code in one column, as the phone today). The stored choice does not change.
@@ -38,6 +38,7 @@
 ### D2. Resizing, limits, hiding and pinning
 
 - **Handles:** one handle component (a separator with `role="separator"`, focusable) on every column and row of the layout in use. Drag moves it; arrow keys move it by 16 px (Shift: 64 px); a double click puts back the layout's starting size. Starting sizes and ranges from the mockup's measures (`measures-handles.json`): L1 stage 160-450 px high, code 320-720 px wide; L2 column 320-720 px, stage 160-450 px high; L3 band 200-450 px high.
+- **Splits** (the handle between the stage and the code inside L2's column and L3's band): L2's split sets the stage's height in the column, 160-450 px and never more than half the window or less than the room the code keeps below it (about 426 px of the window for the header, the player bar and the code); it starts at 16:9 of the column's width. L3's split sets the stage's width in the band, from 40 % (at least 240 px) to 75 % of the band, the code beside it at least 320 px; it starts at 16:9 of the band's drawing height (the band less the stage bar), at least 520 px, within those limits. Each split is stored per layout with the other sizes (`splitH` in L2, `splitW` in L3) and hides while the code is hidden.
 - **Limits** (checked on drag, on keys, on load and on every window resize): code at least 320 px wide; tab at least about 560 px wide; stage at least about 160 px high; stage and code at most half the window (width for columns, height for rows). When the window shrinks, the tab's minimum wins: the code narrows to 320 px, then the stacked form takes over.
 - **Stored per layout** (`coding-misk-layout-sizes`: `{ l1: {…}, l2: {…}, l3: {…} }`), so switching layouts keeps each one's sizes. `coding-misk-code-w` becomes L1's code width once, then is no longer written.
 - **Hiding:** the stage hides to a thin strip (time, bar, song title, a button to show it again); the code hides to a button (today's collapse). The tab never hides. Hidden states are stored per layout with the sizes; `coding-misk-code-collapsed` becomes the hidden code of every layout once.
@@ -49,7 +50,7 @@ One row: the logo, the two mode buttons Listen and Groove Lab, then, while Liste
 
 - **Mode buttons:** compact (about 32 px high, drawn icon and name, no subtitle), the chosen one filled with the accent; the hardware theme keeps their amber.
 - **Listen's tabs** are the first level of navigation and stay visible while Listen is chosen: each is a separate, complex feature. Their own views (Radio, Compose) sit in the section navigation under the header.
-- **Groove Lab** is a collection: choosing it shows no tabs in the header. Its nine sections (Artists, Styles, Genres, Sounds, Voices, Patterns, Guide, Strudel lessons, References) open at once as views of the section navigation (D6), in the content.
+- **Groove Lab** is a collection: choosing it shows no tabs in the header. Its nine sections (Artists, Styles, Genres, Sounds, Voices, Patterns, Guide, Strudel lessons, References) open at once as views of the section navigation (D6), in the content, in the form D7 gives them like any other section (owner decision 7): with Automatic the index in most cases (nine views, the tab at least 760 px wide), tabs on a narrow tab.
 - **Memory:** each mode keeps its last place, Listen its last tab (`coding-misk-mode-tabs`, as today) and the Groove Lab its last view (`coding-misk-section-views`). The old remembered Groove Lab tab becomes the Groove Lab's view on first start.
 - **Narrow window:** when Listen's tabs do not fit the row they scroll sideways in place; the logo, the buttons, the ☰ menu and the gear stay put.
 - **Phone:** two rows. The first holds the logo, the two buttons, the ☰ menu and the gear; the second holds Listen's tabs or the Groove Lab's views, in one row that scrolls (the navigation's phone form, D6).
@@ -73,6 +74,7 @@ One row: the logo, the two mode buttons Listen and Groove Lab, then, while Liste
 - **Parts, the same everywhere:** drawn icons (20 × 20 grid, 1.6 stroke), the chosen view marked in the accent colour (a line under a tab, a line on the left of an index entry, the icon in the accent), a grey counter (how many things: songs in the history, tracks, artists), an accent counter (things changed or waiting: changed options, pending commands), a dot for a live state (on air, voice on), a status line (under the name in the index, in the tooltip on a tab).
 - **Memory:** each section remembers its last view (`coding-misk-section-views`, one entry per section; Settings keeps `coding-misk-settings-sec`). Left out of the backup.
 - **Keyboard:** arrow keys move between views in both forms (Left and Right on tabs, Up and Down on the index), Home and End, roving focus; the views are a `tablist` with `tabpanel`s.
+- **Tabs form:** one row; tabs that do not fit it scroll sideways in place (the Groove Lab's nine views on a narrow tab), the chosen tab scrolled into view, the quick-switch icon fixed at the row's end.
 - **Sticky:** the strip and the navigation stay on top while the tab scrolls, under the header and under a pinned stage.
 - **Phone:** always tabs, in one row that scrolls and stays on top; with six views or more the first key "All" opens the whole list (as "Sections" in Settings today).
 
@@ -82,12 +84,12 @@ Automatic picks the form from the number of views and the tab's width:
 
 | Case                                                                                                                                                | Form                |
 | --------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- |
-| 6 views or more and the tab at least 760 px wide                                                                                                    | side index (208 px) |
+| 6 views or more and the tab at least 760 px wide (the Groove Lab in most cases)                                                                     | side index (208 px) |
 | fewer views and the tab at least 1200 px wide (in practice L3, or L1 on a very wide screen: width is spare, height is short; saves 49 px of height) | side index          |
-| every other case (Radio and Compose in L1 and L2)                                                                                                   | tabs                |
+| every other case (Radio and Compose in L1 and L2, the Groove Lab on a narrow tab)                                                                   | tabs                |
 | phone width                                                                                                                                         | tabs                |
 
-- **Setting** "Section navigation" in Settings → Appearance: Automatic (default), Always index, Always tabs (`coding-misk-nav-form`, in the backup like the theme). It applies to Radio, Compose and Decode (Decode has no views today: the setting takes effect there when it gets them). Settings and the Groove Lab always use the index, whatever the setting. A phone always uses tabs.
+- **Setting** "Section navigation" in Settings → Appearance: Automatic (default), Always index, Always tabs (`coding-misk-nav-form`, in the backup like the theme). It applies to Radio, Compose, Decode and the Groove Lab (Decode has no views today: the setting takes effect there when it gets them). Settings always uses the index, whatever the setting (its sections, search and counters are made for it). A phone always uses tabs.
 - **Quick switch:** an icon at the end of the navigation (the tab row or the index header) cycles Automatic, Always index, Always tabs and writes the same setting; its tooltip names the current form and why (for Automatic: "Automatic: tabs, the tab is 880 px wide").
 - **Criterion for sub-views** (mockup): a section gets views when, with its object open, it is longer than two screens (about 1560 px at 1440 × 900), or it has parts used at different moments. Radio and Compose meet both; Decode meets neither (about 950 px with a file open, parts used together), so it gets the strip and no views.
 
@@ -207,3 +209,4 @@ No views; the shared strip (file, tempo, "Play this", "Open in Compose"); its ca
 4. **Radio's first view:** Console the first time, then the view remembered.
 5. **Console shortcuts:** they work in every Radio view, and the strip's counter shows the pending command.
 6. **Layout chooser:** Settings → Appearance and the ☰ menu only, no button in the stage bar.
+7. **Groove Lab navigation** (2026-11-28, later the same day): the Groove Lab follows the same rule as Radio, Compose and Decode (D7): Automatic (default), Always index or Always tabs, the same setting and the quick-switch icon. With Automatic it gets the index in most cases and tabs on a narrow tab; tabs that do not fit one row scroll sideways. Settings stays index only.

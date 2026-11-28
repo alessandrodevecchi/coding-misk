@@ -18,7 +18,7 @@ export function createLayout({ store, t, root = document.documentElement, onChan
   function apply() {
     const e = eff(), hs = HANDLE_SIZE[layout] || {};
     for (const [kind, v] of Object.entries(SIZE_VARS)) {
-      const mine = hs.row === kind || hs.col === kind, val = mine && sizes[layout][kind] ? clampSize(kind, sizes[layout][kind], win()) : null;
+      const mine = Object.values(hs).includes(kind), val = mine && sizes[layout][kind] ? clampSize(kind, sizes[layout][kind], win()) : null;
       if (val) root.style.setProperty(v, `${val}px`); else root.style.removeProperty(v);
     }
     root.dataset.layout = layout;
@@ -27,29 +27,35 @@ export function createLayout({ store, t, root = document.documentElement, onChan
     for (const h of handles) h.sync();
   }
 
-  // the two handles of the layout chosen: the row (L1's stage height, L3's band height) and the column (L1's code
-  // width, L2's column width); a handle with no size in this layout is hidden
+  // the handles of the layout chosen (HANDLE_SIZE): the row (L1's stage height, L3's band height), the column (L1's
+  // code width, L2's column width) and the splits between the stage and the code (L2's stage height in the column,
+  // L3's stage width in the band); a handle with no size in this layout is hidden, and so are the splits and the
+  // column handle while the code is hidden
   const handles = [];
-  const kindOf = axis => (HANDLE_SIZE[layout] || {})[axis === 'y' ? 'row' : 'col'];
-  const LABEL = { stageH: 'stageResize', codeW: 'codeResize', sideW: 'sideResize', bandH: 'bandResize' };
-  function wire(el, axis) {
+  const kindOf = slot => (HANDLE_SIZE[layout] || {})[slot];
+  const LABEL = { stageH: 'stageResize', codeW: 'codeResize', sideW: 'sideResize', bandH: 'bandResize', splitH: 'splitResizeH', splitW: 'splitResizeW' };
+  // which way a size grows: the code column when its handle moves left, every other size when its handle moves right
+  // or down (the stage over the code, the stage beside it)
+  const SIGN = { row: 1, col: -1, splitY: 1, splitX: 1 };
+  function wire(el, slot, axis) {
     if (!el) return;
     handles.push(createHandle(el, {
       axis,
-      // the code column grows when its handle moves left; the stage and the band grow when theirs moves down
-      sign: axis === 'x' ? -1 : 1,
-      active: () => !!kindOf(axis) && eff() !== 'stack' && !(axis === 'x' && sizes[layout].codeHidden),
-      label: () => t(LABEL[kindOf(axis)] || 'codeResize'),
-      value: () => sizeNow(sizes, layout, kindOf(axis), win()),
-      range: () => limits(kindOf(axis), win()),
-      set: v => { const k = kindOf(axis); if (!k) return; sizes[layout][k] = clampSize(k, v, win()); apply(); },
+      sign: SIGN[slot],
+      active: () => !!kindOf(slot) && eff() !== 'stack' && !(slot !== 'row' && sizes[layout].codeHidden),
+      label: () => t(LABEL[kindOf(slot)] || 'codeResize'),
+      value: () => sizeNow(sizes, layout, kindOf(slot), win()),
+      range: () => limits(kindOf(slot), win()),
+      set: v => { const k = kindOf(slot); if (!k) return; sizes[layout][k] = clampSize(k, v, win()); apply(); },
       commit: () => save(),
-      reset: () => { const k = kindOf(axis); if (!k) return; sizes[layout][k] = null; apply(); save(); },
-      start: () => startSize(kindOf(axis), win()),
+      reset: () => { const k = kindOf(slot); if (!k) return; sizes[layout][k] = null; apply(); save(); },
+      start: () => { const k = kindOf(slot), keep = sizes[layout][k]; sizes[layout][k] = null; const v = sizeNow(sizes, layout, k, win()); sizes[layout][k] = keep; return v; },
     }));
   }
-  wire(document.getElementById('stage-resize'), 'y');
-  wire(document.getElementById('code-resize'), 'x');
+  wire(document.getElementById('stage-resize'), 'row', 'y');
+  wire(document.getElementById('code-resize'), 'col', 'x');
+  wire(document.getElementById('split-resize-y'), 'splitY', 'y');
+  wire(document.getElementById('split-resize-x'), 'splitX', 'x');
 
   function syncChooser() {
     for (const b of document.querySelectorAll('[data-layout-pick]')) b.setAttribute('aria-pressed', String(b.dataset.layoutPick === layout));

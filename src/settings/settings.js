@@ -15,6 +15,8 @@ import { VIEWS as SOUL_VIEWS, VIEW_NAMES as SOUL_VIEW_NAMES } from '../soul/data
 import { nextTagline } from '../video/fragments.js';
 import { DICE, REVERT, VIDEO_FILE, BIN, PLUS, LOCK, SET_ICONS, SEARCH, CHANGED, BACK, LAYOUT_ICONS } from '../icons.js';
 import { LANG_EVENT } from '../i18n.js';
+import { createNav, NAV_FORM_KEY, NAV_FORMS, navFormOf, NAV_EVENT } from '../layout/nav.js';
+import { NAV_ALL } from '../icons.js';
 import { SECTIONS, SECTION_KEY, CARD_SECTION, AW_PARAMS, settingOptions, resetSection } from './sections.js';
 import { SV_KEY, SIZE_MODES, sizeOf as svSizeOf } from '../visuals/stage-video-rules.js';
 import { OSC_KEY, oscSettings } from '../visuals/oscilloscope-rules.js';
@@ -70,7 +72,7 @@ export function createSettings({ root, t, tx, esc, store, looks, app, toast, con
             <button class="chip set-only" id="set-only-mod" aria-pressed="${S0.onlyMod}" title="${esc(t('setOnlyModTip'))}">${CHANGED}<span>${esc(t('setOnlyMod'))}</span><b class="set-only-n"></b></button>
             <p class="set-found muted small" id="set-found" aria-live="polite"></p>
           </div>
-          <ul class="set-nav" id="set-nav">${SECTIONS.map(id => `<li><button class="set-nav-btn" data-set-nav="${id}" title="${esc(t(`setSecHint:${id}`))}">${SET_ICONS[id]}<span class="set-nav-name">${esc(t(`setSec:${id}`))}</span><span class="set-badge" aria-hidden="true" hidden></span></button></li>`).join('')}</ul>
+          <div class="set-nav-slot"></div>
         </nav>
         <div class="set-main">
           <div class="set-head">
@@ -85,7 +87,28 @@ export function createSettings({ root, t, tx, esc, store, looks, app, toast, con
       </div>`;
     root.querySelector('#set-q').value = S0.q;
     root.style.setProperty('--set-mod-text', JSON.stringify(t('setChanged')));
+    root.querySelector('.set-nav-slot').replaceWith(navHost);
+    nav.render(true);
   }
+  // the index on the shared navigation (layouts-and-navigation D6, D7, task 2.3): always the index form on a desktop,
+  // a row of tabs with "All" first on a phone; a grey counter of the options in each section, an accent counter of the
+  // changed ones; arrows open the section as the focus moves, a click also moves the focus to its heading
+  const navHost = document.createElement('nav');
+  navHost.className = 'set-nav'; navHost.id = 'set-nav';
+  const filteringNow = () => !!(fold(S0.q).trim() || S0.onlyMod);
+  const nav = createNav({
+    host: navHost, section: 'settings', label: () => t('setSecs'), store, t, fixed: 'index', allIcon: NAV_ALL,
+    measure: () => root,
+    views: () => SECTIONS.map(id => {
+      const c = tally[id] || { n: 0, m: 0 }, cur = !filteringNow() && id === S0.sec;
+      return { id, name: t(`setSec:${id}`), icon: SET_ICONS[id], panel: `set-sec-${id}`, tip: t(`setSecHint:${id}`),
+        count: c.n || null, countTip: c.n ? t('setCount:sec', { n: c.n }) : '', changed: c.m || null, changedTip: c.m ? t('setNavChanged', { m: c.m }) : '',
+        attrs: { 'data-set-nav': id, 'data-count': c.n, 'data-changed': c.m, ...(cur ? { 'aria-current': 'true' } : {}) } };
+    }),
+    current: () => (filteringNow() ? null : S0.sec),
+    onSelect: (id, how) => openSection(id, how === 'click'),
+    all: { open: () => S0.view === 'index', set: v => { S0.view = v ? 'index' : 'section'; apply(); } },
+  });
 
   function render() {
     if (root.hidden) return;
@@ -99,6 +122,7 @@ export function createSettings({ root, t, tx, esc, store, looks, app, toast, con
           ${app.ui() === 'hw' ? row(t('hwChecks'), seg('data-set-hw-checks', [['keys', t('hwChecksKeys')], ['levers', t('hwChecksLevers')]], app.hwChecks()), t('hwChecksHint')) : ''}
           ${app.ui() === 'hw' ? row(t('hwAmber'), seg('data-set-hw-amber', [['1', t('hwAmberYes')], ['0', t('hwAmberNo')]], app.hwAmber() ? '1' : '0'), t('hwAmberHint')) : ''}
           ${app.layout ? row(t('setLayout'), `<div class="langs lay-pick" role="group">${['l1', 'l2', 'l3'].map(l => `<button data-layout-pick="${l}" aria-pressed="${app.layout() === l}" title="${esc(t(`layoutTip:${l}`))}">${LAYOUT_ICONS[l]}<span>${esc(t(`layoutName:${l}`))}</span></button>`).join('')}</div>`, t('setLayoutHint')) : ''}
+          ${row(t('setNavForm'), seg('data-set-nav-form', NAV_FORMS.map(k => [k, t(`navFormName:${k}`)]), navFormOf(store.get(NAV_FORM_KEY, 'auto'))), t('setNavFormHint'))}
           ${row(t('setUiFollow'), seg('data-set-ui-follow', [['1', t('cwYes')], ['0', t('cwNo')]], app.uiFollow() ? '1' : '0'), t('setUiFollowHint'))}
           ${row(t('setLang'), seg('data-set-lang', [['it', 'IT'], ['en', 'EN']], app.lang()), t('helpLang'))}
         </div>`,
@@ -202,7 +226,7 @@ export function createSettings({ root, t, tx, esc, store, looks, app, toast, con
     ].filter(Boolean);
     const bySec = Object.fromEntries(SECTIONS.map(id => [id, []]));
     for (const html of cards) { const m = /id="([^"]+)"/.exec(html); bySec[(m && CARD_SECTION[m[1]]) || 'advanced'].push(html); }
-    root.querySelector('#set-body').innerHTML = SECTIONS.map(id => `<section class="set-sec" data-set-sec="${id}" aria-labelledby="set-sec-h-${id}"><h2 class="set-sec-h" id="set-sec-h-${id}">${SET_ICONS[id]}<span>${esc(t(`setSec:${id}`))}</span></h2><div class="set-grid">${bySec[id].join('')}</div></section>`).join('');
+    root.querySelector('#set-body').innerHTML = SECTIONS.map(id => `<section class="set-sec" id="set-sec-${id}" data-set-sec="${id}" aria-labelledby="set-sec-h-${id}"><h2 class="set-sec-h" id="set-sec-h-${id}">${SET_ICONS[id]}<span>${esc(t(`setSec:${id}`))}</span></h2><div class="set-grid">${bySec[id].join('')}</div></section>`).join('');
     if (app.videoPreview) app.videoPreview(root.querySelector('#set-vid-preview'));
     if (app.coPreview) app.coPreview(root.querySelector('#set-co-preview'));
     drawAwPreviews(); if (!awTimer) awTimer = setInterval(drawAwPreviews, 100);
@@ -232,12 +256,8 @@ export function createSettings({ root, t, tx, esc, store, looks, app, toast, con
     for (const sec of root.querySelectorAll('[data-set-sec]')) for (const h of sec.querySelectorAll('.set-card > h3')) h.classList.toggle('set-same', fold(h.textContent) === fold(t(`setSec:${sec.dataset.setSec}`)));
     root.querySelector('.set-shell').dataset.missing = missing.join(' ');
     let all = 0;
-    for (const b of root.querySelectorAll('[data-set-nav]')) {
-      const c = tally[b.dataset.setNav], badge = b.querySelector('.set-badge');
-      all += c.m; b.dataset.count = c.n; b.dataset.changed = c.m;
-      badge.textContent = c.m; badge.hidden = !c.m;
-      b.setAttribute('aria-label', `${t(`setSec:${b.dataset.setNav}`)}${c.m ? `, ${t('setNavChanged', { m: c.m })}` : ''}`);
-    }
+    for (const id of SECTIONS) all += tally[id].m;
+    nav.render();
     const n = root.querySelector('.set-only-n'); n.textContent = all ? String(all) : ''; n.hidden = !all;
   }
 
@@ -249,7 +269,7 @@ export function createSettings({ root, t, tx, esc, store, looks, app, toast, con
     sh.classList.toggle('filtering', filtering);
     for (const x of root.querySelectorAll('.set-out')) x.classList.remove('set-out');
     for (const d of root.querySelectorAll('details[data-search-open]')) { delete d.dataset.searchOpen; d.open = false; }
-    for (const b of root.querySelectorAll('[data-set-nav]')) { if (!filtering && b.dataset.setNav === S0.sec) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); }
+    nav.render();
     root.querySelector('#set-only-mod').setAttribute('aria-pressed', String(S0.onlyMod));
     let found = 0;
     for (const s of root.querySelectorAll('[data-set-sec]')) {
@@ -590,8 +610,10 @@ export function createSettings({ root, t, tx, esc, store, looks, app, toast, con
   root.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
     // the index (settings-index D3, D5, D6, D7)
-    if (b.dataset.setNav) return openSection(b.dataset.setNav);
+    // (the index's entries and "All" are the navigation's own buttons: src/layout/nav.js)
+    if (b.dataset.setNav || b.hasAttribute('data-nav-all')) return;
     if (b.id === 'set-back') { S0.view = 'index'; apply(); const n = root.querySelector(`[data-set-nav="${S0.sec}"]`); if (n) n.focus(); return; }
+    if (b.dataset.setNavForm) { store.set(NAV_FORM_KEY, navFormOf(b.dataset.setNavForm)); window.dispatchEvent(new CustomEvent(NAV_EVENT)); return render(); }
     if (b.id === 'set-only-mod') { S0.onlyMod = !S0.onlyMod; return apply(); }
     if (b.id === 'set-reset-sec') {
       const n = (tally[S0.sec] || {}).m || 0; if (!n) return;
@@ -727,15 +749,10 @@ export function createSettings({ root, t, tx, esc, store, looks, app, toast, con
   let remarkTimer = null;
   function remarkSoon(ms = 0) { clearTimeout(remarkTimer); remarkTimer = setTimeout(() => { if (!root.hidden && root.querySelector('.set-shell')) { mark(); apply(); } }, ms); }
   root.addEventListener('change', e => { if (e.target.id !== 'set-q') remarkSoon(); });
-  root.addEventListener('click', e => { const b = e.target.closest('button'); if (b && !b.dataset.setNav && !['set-back', 'set-only-mod', 'set-reset-sec'].includes(b.id)) remarkSoon(); });
-  // Escape clears the search; arrows, Home and End move along the index (D8)
+  root.addEventListener('click', e => { const b = e.target.closest('button'); if (b && !b.dataset.setNav && !b.hasAttribute('data-nav-all') && !['set-back', 'set-only-mod', 'set-reset-sec'].includes(b.id)) remarkSoon(); });
+  // Escape clears the search (the index's arrows, Home and End are the navigation's: src/layout/nav.js)
   root.addEventListener('keydown', e => {
     if (e.target.id === 'set-q' && e.key === 'Escape' && (S0.q || S0.onlyMod)) { e.preventDefault(); e.stopPropagation(); S0.q = ''; e.target.value = ''; S0.onlyMod = false; apply(); return; }
-    const b = e.target.closest && e.target.closest('[data-set-nav]'); if (!b) return;
-    const all = [...root.querySelectorAll('[data-set-nav]')], i = all.indexOf(b);
-    const j = e.key === 'ArrowDown' ? i + 1 : e.key === 'ArrowUp' ? i - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? all.length - 1 : null;
-    if (j === null) return;
-    e.preventDefault(); all[(j + all.length) % all.length].focus();
   });
   root.addEventListener('input', e => { if (e.target.id === 'set-volume') { app.setVolume(+e.target.value); e.target.nextElementSibling.textContent = `${e.target.value}%`; } });
   // the sections of the code widgets card left open

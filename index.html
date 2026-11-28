@@ -18,7 +18,7 @@
   // old code width and hidden code), so a reload paints in the right layout at the right sizes; src/layout/ keeps them
   try { const g = k => JSON.parse(localStorage.getItem(k)), d = document.documentElement, L = ['l1', 'l2', 'l3'].includes(g('coding-misk-layout')) ? g('coding-misk-layout') : 'l1';
     let z = g('coding-misk-layout-sizes'); if (!z || typeof z !== 'object') { const w = g('coding-misk-code-w'), c = g('coding-misk-code-collapsed') === true; z = { l1: { codeW: w > 0 ? w : null, codeHidden: c }, l2: { codeHidden: c }, l3: { codeHidden: c } }; }
-    const s = z[L] || {}, V = { stageH: '--stage-h', codeW: '--code-w', sideW: '--side-w', bandH: '--band-h' }, H = { l1: ['stageH', 'codeW'], l2: ['sideW'], l3: ['bandH'] }[L];
+    const s = z[L] || {}, V = { stageH: '--stage-h', codeW: '--code-w', sideW: '--side-w', bandH: '--band-h', splitH: '--split-h', splitW: '--split-w' }, H = { l1: ['stageH', 'codeW'], l2: ['sideW', 'splitH'], l3: ['bandH', 'splitW'] }[L];
     d.dataset.layout = L; if (s.codeHidden === true) d.dataset.codeHidden = '';
     for (const k of H) if (s[k] > 0) d.style.setProperty(V[k], `${Math.round(s[k])}px`); } catch (e) {}
 </script>
@@ -95,6 +95,8 @@
   <div class="pop-panel osc-panel" id="osc-panel" role="dialog" hidden data-i18n-aria="oscPanel"><div class="pop-panel-head"><b data-i18n="oscPanel"></b><button type="button" class="btn small" id="osc-panel-close" data-i18n="oscPanelClose"></button></div><div class="pop-panel-body" id="osc-panel-body"></div></div>
 </section>
 </div>
+<div class="lay-handle split-y" id="split-resize-y" hidden></div>
+<div class="lay-handle split-x" id="split-resize-x" hidden></div>
   <aside class="codecol" id="codecol" data-i18n-aria="code">
     <div class="codehead">
       <div><div class="lbl" data-i18n="liveCode"></div><div class="src" id="src"></div></div>
@@ -133,17 +135,7 @@
 <div class="work">
   <main id="main" tabindex="-1">
     <h1 class="sr-only" id="page-h1">coding-misk</h1>
-    <nav class="tabs lab-tabs" role="tablist" data-i18n-aria="labTabs">
-      <button class="tab" role="tab" data-mode-of="lab" data-tab="artisti" aria-selected="false" data-i18n="tabArtisti" hidden></button>
-      <button class="tab" role="tab" data-mode-of="lab" data-tab="stili" aria-selected="false" data-i18n="tabStili" hidden></button>
-      <button class="tab" role="tab" data-mode-of="lab" data-tab="generi" aria-selected="false" data-i18n="tabGeneri" hidden></button>
-      <button class="tab" role="tab" data-mode-of="lab" data-tab="suoni" aria-selected="false" data-i18n="tabSuoni" hidden></button>
-      <button class="tab" role="tab" data-mode-of="lab" data-tab="voci" aria-selected="false" data-i18n="tabVoci" hidden></button>
-      <button class="tab" role="tab" data-mode-of="lab" data-tab="pattern" aria-selected="false" data-i18n="tabPattern" hidden></button>
-      <button class="tab" role="tab" data-mode-of="lab" data-tab="guida" aria-selected="false" data-i18n="tabGuida" hidden></button>
-      <button class="tab" role="tab" data-mode-of="lab" data-tab="lezioni" aria-selected="false" data-i18n="tabLezioni" hidden></button>
-      <button class="tab" role="tab" data-mode-of="lab" data-tab="riferimenti" aria-selected="false" data-i18n="tabRiferimenti" hidden></button>
-    </nav>
+    <nav class="lab-nav" id="lab-nav" data-i18n-aria="labTabs" hidden></nav>
 
     <section id="tab-componi" class="rack">
       <div class="card arranger" id="arranger">
