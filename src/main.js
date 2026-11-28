@@ -144,6 +144,8 @@ import { withWidgets } from './video/layout.js';
 import { CO_KEY, codeOverSettings } from './video/code-over.js';
 import { AW_KEY, appWidgetSettings, noteOfHap, notesOfStore, commentAppWidgets, drawAppWidgets, widgetPalette } from './widgets/app-widgets.js';
 import { songNotesOfSegments } from './widgets/song-rows.js';
+import { createLayout } from './layout/layout.js';
+import { createStageBar } from './layout/stage-bar.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 // tabs that load their code on first open (lazy-load D1): one promise per module, kept; a failed load is tried again
@@ -5267,20 +5269,25 @@ function syncAll() {
   syncOutputs();
 }
 
+// the layouts (layouts-and-navigation D1, D2): the chosen layout, its sizes and handles; the stage bar's form (D4)
+const pageLayout = globalThis.codingMiskLayout = createLayout({ store, t, onChange: d => { document.dispatchEvent(new CustomEvent('misk-layout', { detail: d })); } });
+globalThis.codingMiskStageBar = createStageBar({ bar: $('#stagebar'), more: $('#stagebar-more'), t });
 // pannello del codice: largo fino al 50% dello schermo, richiudibile, a schermo intero (Esc per uscire)
 {
-  const work = $('.work'), col = $('#codecol'), grip = $('#code-resize');
-  const setW = px => { if (px) work.style.setProperty('--code-w', `${Math.round(px)}px`); else work.style.removeProperty('--code-w'); };
-  const clampW = px => Math.max(320, Math.min(window.innerWidth * .5, px));
-  setW(store.get('coding-misk-code-w', 0) && clampW(store.get('coding-misk-code-w', 0)));
-  const setCollapsed = v => { work.classList.toggle('code-collapsed', v); $('#code-collapse').setAttribute('aria-pressed', v); store.set('coding-misk-code-collapsed', v); };
-  setCollapsed(!!store.get('coding-misk-code-collapsed', false));
-  $('#code-collapse').addEventListener('click', () => setCollapsed(!work.classList.contains('code-collapsed')));
+  const col = $('#codecol');
+  // the code hidden to a button, per layout (layouts-and-navigation D2; the old coding-misk-code-collapsed is read once
+  // by src/layout/sizes.js and no longer written)
+  const syncCollapsed = () => $('#code-collapse').setAttribute('aria-pressed', String(pageLayout.codeHidden()));
+  syncCollapsed();
+  $('#code-collapse').addEventListener('click', () => { pageLayout.setCodeHidden(!pageLayout.codeHidden()); syncCollapsed(); });
+  document.addEventListener('misk-layout', syncCollapsed);
   const setFull = v => { col.classList.toggle('full', v); $('#code-full').setAttribute('aria-pressed', v); };
   $('#code-full').addEventListener('click', () => setFull(!col.classList.contains('full')));
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && col.classList.contains('full')) setFull(false); });
   // the full-screen code ends above the player bar (its height changes with the theme and the width)
   { const pb = $('.pbar'), setH = () => document.documentElement.style.setProperty('--pbar-h', `${pb.offsetHeight}px`); setH(); if (window.ResizeObserver) new ResizeObserver(setH).observe(pb); }
+  // the header's height for what sticks under it (the code column in L1, the column in L2; layouts-and-navigation D3)
+  { const hd = $('header.bar'), setH = () => document.documentElement.style.setProperty('--hdr-h', `${hd.offsetHeight}px`); setH(); if (window.ResizeObserver) new ResizeObserver(setH).observe(hd); }
   // code-follow: the toggle; pressed while paused it follows at once and stays on
   followSync();
   $('#code-follow').addEventListener('click', () => {
@@ -5294,18 +5301,6 @@ function syncAll() {
   eh.addEventListener('touchmove', followPause, { passive: true });
   eh.addEventListener('keydown', e => { if (SCROLL_KEYS.includes(e.key)) followPause(); });
   eh.addEventListener('pointerdown', e => { if (e.target === eh && e.offsetX >= eh.clientWidth) followPause(); });
-  grip.addEventListener('pointerdown', e => {
-    e.preventDefault(); grip.setPointerCapture(e.pointerId); grip.classList.add('drag');
-    const move = ev => setW(clampW(window.innerWidth - ev.clientX - 20));
-    const up = () => { grip.classList.remove('drag'); grip.removeEventListener('pointermove', move); store.set('coding-misk-code-w', col.getBoundingClientRect().width); };
-    grip.addEventListener('pointermove', move); grip.addEventListener('pointerup', up, { once: true });
-  });
-  grip.addEventListener('keydown', e => {
-    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
-    e.preventDefault();
-    const w = clampW(col.getBoundingClientRect().width + (e.key === 'ArrowLeft' ? 40 : -40)); setW(w); store.set('coding-misk-code-w', w);
-  });
-  grip.addEventListener('dblclick', () => { setW(0); store.set('coding-misk-code-w', 0); });
 }
 
 // tab
@@ -6570,6 +6565,9 @@ function renderStatic() {
   $$('[data-i18n-aria]').forEach(x => { x.setAttribute('aria-label', t(x.dataset.i18nAria)); });
   $$('[data-i18n-title]').forEach(x => { x.title = t(x.dataset.i18nTitle); });
   followSync();
+  // the handles' names, the layout chooser and the stage bar's form with the new labels (layouts-and-navigation)
+  if (globalThis.codingMiskLayout) globalThis.codingMiskLayout.relabel();
+  if (globalThis.codingMiskStageBar) globalThis.codingMiskStageBar.relabel();
   opts($('#key'), KEYS.map(k => [k[0], k[2]]));
   opts($('#tk-type'), ['drums', 'bass', 'guitar', 'arp', 'hook', 'pad', 'texture', 'riser', 'code', 'voice', 'spoken'].map(k => [k, `${TYPE_ICON[k]}  ${t(k)}`]));
   opts($('#sc-meter'), METERS.map(([k]) => [k, k]));
@@ -6606,6 +6604,8 @@ $$('[data-lang]').forEach(b => b.addEventListener('click', () => changeLang(b.da
 // settings page (#31): the gear opens it, a second press goes back to the tab before
 // (its code loads on first open, lazy-load D1)
 const loadSettings = () => lazyMod('settings', () => import('./settings/settings.js'), $('#tab-impostazioni')).then(m => { if (!settingsPage) makeSettings(m.createSettings); return settingsPage; });
+// a layout chosen in the ☰ menu or in another tab: the Settings page shows it at once (its row and the changed mark)
+document.addEventListener('misk-layout', () => { if (settingsPage && curTab === 'impostazioni') settingsPage.render(); });
 function makeSettings(createSettings) {
 settingsPage = createSettings({ root: $('#tab-impostazioni'), t, tx, esc, store, looks: PICK_LOOKS, toast, confirmTwice,
   app: {
@@ -6632,7 +6632,7 @@ settingsPage = createSettings({ root: $('#tab-impostazioni'), t, tx, esc, store,
     },
     // texts on stage (spoken-text-on-stage D7)
     setCaptions: f => setCaptions(f), capsSkipNext: v => (v === undefined ? capsSkipNext : (capsSkipNext = !!v)),
-    ui: () => ui, setUi: v => setUi(v), uiFollow: () => uiFollow, setUiFollow: on => setUiFollow(on), aluTone: () => aluTone, setAluTone: v => setAluTone(v), hwChecks: () => hwChecks, setHwChecks: v => setHwChecks(v), hwAmber: () => hwAmber, setHwAmber: on => setHwAmber(on), lang: () => getLang(), setLang: l => changeLang(l),
+    ui: () => ui, setUi: v => setUi(v), layout: () => pageLayout.layout(), setLayout: l => pageLayout.setLayout(l), uiFollow: () => uiFollow, setUiFollow: on => setUiFollow(on), aluTone: () => aluTone, setAluTone: v => setAluTone(v), hwChecks: () => hwChecks, setHwChecks: v => setHwChecks(v), hwAmber: () => hwAmber, setHwAmber: on => setHwAmber(on), lang: () => getLang(), setLang: l => changeLang(l),
     // code themes (code-themes D6): the settings, a change, and the theme Automatic uses now
     codeTheme: { settings: () => codeThemes.settings(), set: patch => codeThemes.set(patch), autoName: l => codeThemes.autoName(l), get current() { return codeThemes.current; } },
     volume: () => volume, setVolume: v => setVolume(v),

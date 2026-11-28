@@ -1,0 +1,37 @@
+{
+  "format": 1,
+  "recorded": "2026-11-28",
+  "commit": "4efaa77",
+  "scenario": "Classic radio song, seed radio-perf, berlin-techno, 1440 × 900, 15 s windows at 1× and 4×, a curve drag of four sweeps at 4×",
+  "x1": {
+    "rebuildsNow": 8,
+    "rebuildsSteer": 1,
+    "renderNowMs": 11.7,
+    "renderSteerMs": 3.9,
+    "movePosMs": 1.6,
+    "longest": 0,
+    "over100": 0,
+    "longTasks": 0
+  },
+  "x4": {
+    "rebuildsNow": 8,
+    "rebuildsSteer": 1,
+    "renderNowMs": 45.7,
+    "renderSteerMs": 17.4,
+    "movePosMs": 3.3,
+    "longest": 0,
+    "over100": 0,
+    "longTasks": 0
+  },
+  "drag": {
+    "ms": 7120,
+    "longest": 64,
+    "over100": 0,
+    "longTasks": 3
+  },
+  "load": [
+    3.04,
+    3.1,
+    2.86
+  ]
+}

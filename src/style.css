@@ -73,12 +73,10 @@
   .play[aria-pressed="true"] { background: var(--a1); color: var(--bg); box-shadow: 0 0 24px var(--a1); }
 
   /* palco visual */
-  .stagewrap { position: relative; margin-top: 16px; border-radius: var(--r-card); overflow: hidden; border: 1px solid var(--line); background: #000; height: clamp(240px, 42vh, 460px); }
+  .stagewrap { position: relative; display: flex; flex-direction: column; border-radius: var(--r-card); overflow: hidden; border: 1px solid var(--line); background: var(--panel); }
   .stagewrap:fullscreen { border-radius: 0; height: 100%; }
   canvas { display: block; width: 100%; height: 100%; }
-  .stagewrap::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(0deg, rgba(0,0,0,.18) 0 1px, transparent 1px 3px); mix-blend-mode: multiply; }
-  .hud { position: absolute; z-index: 2; inset: 10px 10px auto 10px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; pointer-events: none; }
-  .hud > * { pointer-events: auto; }
+  .stagein::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(0deg, rgba(0,0,0,.18) 0 1px, transparent 1px 3px); mix-blend-mode: multiply; }
   /* live build: the short comment of the latest step, over the stage */
   /* the captions of what is heard (spoken-text-on-stage D3): one lane at the bottom (or top) of the stage, one row per
      voice with its mark (D12), the step line as a small tag below; the narrator cyan in italics, the voice track magenta
@@ -187,27 +185,18 @@
   /* (on a phone: across the stage, under the toolbar's rows) */
   @media (max-width: 640px) { .osc-panel { left: 8px; right: 8px; width: auto; } }
   .stagewrap[data-soul="true"] .readout, .stagewrap[data-soul="true"] .say { display: none; }
-  .stagewrap[data-soul="true"]::after { display: none; }
+  .stagewrap[data-soul="true"] .stagein::after { display: none; }
   @media (max-width: 640px) { .soul-name { display: none; } .soul-ctl .chip, .look-pick { padding: 3px 9px; font-size: 12px; } }
   .stagewrap:fullscreen .fs { display: none; }
 
   /* area di lavoro */
-  .work { display: grid; gap: 20px; margin-top: 20px; }
+  .work { display: contents; }
   /* light-start D3: before the first render, labels the app fills keep one line, and the work area keeps its space
      invisible (no layout shift) until the app marks itself ready; after 4 s it shows anyway */
   html:not([data-ready]) [data-i18n]:empty::before { content: "\a0"; }
-  html:not([data-ready]) .work { visibility: hidden; animation: work-show 0s 4s forwards; }
+  html:not([data-ready]) :is(#main, #codecol) { visibility: hidden; animation: work-show 0s 4s forwards; }
   @keyframes work-show { to { visibility: visible; } }
-  @media (min-width: 1040px) {
-    .work { grid-template-columns: minmax(0, 1fr) var(--code-w, minmax(360px, 42%)); align-items: start; }
-    .codecol { position: sticky; top: 96px; }
-    .work.code-collapsed { grid-template-columns: minmax(0, 1fr) 48px; }
-  }
   /* pannello del codice: maniglia per ridimensionare (fino al 50%), chiuso, a schermo intero */
-  .code-resize { display: none; position: absolute; left: -14px; top: 0; bottom: 0; width: 10px; cursor: col-resize; border-radius: var(--r-ctl); }
-  .code-resize::after { content: ''; position: absolute; left: 4px; top: 40%; height: 48px; width: 2px; border-radius: 1px; background: var(--line); }
-  .code-resize:hover::after, .code-resize:focus-visible::after, .code-resize.drag::after { background: var(--a1); }
-  @media (min-width: 1040px) { .code-resize { display: block; } }
   .code-tools { display: flex; gap: 6px; margin-left: auto; }
   /* code-follow: off is dimmed, paused shows the pause mark */
   #code-follow .ico { width: 16px; height: 16px; }
@@ -216,12 +205,11 @@
   #code-follow[aria-pressed="false"] { color: var(--muted); }
   #code-follow.paused { opacity: .7; }
   #code-follow.paused .follow-pause { display: inline; }
-  .work.code-collapsed .codecol > :not(.codehead), .work.code-collapsed .codehead > div:first-child, .work.code-collapsed #back, .work.code-collapsed #code-full { display: none; }
-  .work.code-collapsed .codehead { justify-content: center; }
-  .work.code-collapsed #code-collapse { transform: scaleX(-1); }
+  :root[data-code-hidden] .codecol:not(.full) > :not(.codehead), :root[data-code-hidden] .codecol:not(.full) .codehead > div:first-child, :root[data-code-hidden] .codecol:not(.full) #back, :root[data-code-hidden] .codecol:not(.full) #code-full { display: none; }
+  :root[data-code-hidden] .codecol:not(.full) .codehead { justify-content: center; }
+  :root[data-code-hidden] #code-collapse { transform: scaleX(-1); }
   .codecol.full { position: fixed; inset: 12px 12px calc(var(--pbar-h, 52px) + 12px); z-index: 50; top: 12px; background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-card); padding: 14px; grid-template-rows: auto 1fr auto auto; box-shadow: 0 20px 60px rgba(0,0,0,.6); }
   .codecol.full .edhost { max-height: none; height: 100%; }
-  .codecol.full .code-resize { display: none; }
   .tabs { display: flex; gap: 4px; overflow-x: auto; border-bottom: 1px solid var(--line); margin-bottom: 16px; }
   .tab { background: none; border: 0; border-bottom: 2px solid transparent; padding: 8px 14px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
   .tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--a1); }
@@ -1502,7 +1490,7 @@ button.tag-chip:hover { border-color: var(--ink); color: var(--ink); }
 :root[data-ui="hw"] .mode-btn[aria-pressed="true"]::after { background: var(--led); box-shadow: 0 0 6px var(--led); }
 @media (max-width: 640px) {
   .mode-btn small { display: none; }
-  .tabs { flex-wrap: wrap; overflow: visible; }
+  .lab-tabs { flex-wrap: wrap; overflow: visible; }
   .tab { padding: 8px 10px; font-size: 12px; }
 }
 
@@ -2795,3 +2783,144 @@ strong > .ico:first-child, h3 > .ico:first-child { margin-right: .35em; }
   :root:not([data-ui="hw"]) .track-panel .ctrls > .cgrp::before { content: attr(aria-label); flex: 1 1 100%; font-size: 10px; line-height: 14px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--a2); }
   :root:not([data-ui="hw"]) .track-panel .ctrls > .cgrp > .ctrl { flex: 1 1 108px; min-width: 104px; order: 0; }
 }
+
+/* ---------- layouts (layouts-and-navigation, #96) ----------
+   The shell holds the rig (the stage row and the code column) and the work area (the tab). <html data-layout> is the
+   chosen layout (l1, l2, l3), set before the first paint; under 920 px every layout shows the stacked form. Sizes come
+   from CSS variables set by src/layout/ (--stage-h, --code-w, --side-w, --band-h), each clamped here too, so a stored
+   size never breaks the page before the script runs. A handle is a 20 px track with a short line in its middle. */
+:root { --hdr-h: 62px; --gut: 20px; }
+.shell { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; padding-top: 16px; }
+.rig { display: contents; }
+.stagerow { grid-area: stage; min-width: 0; }
+#main { grid-area: main; min-width: 0; }
+.codecol { grid-area: code; }
+.lay-handle { position: relative; touch-action: none; user-select: none; outline-offset: -2px; border-radius: var(--r-ctl); }
+.lay-handle::before { content: ""; position: absolute; border-radius: 3px; background: var(--line); transition: background .12s; }
+.lay-handle.h { grid-area: hstage; height: var(--gut); cursor: row-resize; }
+.lay-handle.h::before { left: 50%; top: calc(50% - 2px); width: 56px; height: 4px; margin-left: -28px; }
+.lay-handle.v { grid-area: hcol; align-self: stretch; width: var(--gut); cursor: col-resize; }
+.lay-handle.v::before { top: min(40%, 320px); left: calc(50% - 2px); width: 4px; height: 56px; }
+.lay-handle:hover::before, .lay-handle.on::before, .lay-handle:focus-visible::before { background: var(--a1); box-shadow: 0 0 8px var(--a1); }
+.lay-tip { position: absolute; display: none; white-space: nowrap; background: var(--panel2); border: 1px solid var(--a1); border-radius: var(--r-ctl); padding: 2px 8px; font: 12px var(--mono); color: var(--ink); z-index: 30; pointer-events: none; }
+.lay-handle.h .lay-tip { left: calc(50% + 40px); top: 50%; transform: translateY(-50%); }
+.lay-handle.v .lay-tip { top: min(40%, 320px); right: calc(100% + 4px); }
+.lay-handle.on .lay-tip { display: block; }
+body.lay-dragging { user-select: none; }
+body.lay-drag-x, body.lay-drag-x * { cursor: col-resize !important; }
+body.lay-drag-y, body.lay-drag-y * { cursor: row-resize !important; }
+:root[data-ui="hw"] .lay-handle::before { background: #4a4a52; box-shadow: inset 0 1px 0 rgba(0,0,0,.6); }
+:root[data-ui="hw"] .lay-handle:hover::before, :root[data-ui="hw"] .lay-handle.on::before, :root[data-ui="hw"] .lay-handle:focus-visible::before { background: var(--led, #ffb347); box-shadow: 0 0 6px var(--led, #ffb347); }
+:root[data-ui="alu"] .lay-handle::before { background: var(--alu-keyg, var(--line)); }
+:root[data-ui="alu"] .lay-handle:hover::before, :root[data-ui="alu"] .lay-handle.on::before, :root[data-ui="alu"] .lay-handle:focus-visible::before { background: var(--ink); box-shadow: none; }
+
+/* the stage: its bar on top, the drawing under it at the layout's height */
+.stagein { position: relative; flex: 1 1 auto; min-height: 0; background: #000; overflow: hidden;
+  height: clamp(160px, var(--stage-h, min(460px, max(240px, 42vh))), max(160px, 50vh)); }
+.stagewrap:fullscreen .stagein { height: 0; }
+/* the stage bar (D4): the readout, then the controls with labels, as icons, or behind "Show controls" */
+.stagebar { position: relative; z-index: 3; flex: none; display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; min-height: 44px; padding: 5px 8px 5px 12px; overflow: hidden; background: var(--panel); border-bottom: 1px solid var(--line); }
+.stagebar .readout { flex: 1 1 0; min-width: 120px; overflow: hidden; text-overflow: ellipsis; font-size: 11px; line-height: 1.3; text-shadow: none; color: var(--ink); }
+.stagebar .hud-right { flex: none; flex-direction: row; align-items: center; gap: 6px; margin-left: 0; max-width: none; }
+.stagebar .hud-row { flex-wrap: nowrap; }
+.stagebar .chip, .stagebar .look-pick { white-space: nowrap; min-height: var(--ctl-s); }
+.stagebar :is(.chip) { display: inline-flex; align-items: center; gap: 5px; }
+.stagebar .chip[hidden] { display: none; }
+.stagebar .stagebar-more { display: none; flex: none; }
+.stagebar[data-form="ico"] .hud-row .chip > span, .stagebar[data-form="ico"] .soul-name, .stagebar[data-form="ico"] .look-step { display: none; }
+.stagebar[data-form="ico"] .hud-row .chip { padding: 4px 8px; }
+.stagebar[data-form="more"] .hud-right { display: none; }
+.stagebar[data-form="more"] .stagebar-more { display: inline-flex; }
+.stagebar[data-form="more"] .readout { min-width: 0; }
+.stagebar[data-form="more"][data-open] { flex-wrap: wrap; row-gap: 6px; }
+.stagebar[data-form="more"][data-open] .hud-right { display: flex; flex-basis: 100%; flex-wrap: wrap; order: 5; padding: 2px 0; }
+.stagebar[data-form="more"][data-open] .hud-row { flex-wrap: wrap; }
+@media (max-width: 640px) { .stagebar .hud-row { flex-wrap: nowrap; justify-content: flex-start; } }
+:root[data-ui="hw"] .stagebar { background: linear-gradient(#2a2a2f, #1c1c20); border-bottom: 2px solid #0d0d10; }
+:root[data-ui="hw"] .stagebar .readout { color: #ffb347; text-shadow: 0 0 6px rgba(255,154,31,.5); }
+
+/* L1 (default): the stage on top at full width, its height handle, then the tab and the code column with its handle */
+@media (min-width: 920px) {
+  :root:is([data-layout="l1"], :not([data-layout])) .shell {
+    grid-template-columns: minmax(0, 1fr) var(--gut) clamp(320px, var(--code-w, max(360px, 42%)), max(320px, min(50vw, 100% - 580px)));
+    grid-template-areas: "stage stage stage" "hstage hstage hstage" "main hcol code"; }
+  :root:is([data-layout="l1"], :not([data-layout])) .codecol:not(.full) { position: sticky; top: calc(var(--hdr-h) + 12px); }
+  :root:is([data-layout="l1"], :not([data-layout]))[data-code-hidden] .shell { grid-template-columns: minmax(0, 1fr) var(--gut) 48px; }
+}
+
+/* L2: the tab on the left from the top; the stage (16:9) over the code in one column on the right, always in view */
+@media (min-width: 920px) {
+  :root[data-layout="l2"] .shell { --side: clamp(320px, var(--side-w, 520px), max(320px, min(50vw, 100% - 580px)));
+    grid-template-columns: minmax(0, 1fr) var(--gut) var(--side); grid-template-areas: "main hcol rig"; }
+  :root[data-layout="l2"] .lay-handle.v { position: sticky; top: calc(var(--hdr-h) + 12px); height: calc(100dvh - var(--hdr-h) - var(--pbar-h, 64px) - 24px); }
+  :root[data-layout="l2"] .rig { grid-area: rig; display: flex; flex-direction: column; gap: 12px; min-width: 0; position: sticky; top: calc(var(--hdr-h) + 12px); height: calc(100dvh - var(--hdr-h) - var(--pbar-h, 64px) - 24px); }
+  :root[data-layout="l2"] .stagerow { flex: none; }
+  :root[data-layout="l2"] .stagein { height: clamp(160px, calc(var(--side) * 9 / 16), max(160px, min(50vh, 100dvh - var(--hdr-h) - var(--pbar-h, 64px) - 300px))); }
+  :root[data-layout="l2"] .codecol:not(.full) { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; }
+  :root[data-layout="l2"] .codecol:not(.full) .edhost { flex: 1 1 auto; max-height: none; min-height: 160px; }
+  :root[data-layout="l2"][data-code-hidden] .codecol:not(.full) { flex: none; }
+  /* (the column is sticky, so it is a stacking context: with the code in full screen it goes over the header and the player bar) */
+  :root[data-layout="l2"] .rig:has(.codecol.full) { z-index: 50; }
+}
+
+/* L3: the stage and the code side by side in a band on top, its height handle, the tab below at full width */
+@media (min-width: 920px) {
+  :root[data-layout="l3"] .shell { --band: clamp(200px, var(--band-h, 300px), max(200px, 50vh));
+    grid-template-columns: minmax(0, 1fr); grid-template-areas: "rig" "hstage" "main"; }
+  :root[data-layout="l3"] .rig { grid-area: rig; display: grid; grid-template-columns: clamp(240px, max(520px, (var(--band) - 46px) * 16 / 9), 100% - 340px) var(--gut) minmax(0, 1fr); height: var(--band); min-width: 0; }
+  :root[data-layout="l3"][data-code-hidden] .rig { grid-template-columns: minmax(0, 1fr) var(--gut) 48px; }
+  :root[data-layout="l3"] .stagerow { grid-area: 1 / 1; height: 100%; min-height: 0; }
+  :root[data-layout="l3"] .stagewrap:not(:fullscreen) { height: 100%; }
+  :root[data-layout="l3"] .stagein { height: 0; }
+  :root[data-layout="l3"] .codecol:not(.full) { grid-area: 1 / 3; height: 100%; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; }
+  :root[data-layout="l3"] .codecol:not(.full) .edhost { flex: 1 1 auto; max-height: none; min-height: 120px; }
+}
+
+/* the stacked form: stage, tab and code in one column (every layout under 920 px; the stored choice does not change) */
+@media (max-width: 919.98px) {
+  .shell { grid-template-areas: "stage" "main" "code"; row-gap: 20px; }
+  .lay-handle { display: none; }
+}
+
+/* the compact header (D3): the logo, the two mode buttons, Listen's tabs while Listen is chosen, the menu and the gear
+   in one row; the tabs scroll sideways when they do not fit; a phone takes two rows */
+.bar { flex-wrap: nowrap; gap: 8px 14px; padding-block: 8px; }
+.brand { margin-right: 0; flex: none; }
+.bar .tag { display: none; }
+.bar .logo { zoom: .72; }
+.bar .modes { display: flex; gap: 6px; margin: 0; flex: none; }
+.bar .mode-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 12px; border-radius: var(--r-pill); }
+.bar .mode-btn .mode-name { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; letter-spacing: .12em; }
+.bar .mode-btn small { display: none; }
+:root[data-ui="hw"] .bar .mode-btn { border-radius: var(--r-ctl); padding-right: 22px; }
+:root[data-ui="hw"] .bar .mode-btn::after { top: 50%; margin-top: -3px; }
+:root[data-ui="alu"] .bar .mode-btn { padding-right: 22px; }
+:root[data-ui="alu"] .bar .mode-btn::after { top: 50%; margin-top: -3px; }
+.head-tabs { flex: 1 1 auto; min-width: 0; margin: 0; border-bottom: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; align-self: stretch; align-items: stretch; }
+.head-tabs .tab { padding: 6px 12px; font-size: 13px; }
+:root[data-ui="alu"] .head-tabs { border-bottom: 0; }
+.bar .transport { flex: none; margin-left: auto; align-items: center; flex-wrap: nowrap; gap: 8px; }
+/* a row of tabs with every tab hidden (Listen's while the Groove Lab is chosen, the Groove Lab's while Listen is) */
+.tabs:not(:has(> .tab:not([hidden]))) { display: none; }
+/* the layout chooser (D1): three keys with a drawn picture of the layout */
+.lay-pick button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.lay-pick .ico { width: 16px; height: 16px; }
+@media (max-width: 640px) {
+  .bar { flex-wrap: wrap; gap: 6px 8px; padding-block: 6px 0; }
+  .bar .logo { zoom: .5; }
+  .bar .modes { gap: 4px; }
+  .bar .mode-btn { padding: 0 9px; }
+  .bar .mode-btn .mode-name { letter-spacing: .06em; font-size: 11px; gap: 4px; }
+  :root[data-ui="hw"] .bar .mode-btn, :root[data-ui="alu"] .bar .mode-btn { padding-right: 18px; }
+  .bar .transport { gap: 6px; }
+  .bar .transport .btn.icon { min-width: 34px; min-height: 34px; padding: 0; }
+  .head-tabs { order: 5; flex: 1 0 100%; margin-inline: -16px; padding-inline: 10px; flex-wrap: nowrap; overflow-x: auto; }
+  .head-tabs .tab { padding: 8px 10px; font-size: 12px; }
+}
+/* a narrow phone: the mode buttons keep their names and drop their icons, so the first row stays one row */
+@media (max-width: 420px) {
+  .bar .mode-btn .mode-name > .ico { display: none; }
+  .bar .transport .btn.icon { min-width: 32px; width: 32px; min-height: 32px; height: 32px; }
+}
+/* L2 and L3: the code fills its box; the keyboard note under it is in the Guide */
+@media (min-width: 920px) { :root:is([data-layout="l2"], [data-layout="l3"]) .codecol > .note { display: none; } }

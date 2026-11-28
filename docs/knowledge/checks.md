@@ -31,6 +31,7 @@ Node checks need nothing but `npm install`. Browser checks need the dev server (
 | Export, video, fragments | `check:export`, `check:video`, `check:clips` | `check-export.cjs`, `check-video.cjs`, `check-clips.cjs` |
 | Library, playlists, trash, settings, startup, card lengths (`src/live/card-duration.js`) and song configuration (`src/live/song-config.js`) | `check:durations`, `check:profiles`, `check:song-filter`, `check:playlists`, `check:trash`, `check-backup.mjs` | `check-songs-tab.cjs`, `check-playlists.cjs`, `check-settings.cjs`, `check-startup.cjs`, `check-song-config.cjs` |
 | Interface text or the Guide | `check:guide` | `check-modes.cjs` |
+| The layouts, the handles, the compact header, the stage bar (`src/layout/`, the shell in `index.html`, the inline script) | `check-layouts.cjs --only data`, `check-backup.mjs` | `check-layouts.cjs` (layouts, handles, header, bar; `--only radio-perf` against `tests/snapshots/radio-perf.json`), `check-modes.cjs`, `check-player.cjs`, `check-code-follow.cjs`, `check-soul-display.cjs`, `check-light-start.cjs` (CLS per layout), `check-light-theme.cjs`, `check-settings.cjs`; pictures with `layout-shots.cjs` |
 | The assistant, the command registry, a console command's entry (`src/ai/`, `docs/AGENT-API.md`) | `check:agent-api` (the registry and the generated document; `npm run agent-api` writes it), `check:ai` (prompt, schema, guards, validator), `check:guide` | `check-ai.cjs` (fake built-in model) |
 | Code themes, the code panel's look, `drawCode` (`src/code-themes/`) | `check:code-themes`, `check:video`, `check:guide` | `check-code-themes.cjs`, `check-settings.cjs`, `check-video.cjs` |
 | Light app theme (`src/theme-light.css`, the theme switch) | `check:light-theme`, `check:guide` | `check-light-theme.cjs`, `check-settings.cjs` |
@@ -129,6 +130,7 @@ Generated from the `tools/` folder: the header comment of each tool and whether 
 | `tools/check-kit-rows.mjs` | `npm run check:kit-rows` | Node | Drum rows of every kit (varied-openings D6): every drum machine a style recipe lists has a sample for each row its grooves play, and every kit of the hand-pick list (KITS) for the six song rows, unless KIT_MISSING… |
 | `tools/check-knobs-in-note.cjs` |  | dev server, Chrome | Knobs inside the note in the browser (knobs-in-note, step 6 of #95). Compose, example-sway with the drums and the arpeggio muted, the pad's LFO on the filter at 1/8 bar: the brightness of the master (its level above 1.5… |
 | `tools/check-knowledge.mjs` | `npm run check:knowledge` | Node | Checks the knowledge base in docs/knowledge/ (knowledge-base, #74, design D5). No browser. |
+| `tools/check-layouts.cjs` |  | dev server, Chrome | Browser checks for the layouts (layouts-and-navigation, #96). |
 | `tools/check-lazy-load.cjs` |  | dev server, Chrome | Browser check of the tabs loaded on first open (lazy-load): a fresh load asks for none of the lazy chunks (Guide, Decode, Settings, Voci) and builds no Guide card, lesson or reference; then every tab, clicked once from… |
 | `tools/check-levels.cjs` |  | dev server, Chrome | Plays every scene of the given tracks and prints errors, per-instrument peak levels and the peak of the master output. The output peak (out=) is the hard limit: above 1.0 it clips and the run fails. in= is the level… |
 | `tools/check-library.cjs` |  | dev server, Chrome | Browser checks for the Styles and Artists tabs (#35). |
@@ -225,7 +227,7 @@ Generated from the `tools/` folder: the header comment of each tool and whether 
 ## Fixtures and versions
 
 <!-- generated:fixtures -->
-Fixtures and snapshots in the repo: `tools/fixtures/crescendo.json`, `tools/fixtures/live-code.json`, `tools/fixtures/live-coder.json`, `tests/snapshots/code`, `tests/snapshots/code-before-ideas`, `tests/snapshots/decode-radio-song.json`, `tests/snapshots/decode-similarity.json`, `tests/snapshots/endless-v14.json`, `tests/snapshots/endless.json`, `tests/snapshots/invented-styles.json`, `tests/snapshots/kit-rows.json`, `tests/snapshots/levels.json`, `tests/snapshots/radio-growth.json`, `tests/snapshots/sound-fixtures.json`.
+Fixtures and snapshots in the repo: `tools/fixtures/crescendo.json`, `tools/fixtures/live-code.json`, `tools/fixtures/live-coder.json`, `tests/snapshots/code`, `tests/snapshots/code-before-ideas`, `tests/snapshots/decode-radio-song.json`, `tests/snapshots/decode-similarity.json`, `tests/snapshots/endless-v14.json`, `tests/snapshots/endless.json`, `tests/snapshots/invented-styles.json`, `tests/snapshots/kit-rows.json`, `tests/snapshots/levels.json`, `tests/snapshots/radio-growth.json`, `tests/snapshots/radio-perf.json`, `tests/snapshots/sound-fixtures.json`.
 <!-- /generated -->
 
 | Fixture | Guards | Rewrite only when | Then |

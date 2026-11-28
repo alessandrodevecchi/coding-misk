@@ -26,7 +26,7 @@ const state = page => page.evaluate(() => {
   const w = document.querySelector('#stagewrap'), c = document.querySelector('#stage-over'), e = document.querySelector('strudel-editor').editor, s = e.repl.scheduler;
   let ink = 0;
   if (!c.hidden && c.width) { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; for (let i = 3; i < d.length; i += 16) if (d[i] > 0) ink++; }
-  return { on: w.classList.contains('co-on'), hidden: c.hidden, ink, inWrap: c.parentElement === w, editor: document.querySelector('#edhost').offsetWidth, co: globalThis.codingMiskCodeOver || null, times: (globalThis.codingMiskOverTimes || []).slice(-120), cyc: s.now(), playing: s.started, code: e.code };
+  return { on: w.classList.contains('co-on'), hidden: c.hidden, ink, inWrap: c.closest('#stagewrap') === w, editor: document.querySelector('#edhost').offsetWidth, co: globalThis.codingMiskCodeOver || null, times: (globalThis.codingMiskOverTimes || []).slice(-120), cyc: s.now(), playing: s.started, code: e.code };
 });
 
 (async () => {

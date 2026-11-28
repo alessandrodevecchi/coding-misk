@@ -167,6 +167,14 @@ const CHECKS = {
     const { values, counts } = mergeBackup(all, k => (k === 'coding-misk-decodes' ? [] : k === 'coding-misk-decode-mixtapes' ? { format: 1, folders: [], mixtapes: [{ ...mix.mixtapes[0], name: 'Newer here', updated: 9 }] } : null));
     assert(values['coding-misk-decodes'].length === 120 && counts.decodes === 120 && values['coding-misk-decode-mixtapes'].mixtapes[0].name === 'Newer here' && counts.mixtapes === 1, `merge: ${JSON.stringify(counts)}`);
   },
+  'the layout and the navigation form travel in the backup, the sizes and the last views do not (layouts-and-navigation 1.6)'() {
+    const sizes = { l1: { stageH: 300, codeW: 500 } }, views = { radio: 'program' };
+    const b = makeBackup([['coding-misk-layout', 'l3'], ['coding-misk-nav-form', 'tabs'], ['coding-misk-layout-sizes', sizes], ['coding-misk-section-views', views]]);
+    assert(b.data['coding-misk-layout'] === 'l3' && b.data['coding-misk-nav-form'] === 'tabs', `in: ${Object.keys(b.data).join()}`);
+    assert(!('coding-misk-layout-sizes' in b.data) && !('coding-misk-section-views' in b.data), `out: ${Object.keys(b.data).join()}`);
+    const { values } = mergeBackup(b, () => null);
+    assert(values['coding-misk-layout'] === 'l3' && values['coding-misk-nav-form'] === 'tabs' && !('coding-misk-layout-sizes' in values), `imported: ${JSON.stringify(values)}`);
+  },
   'a file that is not a backup is refused'() { assert(mergeBackup({ format: 'x' }, () => null).error, 'accepted'); },
 };
 let failed = 0;

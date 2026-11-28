@@ -114,7 +114,9 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
   for (const m of ['ascolta', 'lab']) {
     await page.click(`[data-mode="${m}"]`); await sleep(300);
     const sw = await page.evaluate(() => document.documentElement.scrollWidth);
-    const allIn = await page.$$eval('.tabs .tab', xs => xs.filter(x => !x.hidden).every(x => { const r = x.getBoundingClientRect(); return r.right <= innerWidth && r.width > 0; }));
+    // (Listen's tabs are one row in the header that scrolls sideways, layouts-and-navigation D3; the Groove Lab's row
+    // wraps under the header until its views come, task 2.4)
+    const allIn = await page.$$eval('.tabs .tab', xs => xs.filter(x => !x.hidden).every(x => { const r = x.getBoundingClientRect(), nav = x.closest('.tabs'), n = nav.getBoundingClientRect(); return r.width > 0 && (nav.classList.contains('head-tabs') ? n.right <= innerWidth && x.offsetLeft + x.offsetWidth <= nav.scrollWidth : r.right <= innerWidth); }));
     check(sw <= 392 && allIn, `phone: ${m} fits without horizontal scroll`, `${sw}px`);
   }
   if (shots) await page.screenshot({ path: path.join(shots, 'phone.png') });

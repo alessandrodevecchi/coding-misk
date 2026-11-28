@@ -129,12 +129,24 @@ export const LISTEN_MODE = svg('0 0 16 16', '<circle cx="8" cy="8" r="6.2" fill=
 export const FULL = line16('M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10', 'ico-full');
 // a sloped line (an automation to the end of the section)
 export const RAMP = line16('M2.5 12.5L13.5 3.5M9.5 3.5h4v4', 'ico-ramp');
+// the stage bar's icon form (layouts-and-navigation D4): a speech pane with lines (Transcript), code brackets over a
+// frame (Code over)
+export const TRANSCRIPT = line16('M2 2.8h12v8.4H8.4L5 13.8v-2.6H2zM4.6 5.6h6.8M4.6 8.4h4.4', 'ico-transcript');
+export const CODE_OVER = line16('M1.8 2.8h12.4v10.4H1.8zM6 6.2 4 8l2 1.8M10 6.2 12 8l-2 1.8', 'ico-code-over');
+// the three layouts (D1): the stage filled, the code and the tab drawn as frames
+const layoutIco = (body, cls) => svg('0 0 16 16', `<rect x="1" y="1.8" width="14" height="12.4" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.3"/>${body}`, cls);
+export const LAYOUT_ICONS = {
+  l1: layoutIco('<rect x="2.6" y="3.4" width="10.8" height="3.6" rx=".6" fill="currentColor"/><path d="M10.4 8.4v4.4" stroke="currentColor" stroke-width="1.2"/>', 'ico-layout-l1'),
+  l2: layoutIco('<rect x="9.4" y="3.4" width="4" height="3" rx=".5" fill="currentColor"/><path d="M8.2 3.2v9.6M9.4 8.2h4" stroke="currentColor" stroke-width="1.2"/>', 'ico-layout-l2'),
+  l3: layoutIco('<rect x="2.6" y="3.4" width="5.6" height="3.6" rx=".6" fill="currentColor"/><path d="M9.6 3.4v3.6M2.6 8.6h10.8" stroke="currentColor" stroke-width="1.2"/>', 'ico-layout-l3'),
+};
 // an icon before a label: the label stays a text node of its own (short labels wrap cleanly, checks read the text)
 export const iconLabel = (icon, text) => `${icon}<span class="ico-l">${String(text).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))}</span>`;
 // icons by name, for static buttons in index.html: data-ico="play" (main.js renderStatic draws it before the data-i18n label)
 export const ICON_BY_NAME = { play: PLAY, pause: PAUSE, stop: STOP, prev: PREV, next: NEXT, export: EXPORT, scissors: SCISSORS, radio: RADIO,
   gear: GEAR, lab: FLASK, listen: LISTEN_MODE, left: ARROW_LEFT, right: ARROW_RIGHT, up: ARROW_UP, down: ARROW_DOWN, 'code-hide': CODE_HIDE,
-  external: EXTERNAL, record: RECORD, replay: REPLAY, list: LIST, pads: PADS, cards: CARDS, star: STAR, target: TARGET, ramp: RAMP, cross: CROSS, full: FULL };
+  external: EXTERNAL, record: RECORD, replay: REPLAY, list: LIST, pads: PADS, cards: CARDS, star: STAR, target: TARGET, ramp: RAMP, cross: CROSS, full: FULL,
+  transcript: TRANSCRIPT, 'code-over': CODE_OVER, 'layout-l1': LAYOUT_ICONS.l1, 'layout-l2': LAYOUT_ICONS.l2, 'layout-l3': LAYOUT_ICONS.l3 };
 
 // the Settings index (settings-index D3, D8): one drawn icon per section, the search glass and the changed-only filter
 export const SET_ICONS = {
