@@ -163,3 +163,21 @@ export const SET_ICONS = {
 export const SEARCH = line16('M7 2.5a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9zM10.3 10.3L13.5 13.5', 'ico-search');
 export const CHANGED = line16('M2.5 3.5h11L9.4 8.6v4.4l-2.8-1.4v-3z', 'ico-changed');
 export const BACK = line16('M10 3.5L5.5 8l4.5 4.5', 'ico-back');
+// the section navigation (layouts-and-navigation D6): drawn on a 20 × 20 grid with a 1.6 stroke
+const line20 = (d, cls) => svg('0 0 20 20', `<path d="${d}" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>`, cls);
+// the Groove Lab's nine views
+export const LAB_ICONS = {
+  artisti: line20('M10 3a3.2 3.2 0 1 1 0 6.4A3.2 3.2 0 0 1 10 3zM3.8 17c.6-3.4 3.1-5.4 6.2-5.4s5.6 2 6.2 5.4', 'ico-lab-artisti'),
+  stili: line20('M3 5.5h8M14 5.5h3M3 10h3M9 10h8M3 14.5h10M16 14.5h1M12.5 3.8v3.4M7.5 8.3v3.4M14.5 12.8v3.4', 'ico-lab-stili'),
+  generi: line20('M3.5 3.5h5v5h-5zM11.5 3.5h5v5h-5zM3.5 11.5h5v5h-5zM14 11.3a2.7 2.7 0 1 1 0 5.4 2.7 2.7 0 0 1 0-5.4z', 'ico-lab-generi'),
+  suoni: line20('M2.5 10h1.8M6 6.5v7M9 3.5v13M12 7v6M15 5v10M17.5 9v2', 'ico-lab-suoni'),
+  voci: line20('M10 2.8a2.4 2.4 0 0 0-2.4 2.4v4.6a2.4 2.4 0 0 0 4.8 0V5.2A2.4 2.4 0 0 0 10 2.8zM5 9.4a5 5 0 0 0 10 0M10 14.4v3M7.2 17.4h5.6', 'ico-lab-voci'),
+  pattern: line20('M3 4h3v3H3zM8.5 4h3v3h-3zM14 4h3v3h-3zM3 9h3v3H3zM14 9h3v3h-3zM8.5 14h3v3h-3zM3 14h3v3H3z', 'ico-lab-pattern'),
+  guida: line20('M10 2.8a7.2 7.2 0 1 1 0 14.4 7.2 7.2 0 0 1 0-14.4zM7.9 7.8a2.2 2.2 0 1 1 3 2c-.6.3-.9.8-.9 1.4v.6M10 14.4h.01', 'ico-lab-guida'),
+  lezioni: line20('M2.5 5.2c2.6-1.2 5.1-1.2 7.5.4 2.4-1.6 4.9-1.6 7.5-.4v10.4c-2.6-1.2-5.1-1.2-7.5.4-2.4-1.6-4.9-1.6-7.5-.4zM10 5.6V16', 'ico-lab-lezioni'),
+  riferimenti: line20('M8.4 11.6a3.4 3.4 0 0 0 4.8 0l2.6-2.6a3.4 3.4 0 0 0-4.8-4.8L9.6 5.6M11.6 8.4a3.4 3.4 0 0 0-4.8 0L4.2 11a3.4 3.4 0 0 0 4.8 4.8l1.4-1.4', 'ico-lab-riferimenti'),
+};
+// the quick switch (D7): an index beside a row of tabs, with the arrows of a cycle
+export const NAV_SWITCH = line20('M3 4h5v12H3zM11 4h6M11 7.5h6M11.5 12.5l2.5 2.5 2.5-2.5M14 15V10', 'ico-nav-switch');
+// the phone row's "All" key: the whole list
+export const NAV_ALL = line20('M4 5h12M4 10h12M4 15h12', 'ico-nav-all');

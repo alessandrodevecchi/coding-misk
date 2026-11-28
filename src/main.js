@@ -145,6 +145,10 @@ import { CO_KEY, codeOverSettings } from './video/code-over.js';
 import { AW_KEY, appWidgetSettings, noteOfHap, notesOfStore, commentAppWidgets, drawAppWidgets, widgetPalette } from './widgets/app-widgets.js';
 import { songNotesOfSegments } from './widgets/song-rows.js';
 import { createLayout } from './layout/layout.js';
+import { createNav, VIEWS_KEY, normalizeViews, viewToOpen } from './layout/nav.js';
+import { loadPlacement } from './layout/panels.js';
+import { LAB_ICONS, NAV_SWITCH, NAV_ALL } from './icons.js';
+import { STORE_KEY as PATTERNS_KEY, listPatterns as savedPatterns } from './library/patterns.js';
 import { createStageBar } from './layout/stage-bar.js';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -5270,6 +5274,9 @@ function syncAll() {
 }
 
 // the layouts (layouts-and-navigation D1, D2): the chosen layout, its sizes and handles; the stage bar's form (D4)
+// the panels' placement (layouts-and-navigation D9): read and normalised once at start; the views of groups 4, 6 and 7
+// mount their panels from it, nothing else writes it in this change
+const panelPlacement = globalThis.codingMiskPanels = loadPlacement(store);
 const pageLayout = globalThis.codingMiskLayout = createLayout({ store, t, onChange: d => { document.dispatchEvent(new CustomEvent('misk-layout', { detail: d })); } });
 globalThis.codingMiskStageBar = createStageBar({ bar: $('#stagebar'), more: $('#stagebar-more'), t });
 // pannello del codice: largo fino al 50% dello schermo, richiudibile, a schermo intero (Esc per uscire)
@@ -5315,7 +5322,35 @@ function setMode(m) {
   $$('.mode-btn').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === m));
   $$('.tab').forEach(b => { b.hidden = !!m && b.dataset.modeOf !== m; });
 }
-$$('.mode-btn').forEach(b => b.addEventListener('click', () => { const m = b.dataset.mode, last = modeTabs[m]; showTab(APP_MODES[m].includes(last) ? last : APP_MODES[m][0]); }));
+// the Groove Lab's nine views on the section navigation (layouts-and-navigation D3, D6, D7): the form the navigation
+// setting gives (Automatic: the index with the tab at least 760 px wide, tabs below), the last view remembered in
+// coding-misk-section-views (the old remembered Groove Lab tab read the first time), a grey counter where the app
+// knows how many things a view holds
+let sectionViews = normalizeViews(store.get(VIEWS_KEY, null));
+const LAB_NAMES = { artisti: 'tabArtisti', stili: 'tabStili', generi: 'tabGeneri', suoni: 'tabSuoni', voci: 'tabVoci', pattern: 'tabPattern', guida: 'tabGuida', lezioni: 'tabLezioni', riferimenti: 'tabRiferimenti' };
+const labView = () => viewToOpen(sectionViews, 'lab', APP_MODES.lab, modeTabs.lab);
+function labCount(id) {
+  try {
+    if (id === 'artisti') return artistsTab ? artistsTab.usable().length : null;
+    if (id === 'stili') return allStyles().length;
+    if (id === 'generi') return new Set(allStyles().map(r => r.genre || 'experimental')).size;
+    if (id === 'voci') return phr ? phr.items.length : null;
+    if (id === 'pattern') return savedPatterns(store.get(PATTERNS_KEY, [])).length;
+    if (id === 'guida') return guideMod ? guideMod.GUIDE.length : null;
+    if (id === 'lezioni') return LESSONS.length;
+    if (id === 'riferimenti') return REFS.length;
+  } catch (e) { /* a tab not built yet */ }
+  return null;
+}
+const labNav = createNav({
+  host: $('#lab-nav'), section: 'lab', label: () => t('labTabs'), store, t, switchIcon: NAV_SWITCH, allIcon: NAV_ALL,
+  measure: () => $('#main'),
+  views: () => APP_MODES.lab.map(id => { const n = labCount(id); return { id, name: t(LAB_NAMES[id]), icon: LAB_ICONS[id], panel: `tab-${id}`, count: n || null, countTip: n ? t(`labCount:${id}`, { n }) : '', attrs: { 'data-tab': id, 'data-mode-of': 'lab' } }; }),
+  current: () => (modeOf(curTab) === 'lab' ? curTab : labView()),
+  onSelect: id => showTab(id),
+  onForm: f => { $('#main').dataset.labNav = f; },
+});
+$$('.mode-btn').forEach(b => b.addEventListener('click', () => { const m = b.dataset.mode, last = m === 'lab' ? labView() : modeTabs[m]; showTab(APP_MODES[m].includes(last) ? last : APP_MODES[m][0]); }));
 function showTab(name) {
   // the pattern preview belongs to Compose (pattern-preview D4)
   if (name !== 'componi' && preview) preview.stop();
@@ -5324,6 +5359,9 @@ function showTab(name) {
   const m = modeOf(name);
   if (m) { setMode(m); modeTabs[m] = name; store.set('coding-misk-mode-tabs', modeTabs); }
   else $$('.mode-btn').forEach(b => b.setAttribute('aria-pressed', false));
+  if (m === 'lab') { sectionViews = { ...normalizeViews(store.get(VIEWS_KEY, null)), lab: name }; store.set(VIEWS_KEY, sectionViews); }
+  $('#lab-nav').hidden = m !== 'lab';
+  $('#main').classList.toggle('lab-on', m === 'lab');
   $$('.tab').forEach(x => x.setAttribute('aria-selected', x.dataset.tab === name));
   for (const id of TABS) $('#tab-' + id).hidden = id !== name;
   if (name === 'brani' && cards.length) renderSongs();
@@ -5352,12 +5390,13 @@ function showTab(name) {
 // for the browser checks (tools/check-radio.cjs)
 globalThis.codingMiskRadio = radio;
   store.set('coding-misk-tab', name);
+  if (m === 'lab') labNav.render();
   pageHeading(name);
 }
-$$('.tab').forEach(tb => tb.addEventListener('click', () => showTab(tb.dataset.tab)));
+$$('.head-tabs .tab').forEach(tb => tb.addEventListener('click', () => showTab(tb.dataset.tab)));
 // the page's one h1 (controls-polish D5): hidden on screen, it names the open tab for screen readers
 function pageHeading(name = curTab) {
-  const h = $('#page-h1'), b = $(`.tab[data-tab="${name}"]`);
+  const h = $('#page-h1'), b = $(`.tab[data-tab="${name}"]`) || $(`.snav-item[data-tab="${name}"] .snav-name`);
   if (h) h.textContent = !name ? 'coding-misk' : `coding-misk · ${name === 'impostazioni' ? t('settings') : b ? b.textContent.trim() : name}`;
 }
 // arrow keys on every row of tabs and on the two mode buttons (controls-polish D5): Left / Right open the previous /
@@ -5402,6 +5441,8 @@ function openGuide(id) { showTab('guida'); loadGuide().then(() => requestAnimati
 function showFeature(id) {
   const c = guideMod && guideMod.GUIDE.find(x => x.id === id); if (!c) return;
   if (c.tab && c.tab !== 'impostazioni') showTab(c.tab);
+  // a card of a whole mode (the section navigation): that mode opens on its last view when the control is hidden
+  else if (!c.tab && c.mode && c.show && $(c.show) && $(c.show).hidden) { const mb = $(`.mode-btn[data-mode="${c.mode}"]`); if (mb) mb.click(); }
   // a control inside Settings: the page opens on its section (settings-index D9)
   const inSettings = c.tab === 'impostazioni' && c.show && c.show.startsWith('#set-');
   if (inSettings && $('#tab-impostazioni').hidden) showTab('impostazioni');
@@ -6568,6 +6609,7 @@ function renderStatic() {
   // the handles' names, the layout chooser and the stage bar's form with the new labels (layouts-and-navigation)
   if (globalThis.codingMiskLayout) globalThis.codingMiskLayout.relabel();
   if (globalThis.codingMiskStageBar) globalThis.codingMiskStageBar.relabel();
+  if (!$('#lab-nav').hidden) labNav.render(true);
   opts($('#key'), KEYS.map(k => [k[0], k[2]]));
   opts($('#tk-type'), ['drums', 'bass', 'guitar', 'arp', 'hook', 'pad', 'texture', 'riser', 'code', 'voice', 'spoken'].map(k => [k, `${TYPE_ICON[k]}  ${t(k)}`]));
   opts($('#sc-meter'), METERS.map(([k]) => [k, k]));

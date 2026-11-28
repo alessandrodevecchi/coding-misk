@@ -24,6 +24,8 @@ Nothing leaves the browser unless the user exports it. A backup file holds it al
 
 ## Options
 
+**Groove Lab.** Its nine sections (Artists, Styles, Genres, Sounds, Voices, Patterns, Guide, Strudel lessons, References) are views of the section navigation, an index or a row of tabs by the navigation setting ([navigation.md](navigation.md)), with the last view in `coding-misk-section-views`.
+
 **Songs tab.** Search by title, style, key or tag. Filters: genre, style, kind, never heard, build style, favourites, the Test chip. Sorting, previous and next.
 
 **Card length.** A card shows the song as its configuration plays it, with its trial when it has one (song-own-settings): songs as written unless their configuration grows them (the Live build on with Crescendo or Live coder), those with their grown length. A song with a trial shows "configuration changed" and a ↺ next to it; its length is keyed by the song with the trial as its `config`, so it grows in the page worker. Built-in lengths come from `src/library/song-durations.json` (`npm run durations`); the user's growing songs grow in the page worker when their card is on screen, and the browser keeps the length by song version. Until then the card shows the written length. The timeline of a card is the written song: a seek on it lands after the growth span.

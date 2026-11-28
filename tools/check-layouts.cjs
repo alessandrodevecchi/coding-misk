@@ -391,7 +391,7 @@ async function header(browser) {
     const nav = document.querySelector('.head-tabs');
     return { bar: r('header.bar'), logo: r('.bar .logo'), listen: r('[data-mode="ascolta"]'), lab: r('[data-mode="lab"]'), nav: r(nav), menu: r('#open-menu'), gear: r('#open-settings'),
       tabs: [...document.querySelectorAll('.head-tabs .tab')].filter(x => !x.hidden && x.getBoundingClientRect().width).map(x => x.dataset.tab),
-      lab9: [...document.querySelectorAll('.lab-tabs .tab')].filter(x => !x.hidden && x.getBoundingClientRect().width).map(x => x.dataset.tab),
+      lab9: [...document.querySelectorAll('#lab-nav:not([hidden]) .snav-item')].filter(x => !x.hidden && x.getBoundingClientRect().width).map(x => x.dataset.tab),
       scroll: nav ? nav.scrollWidth > nav.clientWidth + 1 : false, iw: innerWidth, sx: document.scrollingElement.scrollWidth };
   });
   let h = await H();
@@ -402,7 +402,7 @@ async function header(browser) {
   await page.click('[data-tab="radio"]'); await sleep(300);
   await page.click('[data-mode="lab"]'); await sleep(500);
   h = await H();
-  check(!h.tabs.length && !h.nav.vis && h.lab9.length === 9, 'header: the Groove Lab shows no header tabs, its sections in a row under the header (until group 2)', `${h.tabs.join()} / ${h.lab9.join()}`);
+  check(!h.tabs.length && !h.nav.vis && h.lab9.length === 9, 'header: the Groove Lab shows no header tabs, its nine sections in the section navigation', `${h.tabs.join()} / ${h.lab9.join()}`);
   check(await page.getAttribute('[data-mode="lab"]', 'aria-pressed') === 'true', 'header: the Groove Lab button is pressed');
   await page.click('[data-mode="ascolta"]'); await sleep(400);
   h = await H();

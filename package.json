@@ -10,6 +10,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "check:code": "node --no-warnings tools/snapshot-code.mjs check",
+    "check:panels": "node --no-warnings tools/check-panels.mjs",
     "check:code-themes": "node --no-warnings tools/check-code-themes.mjs",
     "check:code-over": "node --no-warnings tools/check-code-over.mjs",
     "check:light-theme": "node --no-warnings tools/check-light-theme.mjs",
