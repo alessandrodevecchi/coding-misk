@@ -13,7 +13,7 @@ import { CODE_COLORS, REAL_SCOPES, LAYOUTS, QUALITIES, CARDS, VIDEO_DEFAULTS, SO
 import { FORMATS, MP3_RATES, formatOf } from '../export/encode.js';
 import { VIEWS as SOUL_VIEWS, VIEW_NAMES as SOUL_VIEW_NAMES } from '../soul/data.js';
 import { nextTagline } from '../video/fragments.js';
-import { DICE, REVERT, VIDEO_FILE, BIN, PLUS, LOCK, SET_ICONS, SEARCH, CHANGED, BACK } from '../icons.js';
+import { DICE, REVERT, VIDEO_FILE, BIN, PLUS, LOCK, SET_ICONS, SEARCH, CHANGED, BACK, LAYOUT_ICONS } from '../icons.js';
 import { LANG_EVENT } from '../i18n.js';
 import { SECTIONS, SECTION_KEY, CARD_SECTION, AW_PARAMS, settingOptions, resetSection } from './sections.js';
 import { SV_KEY, SIZE_MODES, sizeOf as svSizeOf } from '../visuals/stage-video-rules.js';
@@ -98,6 +98,7 @@ export function createSettings({ root, t, tx, esc, store, looks, app, toast, con
           ${app.ui() === 'alu' ? row(t('uiAluTone'), seg('data-set-alu-tone', [['light', t('uiAluLight')], ['dark', t('uiAluDark')], ['system', t('uiAluSystem')]], app.aluTone()), t('uiAluToneHint')) : ''}
           ${app.ui() === 'hw' ? row(t('hwChecks'), seg('data-set-hw-checks', [['keys', t('hwChecksKeys')], ['levers', t('hwChecksLevers')]], app.hwChecks()), t('hwChecksHint')) : ''}
           ${app.ui() === 'hw' ? row(t('hwAmber'), seg('data-set-hw-amber', [['1', t('hwAmberYes')], ['0', t('hwAmberNo')]], app.hwAmber() ? '1' : '0'), t('hwAmberHint')) : ''}
+          ${app.layout ? row(t('setLayout'), `<div class="langs lay-pick" role="group">${['l1', 'l2', 'l3'].map(l => `<button data-layout-pick="${l}" aria-pressed="${app.layout() === l}" title="${esc(t(`layoutTip:${l}`))}">${LAYOUT_ICONS[l]}<span>${esc(t(`layoutName:${l}`))}</span></button>`).join('')}</div>`, t('setLayoutHint')) : ''}
           ${row(t('setUiFollow'), seg('data-set-ui-follow', [['1', t('cwYes')], ['0', t('cwNo')]], app.uiFollow() ? '1' : '0'), t('setUiFollowHint'))}
           ${row(t('setLang'), seg('data-set-lang', [['it', 'IT'], ['en', 'EN']], app.lang()), t('helpLang'))}
         </div>`,

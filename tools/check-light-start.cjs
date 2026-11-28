@@ -1,6 +1,6 @@
 // Browser check of a light start (light-start): on a fresh load the app asks for no photo of the Sounds tab, and the
 // layout does not jump after the first paint (CLS under 0.1) at desktop (1440 × 900) and phone (390 × 844) width,
-// both as a narrow window and as a touch phone.
+// both as a narrow window and as a touch phone; then each layout (layouts-and-navigation) from its first paint.
 // Opening the Sounds tab then loads only the photos of the rows on screen. Prints the startup bytes (same origin,
 // transferred), the image bytes, CLS with its largest shifts, and the first contentful paint.
 // Usage: PLAYWRIGHT_CORE=... [PORT=5430] node tools/check-light-start.cjs [--json out.json] [--settle 6000]
@@ -35,10 +35,10 @@ async function launch() {
   try { return await chromium.launch({ channel: 'chrome', headless: true }); } catch (e) { return chromium.launch({ headless: true }); }
 }
 
-async function run(browser, name, viewport, extra) {
+async function run(browser, name, viewport, extra, ls = null) {
   const mobile = name === 'phone-touch';
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1, isMobile: mobile, hasTouch: mobile });
-  await ctx.addInitScript(() => localStorage.clear());
+  await ctx.addInitScript(ls => { localStorage.clear(); for (const [k, v] of Object.entries(ls || {})) localStorage.setItem(k, JSON.stringify(v)); }, ls);
   await ctx.addInitScript(observe);
   const page = await ctx.newPage();
   const photos = [], errors = [];
@@ -101,6 +101,13 @@ async function openSounds(page, photos) {
     // a narrow desktop window, and a touch phone (mobile viewport, touch)
     results.push(await run(browser, 'phone', { width: 390, height: 844 }));
     results.push(await run(browser, 'phone-touch', { width: 390, height: 844 }));
+    // each layout from its first paint (layouts-and-navigation D1): stored sizes too, so the inline script's variables
+    // are what the first paint uses; L2 on a phone is the stacked form
+    results.push(await run(browser, 'desktop-l1-sized', { width: 1440, height: 900 }, null, { 'coding-misk-layout': 'l1', 'coding-misk-layout-sizes': { l1: { stageH: 300, codeW: 640 } } }));
+    results.push(await run(browser, 'desktop-l2', { width: 1440, height: 900 }, null, { 'coding-misk-layout': 'l2', 'coding-misk-layout-sizes': { l2: { sideW: 600 } } }));
+    results.push(await run(browser, 'desktop-l3', { width: 1440, height: 900 }, null, { 'coding-misk-layout': 'l3', 'coding-misk-layout-sizes': { l3: { bandH: 340 } } }));
+    results.push(await run(browser, 'laptop-l2', { width: 1280, height: 800 }, null, { 'coding-misk-layout': 'l2' }));
+    results.push(await run(browser, 'phone-l2', { width: 390, height: 844 }, null, { 'coding-misk-layout': 'l2' }));
   } finally { await browser.close(); }
   if (JSON_OUT) fs.writeFileSync(JSON_OUT, JSON.stringify(results, null, 2));
   console.log(failed ? `${failed} failed` : 'all ok');

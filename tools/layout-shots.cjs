@@ -26,7 +26,7 @@ const TABS = arg('--tabs', '') ? arg('--tabs', '').split(',') : ALL;
       if (sessionStorage.getItem('shots-init')) return;
       sessionStorage.setItem('shots-init', '1');
       localStorage.clear();
-      localStorage.setItem('coding-misk-lang', JSON.stringify(lang));
+      localStorage.setItem('coding-misk-lang', lang);
       localStorage.setItem('coding-misk-ui', JSON.stringify(theme));
       if (layout) localStorage.setItem('coding-misk-layout', JSON.stringify(layout));
       localStorage.setItem('coding-misk-radio', JSON.stringify({ styles: ['berlin-techno'], chaos: 0.3, energy: 0.6, complexity: 0.5, talk: 0, artist: null, transition: 'cut', harmony: 'compatible', scope: 'song', profile: 'classic', compilation: 'off' }));

@@ -387,6 +387,8 @@ const savePng = (file, url) => { if (SHOTS && url) fs.writeFileSync(`${SHOTS}/${
     // Italian, 400 px
     {
       const { page, errors } = await open(browser, { lang: 'it', look: 'tramonto', width: 400, height: 860 });
+      // (a narrow stage keeps its controls behind "Show controls", layouts-and-navigation D4)
+      if (await page.$('#stagebar[data-form="more"]')) await page.click('#stagebar-more');
       const btn = page.locator('#sw-btn');
       check(await btn.isVisible() && (await btn.getAttribute('aria-label')) === 'Widget' && /Pannelli dei widget sopra il visual/.test(await btn.getAttribute('title')), 'Italian: "Widget", tooltip in Italian');
       const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);

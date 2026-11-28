@@ -14,6 +14,13 @@
     if (f ? sl : g('coding-misk-ui') === 'light') d.dataset.ui = 'light';
     else if (g('coding-misk-ui') === 'alu') { d.dataset.ui = 'alu'; const v = g('coding-misk-ui-alu'); if (v === 'dark' || (v === 'system' && !sl)) d.dataset.alu = 'dark'; }
     if (g('coding-misk-hw-checks') === 'levers') d.dataset.hwChecks = 'levers'; if (g('coding-misk-hw-amber') === true) d.dataset.hwAmber = ''; } catch (e) {}
+  // layouts-and-navigation D1, D2: the chosen layout and its stored sizes (or, before the first start with layouts, the
+  // old code width and hidden code), so a reload paints in the right layout at the right sizes; src/layout/ keeps them
+  try { const g = k => JSON.parse(localStorage.getItem(k)), d = document.documentElement, L = ['l1', 'l2', 'l3'].includes(g('coding-misk-layout')) ? g('coding-misk-layout') : 'l1';
+    let z = g('coding-misk-layout-sizes'); if (!z || typeof z !== 'object') { const w = g('coding-misk-code-w'), c = g('coding-misk-code-collapsed') === true; z = { l1: { codeW: w > 0 ? w : null, codeHidden: c }, l2: { codeHidden: c }, l3: { codeHidden: c } }; }
+    const s = z[L] || {}, V = { stageH: '--stage-h', codeW: '--code-w', sideW: '--side-w', bandH: '--band-h' }, H = { l1: ['stageH', 'codeW'], l2: ['sideW'], l3: ['bandH'] }[L];
+    d.dataset.layout = L; if (s.codeHidden === true) d.dataset.codeHidden = '';
+    for (const k of H) if (s[k] > 0) d.style.setProperty(V[k], `${Math.round(s[k])}px`); } catch (e) {}
 </script>
 </head>
 <body>
@@ -28,23 +35,34 @@
     </div>
     <span class="tag" data-i18n="tag"></span>
   </div>
+  <div class="modes" role="group" data-i18n-aria="modes">
+    <button class="mode-btn" data-mode="ascolta" aria-pressed="true" data-i18n-title="modeListenSub"><span class="mode-name" data-i18n="modeListen" data-ico="listen"></span></button>
+    <button class="mode-btn" data-mode="lab" aria-pressed="false" data-i18n-title="modeLabSub"><span class="mode-name" data-i18n="modeLab" data-ico="lab"></span></button>
+  </div>
+  <nav class="tabs head-tabs" role="tablist" data-i18n-aria="listenTabs">
+  <button class="tab" role="tab" data-mode-of="ascolta" data-tab="componi" aria-selected="true" data-i18n="tabComponi"></button>
+  <button class="tab" role="tab" data-mode-of="ascolta" data-tab="brani" aria-selected="false" data-i18n="tabBrani"></button>
+  <button class="tab" role="tab" data-mode-of="ascolta" data-tab="decode" aria-selected="false" data-i18n="tabDecode"></button>
+  <button class="tab" role="tab" data-mode-of="ascolta" data-tab="playlist" aria-selected="false" data-i18n="tabPlaylist"></button>
+  <button class="tab" role="tab" data-mode-of="ascolta" data-tab="radio" aria-selected="false" data-i18n="tabRadio"></button>
+  </nav>
   <div class="transport">
     <button class="btn icon menu-btn" id="open-menu" type="button" aria-expanded="false" aria-pressed="false" aria-controls="ui-menu" aria-haspopup="dialog" data-i18n-aria="uiMenu" data-i18n-title="uiMenu"><svg class="menu-ico" viewBox="0 0 16 12" aria-hidden="true"><path d="M1 1.5h14M1 6h14M1 10.5h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg></button>
     <button class="btn icon set-gear" id="open-settings" aria-pressed="false" data-i18n-aria="settings" data-i18n-title="settings" data-ico="gear"></button>
   </div>
   <div class="pop-panel ui-menu" id="ui-menu" role="dialog" hidden data-i18n-aria="uiMenu"><div class="pop-panel-head"><b data-i18n="uiMenu"></b><button type="button" class="btn small" id="ui-menu-close" data-i18n="close"></button></div><div class="pop-panel-body">
     <div class="set-row"><span class="lbl" id="ui-menu-theme" data-i18n="setTheme"></span><div class="set-ctrl"><div class="langs" role="group" aria-labelledby="ui-menu-theme"><button type="button" data-uitheme="neon">NEON</button><button type="button" data-uitheme="hw">HW</button><button type="button" data-uitheme="light" data-i18n="uiLight">LIGHT</button><button type="button" data-uitheme="alu">ALU</button></div></div></div>
+    <div class="set-row"><span class="lbl" id="ui-menu-layout" data-i18n="setLayout"></span><div class="set-ctrl"><div class="langs lay-pick" role="group" aria-labelledby="ui-menu-layout"><button type="button" data-layout-pick="l1" data-i18n="layoutName:l1" data-ico="layout-l1" data-i18n-title="layoutTip:l1"></button><button type="button" data-layout-pick="l2" data-i18n="layoutName:l2" data-ico="layout-l2" data-i18n-title="layoutTip:l2"></button><button type="button" data-layout-pick="l3" data-i18n="layoutName:l3" data-ico="layout-l3" data-i18n-title="layoutTip:l3"></button></div></div></div>
     <div class="set-row" id="ui-menu-alu" hidden><span class="lbl" id="ui-menu-alu-lbl" data-i18n="uiAluTone"></span><div class="set-ctrl"><div class="langs" role="group" aria-labelledby="ui-menu-alu-lbl"><button type="button" data-alu-tone="light" data-i18n="uiAluLight">LIGHT</button><button type="button" data-alu-tone="dark" data-i18n="uiAluDark">DARK</button><button type="button" data-alu-tone="system" data-i18n="uiAluSystem">SYSTEM</button></div></div></div>
     <div class="set-row"><span class="lbl" id="ui-menu-lang" data-i18n="lang"></span><div class="set-ctrl"><div class="langs" role="group" aria-labelledby="ui-menu-lang"><button type="button" data-lang="it">IT</button><button type="button" data-lang="en">EN</button></div></div></div>
   </div></div>
 </header>
 
+<div class="shell" id="shell">
+<div class="rig" id="rig">
 <div class="stagerow" id="stagerow">
 <section class="stagewrap" id="stagewrap" data-i18n-aria="stage">
-  <canvas id="stage"></canvas>
-  <canvas id="stage-over" hidden aria-hidden="true"></canvas>
-  <div class="say" id="say" aria-live="polite"></div>
-  <div class="hud">
+  <div class="hud stagebar" id="stagebar" role="toolbar" data-form="full" data-i18n-aria="stageBar">
     <div class="readout" id="readout"></div>
     <div class="hud-right">
       <div class="hud-row">
@@ -53,12 +71,12 @@
         <button class="chip look-step" data-look-step="1" data-i18n-aria="lookNext" data-i18n-title="lookNext" data-ico="right"></button>
         <select class="look-pick render-pick" id="renders" data-no-knob data-i18n-aria="renders" data-i18n-title="renders"></select>
         <span class="render-light" id="render-light" role="img" hidden data-i18n-aria="renderLightMark" data-i18n-title="renderLightMark"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 1.5 3.5 9H8l-1 5.5L12.5 7H8z"/></svg></span>
-        <button class="chip sv-chip" id="sv-allow" hidden data-i18n-title="svAllowTip"><svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="1.5" y="3.5" width="9" height="9" rx="1.2"/><path d="M10.5 6.5 14.5 4v8l-4-2.5"/></svg><span data-i18n="svAllow"></span></button>
-        <button class="chip transcript-chip" id="transcript" aria-pressed="false" hidden data-i18n="transcript" data-i18n-title="transcriptTip"></button>
-        <button class="chip co-chip" id="code-over-btn" aria-pressed="false" data-i18n="codeOverBtn" data-i18n-title="codeOverTip"></button>
+        <button class="chip sv-chip" id="sv-allow" hidden data-i18n-title="svAllowTip" data-i18n-aria="svAllow"><svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="1.5" y="3.5" width="9" height="9" rx="1.2"/><path d="M10.5 6.5 14.5 4v8l-4-2.5"/></svg><span data-i18n="svAllow"></span></button>
+        <button class="chip transcript-chip" id="transcript" aria-pressed="false" hidden data-i18n="transcript" data-ico="transcript" data-i18n-aria="transcript" data-i18n-title="transcriptTip"></button>
+        <button class="chip co-chip" id="code-over-btn" aria-pressed="false" data-i18n="codeOverBtn" data-ico="code-over" data-i18n-aria="codeOverBtn" data-i18n-title="codeOverTip"></button>
         <button class="chip osc-chip" id="osc-btn" hidden aria-expanded="false" aria-controls="osc-panel" data-i18n-aria="oscBtn" data-i18n-title="oscBtnTip"><svg class="osc-ico" viewBox="0 0 14 10" aria-hidden="true"><rect x="0.7" y="0.7" width="12.6" height="8.6" rx="2" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M2.4 5c1-2.6 2-2.6 3 0s2 2.6 3 0 2-2.6 3.2 0" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg><span data-i18n="oscBtn"></span></button>
         <button class="chip sw-chip" id="sw-btn" aria-pressed="false" data-i18n-aria="swBtn" data-i18n-title="swBtnTip"><svg class="sw-ico" viewBox="0 0 14 10" aria-hidden="true"><rect x="0.7" y="0.7" width="12.6" height="8.6" rx="1" fill="none" stroke="currentColor" stroke-width="1.2"/><rect x="2.2" y="2.4" width="3" height="2.2" fill="currentColor"/><rect x="2.2" y="5.6" width="3" height="2.2" fill="currentColor"/><rect x="8.8" y="2.4" width="3" height="2.2" fill="currentColor"/><rect x="8.8" y="5.6" width="3" height="2.2" fill="currentColor"/></svg><span data-i18n="swBtn"></span></button>
-        <button class="chip fs" id="fs" data-i18n="fullscreen"></button>
+        <button class="chip fs" id="fs" data-i18n="fullscreen" data-ico="full" data-i18n-aria="fullscreen" data-i18n-title="fullscreen"></button>
       </div>
       <div class="soul-ctl" id="soul-ctl" role="group" data-i18n-aria="soulViews" hidden>
         <button class="chip" data-soul="prev" data-i18n-aria="soulPrev" data-ico="left"></button>
@@ -67,24 +85,55 @@
         <button class="chip" data-soul="lock" aria-pressed="false" data-i18n-aria="soulLock" data-i18n-title="soulLock"><svg class="lock-ico" viewBox="0 0 12 14" aria-hidden="true"><path d="M3.2 6V4.2a2.8 2.8 0 0 1 5.6 0V6" fill="none" stroke="currentColor" stroke-width="1.4"/><rect x="1.5" y="6" width="9" height="7" rx="1.4" fill="currentColor"/></svg></button>
       </div>
     </div>
+    <button type="button" class="chip stagebar-more" id="stagebar-more" aria-expanded="false" aria-controls="stagebar"></button>
+  </div>
+  <div class="stagein" id="stagein">
+    <canvas id="stage"></canvas>
+    <canvas id="stage-over" hidden aria-hidden="true"></canvas>
+    <div class="say" id="say" aria-live="polite"></div>
   </div>
   <div class="pop-panel osc-panel" id="osc-panel" role="dialog" hidden data-i18n-aria="oscPanel"><div class="pop-panel-head"><b data-i18n="oscPanel"></b><button type="button" class="btn small" id="osc-panel-close" data-i18n="oscPanelClose"></button></div><div class="pop-panel-body" id="osc-panel-body"></div></div>
 </section>
 </div>
+  <aside class="codecol" id="codecol" data-i18n-aria="code">
+    <div class="codehead">
+      <div><div class="lbl" data-i18n="liveCode"></div><div class="src" id="src"></div></div>
+      <span class="hand-tag" id="hand-tag" hidden data-i18n="handTag"></span>
+      <button class="btn primary" id="hand-resume" hidden data-i18n="handResume"></button>
+      <button class="btn" id="hand-save" hidden data-i18n="handSave" data-i18n-title="handSaveTip"></button>
+      <span class="hand-from" id="hand-from-wrap" hidden data-i18n-title="handFromTip"><button class="led" id="hand-from" aria-pressed="true" aria-labelledby="hand-from-lbl"></button><span id="hand-from-lbl" data-i18n="handFrom"></span></span>
+      <button class="btn" id="back" hidden data-i18n="back"></button>
+      <div class="code-tools">
+        <button class="btn icon" id="code-follow" data-i18n-aria="followEdits" aria-pressed="true"></button>
+        <button class="btn icon" id="code-full" data-i18n-aria="codeFull" aria-pressed="false" data-ico="full"></button>
+        <button class="btn icon" id="code-collapse" data-i18n-aria="codeCollapse" aria-pressed="false" data-ico="code-hide"></button>
+      </div>
+    </div>
+    <div class="edhost ct-wait" id="edhost"></div>
+    <details class="hand-last" id="prelude" hidden>
+      <summary data-i18n="preludeShow" data-i18n-title="preludeHint"></summary>
+      <pre id="prelude-code"></pre>
+    </details>
+    <details class="hand-last" id="hand-last" hidden>
+      <summary data-i18n="handLast"></summary>
+      <pre id="hand-last-code"></pre>
+      <div class="actions"><button class="btn small" id="hand-copy" data-i18n="copy"></button><button class="btn small" id="hand-back" data-i18n="handBack"></button><button class="btn small" id="hand-save-last" data-i18n="handSave" data-i18n-title="handSaveTip"></button></div>
+    </details>
+    <div class="actions">
+      <a class="btn primary" id="share" href="https://strudel.cc/" target="_blank" rel="noopener" data-i18n="share" data-ico-end="external"></a>
+      <button class="btn" id="copy" data-i18n="copy"></button>
+      <button class="btn" id="save-code" hidden data-i18n="saveCode"></button>
+    </div>
+    <p class="note" data-i18n-html="note"></p>
+  </aside>
+</div>
+<div class="lay-handle h" id="stage-resize"></div>
+<div class="lay-handle v" id="code-resize"></div>
 
 <div class="work">
   <main id="main" tabindex="-1">
     <h1 class="sr-only" id="page-h1">coding-misk</h1>
-    <div class="modes" role="group" data-i18n-aria="modes">
-      <button class="mode-btn" data-mode="ascolta" aria-pressed="true"><span class="mode-name" data-i18n="modeListen" data-ico="listen"></span><small data-i18n="modeListenSub"></small></button>
-      <button class="mode-btn" data-mode="lab" aria-pressed="false"><span class="mode-name" data-i18n="modeLab" data-ico="lab"></span><small data-i18n="modeLabSub"></small></button>
-    </div>
-    <nav class="tabs" role="tablist">
-      <button class="tab" role="tab" data-mode-of="ascolta" data-tab="componi" aria-selected="true" data-i18n="tabComponi"></button>
-      <button class="tab" role="tab" data-mode-of="ascolta" data-tab="brani" aria-selected="false" data-i18n="tabBrani"></button>
-      <button class="tab" role="tab" data-mode-of="ascolta" data-tab="decode" aria-selected="false" data-i18n="tabDecode"></button>
-      <button class="tab" role="tab" data-mode-of="ascolta" data-tab="playlist" aria-selected="false" data-i18n="tabPlaylist"></button>
-      <button class="tab" role="tab" data-mode-of="ascolta" data-tab="radio" aria-selected="false" data-i18n="tabRadio"></button>
+    <nav class="tabs lab-tabs" role="tablist" data-i18n-aria="labTabs">
       <button class="tab" role="tab" data-mode-of="lab" data-tab="artisti" aria-selected="false" data-i18n="tabArtisti" hidden></button>
       <button class="tab" role="tab" data-mode-of="lab" data-tab="stili" aria-selected="false" data-i18n="tabStili" hidden></button>
       <button class="tab" role="tab" data-mode-of="lab" data-tab="generi" aria-selected="false" data-i18n="tabGeneri" hidden></button>
@@ -228,38 +277,6 @@
     </section>
   </main>
 
-  <aside class="codecol" id="codecol" data-i18n-aria="code">
-    <div class="code-resize" id="code-resize" role="separator" aria-orientation="vertical" tabindex="0" data-i18n-aria="codeResize"></div>
-    <div class="codehead">
-      <div><div class="lbl" data-i18n="liveCode"></div><div class="src" id="src"></div></div>
-      <span class="hand-tag" id="hand-tag" hidden data-i18n="handTag"></span>
-      <button class="btn primary" id="hand-resume" hidden data-i18n="handResume"></button>
-      <button class="btn" id="hand-save" hidden data-i18n="handSave" data-i18n-title="handSaveTip"></button>
-      <span class="hand-from" id="hand-from-wrap" hidden data-i18n-title="handFromTip"><button class="led" id="hand-from" aria-pressed="true" aria-labelledby="hand-from-lbl"></button><span id="hand-from-lbl" data-i18n="handFrom"></span></span>
-      <button class="btn" id="back" hidden data-i18n="back"></button>
-      <div class="code-tools">
-        <button class="btn icon" id="code-follow" data-i18n-aria="followEdits" aria-pressed="true"></button>
-        <button class="btn icon" id="code-full" data-i18n-aria="codeFull" aria-pressed="false" data-ico="full"></button>
-        <button class="btn icon" id="code-collapse" data-i18n-aria="codeCollapse" aria-pressed="false" data-ico="code-hide"></button>
-      </div>
-    </div>
-    <div class="edhost ct-wait" id="edhost"></div>
-    <details class="hand-last" id="prelude" hidden>
-      <summary data-i18n="preludeShow" data-i18n-title="preludeHint"></summary>
-      <pre id="prelude-code"></pre>
-    </details>
-    <details class="hand-last" id="hand-last" hidden>
-      <summary data-i18n="handLast"></summary>
-      <pre id="hand-last-code"></pre>
-      <div class="actions"><button class="btn small" id="hand-copy" data-i18n="copy"></button><button class="btn small" id="hand-back" data-i18n="handBack"></button><button class="btn small" id="hand-save-last" data-i18n="handSave" data-i18n-title="handSaveTip"></button></div>
-    </details>
-    <div class="actions">
-      <a class="btn primary" id="share" href="https://strudel.cc/" target="_blank" rel="noopener" data-i18n="share" data-ico-end="external"></a>
-      <button class="btn" id="copy" data-i18n="copy"></button>
-      <button class="btn" id="save-code" hidden data-i18n="saveCode"></button>
-    </div>
-    <p class="note" data-i18n-html="note"></p>
-  </aside>
 </div>
 
 <footer class="pbar" id="pbar" data-i18n-aria="player">

@@ -15,7 +15,7 @@ const shots = process.argv[2], URL = `http://localhost:${process.env.PORT || 517
 if (shots) fs.mkdirSync(shots, { recursive: true });
 
 // the sections and their options (settings-index D1), the rows with a control that are actions or information
-const COUNTS = { look: 5, code: 49, stage: 53, listen: 9, voices: 3, video: 30, decode: 1, data: 0, advanced: 6 };
+const COUNTS = { look: 6, code: 49, stage: 53, listen: 9, voices: 3, video: 30, decode: 1, data: 0, advanced: 6 };
 const NOT_OPTIONS = ['set-phrases/Space of the samples', 'set-video/Texts on stage', 'set-video/Direction presets', 'set-fragments/Next number'];
 
 (async () => {
