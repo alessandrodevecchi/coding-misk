@@ -1216,7 +1216,8 @@ export function startVisuals({ getS, getSteps, getMode, isPlaying, sched, readou
     const nSteps = getSteps ? getSteps() : 16;
     const step = playing ? Math.floor(cyc * nSteps) % nSteps : -1;
     if (step !== lastStep) { lastStep = step; onStep(step); }
-    {
+    // a stage at size zero (the Soul display in its place in L2 and L3) is not drawn; a recording draws to its own target
+    if (target || (W >= 1 && H >= 1)) {
       const S = getS(); paint(S.look, cyc, dt, playing, { render: S.render, light: S.light, density: S.density });
       // the light form's mark beside the Render menu while the automatic light form is on (denser-renders D6)
       const lit = !!(S.render && S.render !== 'normal' && S.light !== 'on' && S.light !== 'off' && renderer.light);

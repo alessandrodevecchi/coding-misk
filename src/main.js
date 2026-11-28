@@ -112,7 +112,7 @@ import { createSoulScene } from './soul/scene.js';
 import { createSoulDisplay } from './soul/display.js';
 import { FOLLOW, LOCK, DICE, REVERT, BIN, COMPOSE, RHYTHM, NOTES, LISTEN, KEEP, RESET_CONFIG, GROWING, FLASK, STOP, POWER, PLUS, CHEVRON, EYE_CLOSED, EYE_HALF, EYE_OPEN, KNOB_LIVE } from './icons.js';
 import { playHere } from './player/play-here.js';
-import { ICON_BY_NAME, iconLabel, PLAY, PAUSE, EXPORT, SCISSORS, RADIO, ARROW_UP, ARROW_DOWN, TARGET, RAMP, GEAR } from './icons.js'; // controls-polish (P1)
+import { ICON_BY_NAME, iconLabel, PLAY, PAUSE, EXPORT, SCISSORS, RADIO, ARROW_UP, ARROW_DOWN, TARGET, RAMP, GEAR, CABLE_OFF } from './icons.js'; // controls-polish (P1)
 import { createPreview, previewOrbit } from './player/preview.js';
 import { createPatternsTab } from './library/patterns-tab.js';
 import { patternStore, savedFromTrack, fallbackStyles, addToSong as addPatternToSong, kindOfPreset, forRadio, soundKey, PATTERN_TYPES, KIND_DEFAULTS, KIND_TYPE, loopSong } from './library/patterns.js';
@@ -150,6 +150,7 @@ import { loadPlacement } from './layout/panels.js';
 import { LAB_ICONS, NAV_SWITCH, NAV_ALL } from './icons.js';
 import { STORE_KEY as PATTERNS_KEY, listPatterns as savedPatterns } from './library/patterns.js';
 import { createStageBar } from './layout/stage-bar.js';
+import { createCodeMenu } from './layout/code-menu.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 // tabs that load their code on first open (lazy-load D1): one promise per module, kept; a failed load is tried again
@@ -5279,6 +5280,9 @@ function syncAll() {
 const panelPlacement = globalThis.codingMiskPanels = loadPlacement(store);
 const pageLayout = globalThis.codingMiskLayout = createLayout({ store, t, onChange: d => { document.dispatchEvent(new CustomEvent('misk-layout', { detail: d })); } });
 globalThis.codingMiskStageBar = createStageBar({ bar: $('#stagebar'), more: $('#stagebar-more'), t });
+// the code column's buttons in a menu when the column is narrow (layouts-and-navigation 3.1)
+globalThis.codingMiskCodeMenu = createCodeMenu({ col: $('#codecol'), btn: $('#code-more'), menu: $('#code-menu'),
+  items: ['#code-follow', '#code-full', '#hand-save', '#hand-from-wrap', '#share', '#copy', '#save-code'].map(s => $(s)) });
 // pannello del codice: largo fino al 50% dello schermo, richiudibile, a schermo intero (Esc per uscire)
 {
   const col = $('#codecol');
@@ -6609,6 +6613,7 @@ function renderStatic() {
   // the handles' names, the layout chooser and the stage bar's form with the new labels (layouts-and-navigation)
   if (globalThis.codingMiskLayout) globalThis.codingMiskLayout.relabel();
   if (globalThis.codingMiskStageBar) globalThis.codingMiskStageBar.relabel();
+  if (globalThis.codingMiskSoulDisplay) syncSoulNote();
   if (!$('#lab-nav').hidden) labNav.render(true);
   opts($('#key'), KEYS.map(k => [k[0], k[2]]));
   opts($('#tk-type'), ['drums', 'bass', 'guitar', 'arp', 'hook', 'pad', 'texture', 'riser', 'code', 'voice', 'spoken'].map(k => [k, `${TYPE_ICON[k]}  ${t(k)}`]));
@@ -6730,8 +6735,24 @@ const soulDisplay = createSoulDisplay({
   stagewrap: $('#stagewrap'), row: $('#stagerow'), scene: soul, store, isHw: () => ui === 'hw',
   getCyc: () => (isPlaying() ? sched().now() : 0), isPlaying,
   onOverride: on => { soulOverride = on; syncAll(); },
+  // L2 and L3: the display takes the stage's place, the stage goes to size zero and the cable is off (D5)
+  inPlace: () => ['l2', 'l3'].includes(document.documentElement.dataset.layoutNow),
+  onOpen: () => syncSoulNote(),
+  onStage: () => { if (stageVideo) stageVideo.tick(); },
 });
 globalThis.codingMiskSoulDisplay = soulDisplay;
+// the stage bar's note while the display stands in the stage's place: the cable plug is not available there
+// (the full text with labels, a short one in the bar's icon form and behind "Show controls"; the tooltip and the
+// accessible name always carry the full text)
+function syncSoulNote() {
+  const n = $('#soul-note'), on = soulDisplay.open && soulDisplay.place === 'in';
+  if (on && n.dataset.lang !== getLang()) {
+    n.dataset.lang = getLang(); n.title = t('soulCableOffTip'); n.setAttribute('aria-label', t('soulCableOff'));
+    n.innerHTML = `${CABLE_OFF}<span class="sn-long" aria-hidden="true">${esc(t('soulCableOff'))}</span><span class="sn-short" aria-hidden="true">${esc(t('soulCableOffShort'))}</span>`;
+  }
+  n.hidden = !on;
+}
+document.addEventListener('misk-layout', () => { soulDisplay.relayout(); syncSoulNote(); });
 function syncSoul() {
   $('#soul-name').textContent = soul.label;
   $('#soul-ctl [data-soul="lock"]').setAttribute('aria-pressed', soul.locked);
@@ -6854,6 +6875,9 @@ const svKeep = () => {
 };
 stageVideo = createStageVideo({
   look: () => look, soul: () => soulOverride, playing: () => isPlaying(), track: svTrack, files: svFiles, songKey: svSong, nextKey: svNext,
+  // the layout tells "hidden" itself when the stage is at size zero (the Soul display in its place, D5 and Risks): a
+  // zero-size box can still count as intersecting
+  stageOff: () => soulDisplay.stageOff,
   keep: svKeep,
   stageEl: $('#stagewrap'), codeFull: () => $('#codecol').classList.contains('full'),
   note: (kind, v) => { if (kind === 'skip') toast(t('svSkipped', v)); },

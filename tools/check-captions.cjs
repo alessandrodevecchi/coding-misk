@@ -4,7 +4,7 @@
 // marks, the old behaviour), the "Claude" look (reply block, no page caption, the transcript pane at 16:9 and none at
 // 9:16, an invented prompt line never captioned), the hardware theme, 400 px, and a fast video fragment's captions.
 // A long line under Code over (the Pixel visual, page stage and full screen, neon and hardware) is drawn whole.
-// Usage: PLAYWRIGHT_CORE=... [PORT=5173] node tools/check-captions.cjs [shots-dir] [--no-video] [--fit-only]
+// Usage: PLAYWRIGHT_CORE=... [PORT=5173] [CHECK_LAYOUT=l2|l3] node tools/check-captions.cjs [shots-dir] [--no-video] [--fit-only]
 //   (dev server on PORT, default 5173; with shots-dir: pictures of the lane and the "Claude" look)
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
 const { pickUi, pickLang } = require('./ui-menu.cjs');
@@ -107,7 +107,10 @@ async function fitCase(page, shot) {
 
 (async () => {
   const browser = await launch();
-  const ctx = await browser.newContext({ viewport: { width: 1300, height: 900 }, acceptDownloads: true }), page = await ctx.newPage(), downloads = [];
+  const ctx = await browser.newContext({ viewport: { width: 1300, height: 900 }, acceptDownloads: true });
+  // CHECK_LAYOUT=l2|l3: run in that layout (layouts-and-navigation 3.x: the stage at L2's or L3's size)
+  if (process.env.CHECK_LAYOUT) await ctx.addInitScript(l => localStorage.setItem('coding-misk-layout', JSON.stringify(l)), process.env.CHECK_LAYOUT);
+  const page = await ctx.newPage(), downloads = [];
   page.on('download', d => downloads.push(d));
   const errors = [];
   page.on('pageerror', e => errors.push(String(e)));

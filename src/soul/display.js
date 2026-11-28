@@ -3,6 +3,9 @@
 // comes out and switches on. The display carries its own controls (power, full screen, previous and next view, lock,
 // override); a selector on the bay's bottom edge changes the shell; override runs a SCART cable to the stage and the
 // stage shows the soul. Power off plays everything backwards and screws the screw back in.
+// In L2 and L3 (layouts-and-navigation D5, inPlace() true) there is no bay beside the stage: the display fades in over
+// the stage's box at its size, the stage goes to size zero (data-soul-in on the stage: its canvases leave the box, the
+// box keeps its size), the cable does not plug in, and closing brings the stage back at the size it had.
 import { SHELLS, SHELL_IDS, DEFAULT_SHELL, ensureDefs, shellSvg, DETAIL_ANIM } from './shells.js';
 import { createCable } from './cable.js';
 import { VIEWS, VIEW_NAMES } from './data.js';
@@ -30,8 +33,10 @@ const pickOf = list => list[Math.floor(Math.random() * list.length)];
 const MONO = { neon: 'grayscale(1) sepia(1) hue-rotate(62deg) saturate(3.2) brightness(.95)', hw: 'grayscale(1) sepia(1) saturate(2.6) brightness(1.05)' };
 
 // stagewrap: the stage element; row: its parent (the bay and the sockets go there); scene: the soul scene;
-// getCyc(): cycle now; isPlaying(); onOverride(on): the stage must show the soul (or not)
-export function createSoulDisplay({ stagewrap, row, scene, store, isHw, getCyc, isPlaying, onOverride, onOpen = () => {} }) {
+// getCyc(): cycle now; isPlaying(); onOverride(on): the stage must show the soul (or not); inPlace(): the layout in use
+// puts the display in the stage's place (L2, L3); onOpen(on): the display opens or has closed; onStage(): the stage went
+// to size zero or came back
+export function createSoulDisplay({ stagewrap, row, scene, store, isHw, getCyc, isPlaying, onOverride, inPlace = () => false, onOpen = () => {}, onStage = () => {} }) {
   ensureDefs();
   // ---------- markup ----------
   const screw = document.createElement('button');
@@ -65,6 +70,9 @@ export function createSoulDisplay({ stagewrap, row, scene, store, isHw, getCyc, 
   // ---------- state ----------
   const ui = () => (isHw() ? 'hw' : 'neon');
   let open = false, busy = false, override = false, turns = 0, osd = null, tabOut = false, tabTimer = 0;
+  // where the display goes: 'bay' (beside the stage, L1 and the stacked form) or 'in' (in the stage's box, L2 and L3)
+  let place = 'bay', stageOff = false;
+  const box = stagewrap.querySelector('.stagein') || stagewrap;
   // the screen's mode: 'prompt' (the question), 'bye' (the answer was no), 'soul'
   let mode = 'soul', ask = null, answer = 0, askAt = 0, optRects = [];
   let shell = store.get('coding-misk-soul-shell', '') || DEFAULT_SHELL[ui()];
@@ -85,8 +93,28 @@ export function createSoulDisplay({ stagewrap, row, scene, store, isHw, getCyc, 
 
   // ---------- layout: sizes from the stage, stage and bay moved by the animated values ----------
   const phone = () => matchMedia('(max-width: 760px)').matches;
+  // the stage at size zero (or back): its canvases and captions leave the box while the display covers it
+  function setStageOff(v) {
+    if (v === stageOff) return;
+    stageOff = v;
+    if (v) stagewrap.dataset.soulIn = ''; else delete stagewrap.dataset.soulIn;
+    onStage(v);
+  }
+  // L2 and L3: the bay over the stage's box, at its size; the stage goes to zero once the display covers it
+  function layoutIn(shrink) {
+    stagewrap.style.width = ''; stagewrap.style.height = ''; row.style.minHeight = '';
+    sockIn.style.opacity = '0'; sockOut.style.opacity = '0';
+    if (shrink <= 0.0005 && !open) { bay.hidden = true; setStageOff(false); return false; }
+    bay.hidden = false;
+    const sb = box.getBoundingClientRect(), rb = row.getBoundingClientRect();
+    bay.style.cssText = `position:absolute;left:${sb.left - rb.left}px;top:${sb.top - rb.top}px;width:${sb.width}px;height:${sb.height}px;opacity:${clamp(shrink * 1.6)}`;
+    setStageOff(shrink >= 0.6);
+    return true;
+  }
   function layout() {
     const shrink = val('shrink'), doors = val('doors'), out = val('out');
+    if (place === 'in') { if (layoutIn(shrink)) inner(doors, out); return; }
+    setStageOff(false);
     const rowW = row.clientWidth;
     if (!stagewrap.dataset.closedH) stagewrap.dataset.closedH = stagewrap.getBoundingClientRect().height;
     const h0 = +stagewrap.dataset.closedH, h1 = phone() ? h0 : Math.min(Math.max(h0, innerHeight * .56), 540);
@@ -100,6 +128,14 @@ export function createSoulDisplay({ stagewrap, row, scene, store, isHw, getCyc, 
       stagewrap.style.width = `${rowW - (bayW + gap) * shrink}px`; stagewrap.style.height = `${h0 + (h1 - h0) * shrink}px`;
       bay.style.cssText = `position:absolute;right:0;top:${stagewrap.offsetTop}px;width:${bayW}px;height:${h0 + (h1 - h0) * shrink}px;opacity:${clamp(shrink * 1.6)};transform:translateX(${(1 - eout(shrink)) * 120}px)`;
     }
+    inner(doors, out);
+    // the sockets come out of the bottom edges
+    const so = phone() ? 0 : clamp(shrink * 2 - 1), sb = stagewrap.getBoundingClientRect(), rb = row.getBoundingClientRect(), bb = bay.getBoundingClientRect();
+    sockIn.style.cssText = `left:${sb.right - rb.left - 150 - 24}px;top:${sb.bottom - rb.top - 2}px;opacity:${so ? 1 : 0};transform:translateY(${(so - 1) * 12}px)`;
+    sockOut.style.cssText = `left:${bb.left - rb.left + 110 - 24}px;top:${bb.bottom - rb.top - 2}px;opacity:${so ? 1 : 0};transform:translateY(${(so - 1) * 12}px)`;
+  }
+  // the doors, the lamp and the display inside the bay (both places)
+  function inner(doors, out) {
     $('.sb-door.top').style.transform = `translateY(${-doors * 101}%)`; $('.sb-door.bot').style.transform = `translateY(${doors * 101}%)`;
     $('.sb-lamp').style.opacity = val('lamp'); $('.sb-dark').style.opacity = val('dark');
     const disp = mount.querySelector('.sb-display');
@@ -110,10 +146,6 @@ export function createSoulDisplay({ stagewrap, row, scene, store, isHw, getCyc, 
       disp.style.transform = `translate3d(0, ${24 * (1 - out)}px, ${-520 * (1 - out)}px) rotateX(${(1 - out) * 8}deg)`;
       disp.style.filter = `brightness(${.25 + .75 * clamp(out)})`; disp.style.visibility = doors > .05 || out > .01 ? 'visible' : 'hidden';
     }
-    // the sockets come out of the bottom edges
-    const so = phone() ? 0 : clamp(shrink * 2 - 1), sb = stagewrap.getBoundingClientRect(), rb = row.getBoundingClientRect(), bb = bay.getBoundingClientRect();
-    sockIn.style.cssText = `left:${sb.right - rb.left - 150 - 24}px;top:${sb.bottom - rb.top - 2}px;opacity:${so ? 1 : 0};transform:translateY(${(so - 1) * 12}px)`;
-    sockOut.style.cssText = `left:${bb.left - rb.left + 110 - 24}px;top:${bb.bottom - rb.top - 2}px;opacity:${so ? 1 : 0};transform:translateY(${(so - 1) * 12}px)`;
   }
 
   // ---------- the screw (the hidden way in) ----------
@@ -167,6 +199,7 @@ export function createSoulDisplay({ stagewrap, row, scene, store, isHw, getCyc, 
   function powerOn() {
     if (open) return;
     open = true; busy = true; store.set('coding-misk-soul-found', true);
+    place = inPlace() ? 'in' : 'bay';
     stagewrap.dataset.closedH = stagewrap.getBoundingClientRect().height;
     if (shown !== shell) mountShell(shell);
     go('shrink', 1, t(), .8);
@@ -203,6 +236,8 @@ export function createSoulDisplay({ stagewrap, row, scene, store, isHw, getCyc, 
   }
   function setOverride(on, quiet = false) {
     if (on === override) return;
+    // L2 and L3: the cable does not plug in (the stage bar says so)
+    if (on && place === 'in') { osd = { txt: 'NO CABLE IN THIS LAYOUT', at: t() }; return; }
     override = on;
     osd = { txt: on ? 'INPUT  ▸  STAGE' : 'INPUT  ▸  DISPLAY', at: t() };
     if (on && !phone()) cable.plugIn(() => { onOverride(true); scene.recalibrate(); });
@@ -356,6 +391,17 @@ export function createSoulDisplay({ stagewrap, row, scene, store, isHw, getCyc, 
   }
   function run() { if (!raf) raf = requestAnimationFrame(frame); }
   addEventListener('resize', () => { if (open) { delete stagewrap.dataset.closedH; run(); } });
+  // the layout changed while the display is open: it moves to its new place at once (no animation); going into the
+  // stage's place unplugs the cable first
+  function relayout() {
+    if (!open && val('shrink') <= 0.0005) return;
+    const p = inPlace() ? 'in' : 'bay';
+    if (p === place) { run(); return; }
+    if (p === 'in' && override) { override = false; onOverride(false); cable.unplug(); }
+    place = p; delete stagewrap.dataset.closedH; lastScale = 0;
+    bay.style.cssText = ''; stagewrap.style.width = ''; stagewrap.style.height = '';
+    run(); onOpen(open);
+  }
   // the theme changes the monochrome tint and the default shell (until the listener picks one)
   function themeChanged() {
     if (!store.get('coding-misk-soul-shell', '') && !open) shell = DEFAULT_SHELL[ui()];
@@ -365,7 +411,9 @@ export function createSoulDisplay({ stagewrap, row, scene, store, isHw, getCyc, 
   drawScrew();
   return {
     get open() { return open; }, get override() { return override; }, get shell() { return shell; },
-    reveal, powerOff, act, changeShell, themeChanged, cable, answer: yes => answerAsk(yes),
+    reveal, powerOff, act, changeShell, themeChanged, cable, answer: yes => answerAsk(yes), relayout,
+    // 'bay' or 'in' (the display in the stage's place, L2 and L3); the stage at size zero under the display
+    get place() { return place; }, get stageOff() { return stageOff; },
     get mode() { return mode; }, get tabOut() { return tabOut; },
   };
 }

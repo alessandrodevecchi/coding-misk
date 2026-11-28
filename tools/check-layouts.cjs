@@ -2,7 +2,8 @@
 // Usage: PLAYWRIGHT_CORE=... [PORT=5173] node tools/check-layouts.cjs [shots-dir] [--only part,part] [--write] [--json out]
 // Parts: data (src/layout/sizes.js, no browser), radio-perf (the on-air card's redraws and long tasks, tests/snapshots/radio-perf.json; --write records it),
 // layouts (each layout and the stacked form at 1440, 1280, 1024, 900 and 390 px), handles (drag, keys, limits, double
-// click, sizes per layout, reload without a jump), header (one row, Groove Lab, narrow and phone), bar (stage bar forms).
+// click, sizes per layout, reload without a jump), header (one row, Groove Lab, narrow and phone), bar (stage bar forms),
+// codemenu (the code column's buttons in a menu when the column is narrow, task 3.1).
 // Without --only every part runs except radio-perf.
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
 const fs = require('fs'), path = require('path'), os = require('os'), { execSync } = require('child_process');
@@ -470,6 +471,59 @@ async function bar(browser) {
   await ctx.close();
 }
 
+// codemenu: the code column's buttons in a menu under 440 px of column (task 3.1), measured on the column's width
+async function codemenu(browser) {
+  const ITEMS = ['code-follow', 'code-full', 'hand-save', 'hand-from-wrap', 'share', 'copy', 'save-code'];
+  const st = page => page.evaluate(ids => { const m = document.getElementById('code-menu'), c = document.getElementById('codecol'), a = c.querySelector(':scope > .actions');
+    return { w: c.clientWidth, more: !document.getElementById('code-more').hidden && !!document.getElementById('code-more').getBoundingClientRect().width, open: !m.hidden, inMenu: ids.filter(id => m.contains(document.getElementById(id))),
+      actions: !!(a && a.getBoundingClientRect().height), expanded: document.getElementById('code-more').getAttribute('aria-expanded') }; }, ITEMS);
+  let { ctx, page, errors } = await open(browser, { width: 1440, height: 900 }, { 'coding-misk-layout': 'l2', 'coding-misk-layout-sizes': { l2: { sideW: 320 } } });
+  let S = await st(page);
+  check(S.w === 320 && S.more && S.inMenu.length === ITEMS.length && !S.actions && !S.open, 'codemenu: L2 with a 320 px column puts the code\'s buttons in a menu', JSON.stringify(S));
+  check(await page.isVisible('#code-collapse') && await page.isVisible('#edhost'), 'codemenu: the collapse button and the code stay in view');
+  await page.click('#code-more'); await sleep(200); S = await st(page);
+  check(S.open && S.expanded === 'true' && await page.isVisible('#copy') && await page.isVisible('#share') && await page.isVisible('#code-full'), 'codemenu: "⋯" opens the menu with Open, Copy, full screen', JSON.stringify(S));
+  const lab = await page.evaluate(() => getComputedStyle(document.getElementById('code-full'), '::after').content);
+  check(/full screen/i.test(lab), 'codemenu: an icon button shows its name in the menu', lab);
+  const inside = await page.evaluate(() => { const m = document.getElementById('code-menu').getBoundingClientRect(), c = document.getElementById('codecol').getBoundingClientRect(), b = document.getElementById('code-more').getBoundingClientRect(); return m.left >= c.left - 1 && m.right <= c.right + 1 && m.top >= b.bottom; });
+  check(inside, 'codemenu: the menu opens under "⋯" inside the column');
+  const f0 = await page.getAttribute('#code-follow', 'aria-pressed');
+  await page.click('#code-follow'); await sleep(200);
+  check(await page.getAttribute('#code-follow', 'aria-pressed') !== f0 && !(await st(page)).open, 'codemenu: Follow edits works from the menu and closes it');
+  await page.click('#code-more'); await sleep(100); await page.click('#code-follow'); await sleep(100);
+  await page.click('#code-more'); await sleep(100); await page.keyboard.press('Escape'); await sleep(100);
+  check(!(await st(page)).open && await page.evaluate(() => document.activeElement && document.activeElement.id) === 'code-more', 'codemenu: Escape closes it and gives the focus back to "⋯"');
+  await page.click('#code-more'); await sleep(100); await page.mouse.click(200, 600); await sleep(100);
+  check(!(await st(page)).open, 'codemenu: a click outside closes it');
+  // full screen from the menu: the wide form while in full screen, the menu again after
+  await page.click('#code-more'); await sleep(100); await page.click('#code-full'); await sleep(400); S = await st(page);
+  check(!S.more && !S.inMenu.length && S.actions, 'codemenu: the full-screen code shows its buttons in the head', JSON.stringify(S));
+  await page.keyboard.press('Escape'); await sleep(400); S = await st(page);
+  check(S.more && S.inMenu.length === ITEMS.length, 'codemenu: back from full screen, the menu again', JSON.stringify(S));
+  // widening the column with the handle's keys: the buttons go back to their places
+  await page.focus('#code-resize'); for (let k = 0; k < 10; k++) await page.keyboard.press('ArrowLeft'); await sleep(400); S = await st(page);
+  const order = await page.evaluate(() => [...document.querySelectorAll('#codecol .code-tools > button')].map(b => b.id).join(','));
+  check(S.w >= 440 && !S.more && !S.inMenu.length && S.actions && order === 'code-follow,code-full,code-more,code-collapse', 'codemenu: a wider column puts the buttons back in their places', `${S.w} px, ${order}`);
+  // the hidden code shows only its button
+  await page.click('#code-collapse'); await sleep(300);
+  check(!(await page.isVisible('#code-more')), 'codemenu: no "⋯" while the code is hidden');
+  await page.click('#code-collapse'); await sleep(300);
+  check(!errors.length, 'codemenu: no page error', errors.slice(0, 2).join(' | '));
+  if (shots) await page.screenshot({ path: path.join(shots, 'codemenu-l2-wide.png') });
+  await ctx.close();
+  // the same rule in L1 (the code at 320 px) and in Italian
+  ({ ctx, page, errors } = await open(browser, { width: 1440, height: 900 }, { 'coding-misk-layout-sizes': { l1: { codeW: 320 } } }, 'it'));
+  S = await st(page);
+  check(S.more && S.inMenu.length === ITEMS.length, 'codemenu: L1 with the code at 320 px uses the menu too', JSON.stringify(S));
+  check(/comandi del codice/i.test(await page.getAttribute('#code-more', 'aria-label')), 'codemenu: Italian name of "⋯"', await page.getAttribute('#code-more', 'aria-label'));
+  await ctx.close();
+  // the stacked form: the code at the page's width, no menu
+  ({ ctx, page, errors } = await open(browser, { width: 390, height: 844 }, { 'coding-misk-layout': 'l2' }));
+  S = await st(page);
+  check(!S.more && S.actions, 'codemenu: the stacked form keeps the buttons in place', JSON.stringify(S));
+  await ctx.close();
+}
+
 (async () => {
   const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--autoplay-policy=no-user-gesture-required'] });
   console.log(`load average ${load().join(' ')}`);
@@ -479,6 +533,7 @@ async function bar(browser) {
     if (want('handles')) await handles(browser);
     if (want('header')) await header(browser);
     if (want('bar')) await bar(browser);
+    if (want('codemenu')) await codemenu(browser);
     if (want('radio-perf')) await radioPerf(browser);
   } catch (e) { check(false, 'the run finished', e.stack || e.message); }
   await browser.close();
