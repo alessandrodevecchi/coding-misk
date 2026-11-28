@@ -31,9 +31,9 @@ Starting estimate: 45-60 agent hours. Each group ends in a usable state and gets
 
 ## 3. L2 and the Soul display (6-8 h)
 
-- [ ] 3.1 L2: the column on the right with stage (16:9) and code, its two handles (column width, stage and code split; both done in the group 1 fix), the code's buttons in a menu when the column is narrow.
-- [ ] 3.2 The Soul display in L2 and L3: the stage to zero, the display in its box at the same size, the cable off with the bar's note, the stage back on close; L1 unchanged (D5).
-- [ ] 3.3 The Video look told "hidden" by the layout when the stage is hidden or at zero; L2's column counts as visible.
+- [x] 3.1 L2: the column on the right with stage (16:9) and code, its two handles (column width, stage and code split; both done in the group 1 fix), the code's buttons in a menu when the column is narrow.
+- [x] 3.2 The Soul display in L2 and L3: the stage to zero, the display in its box at the same size, the cable off with the bar's note, the stage back on close; L1 unchanged (D5).
+- [x] 3.3 The Video look told "hidden" by the layout when the stage is hidden or at zero; L2's column counts as visible.
 - **Checks:** `check-layouts` (L2 cases), `check-soul-display` (each layout: open, size, cable off, close, size back), `check-stage-video --only hidden` (hidden stage, Soul display in L2 and L3), `check-code-over` and `check-captions` at L2's stage size, `check-render-styles` light form.
 - **Guide:** the Soul display's card text says what happens in L2 and L3 (no "Show me", it stays a secret); `layouts`.
 - **Knowledge:** `visuals.md` (Video "hidden"), `pitfalls.md` (zero-size stage and IntersectionObserver).

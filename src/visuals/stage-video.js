@@ -20,8 +20,9 @@ import { createBag, stageHiddenOf, needOf, seekTo, trackTime, GRACE_HIDDEN, GRAC
 //   songKey() → the song on the stage (a change picks the next video); nextKey() → the next song when known, or null
 //   keep() → a recording or the live output window draws the stage (the video stays needed while the page is hidden)
 //   stageEl, codeFull() → the stage's wrapper (scrolled away) and the full-screen code over it
+//   stageOff() → the layout hides the stage or sends it to size zero (layouts-and-navigation D5): counts as hidden
 //   note(kind, vars) → a short message (a skipped file)
-export function createStageVideo({ look, soul = () => false, playing, track = () => null, files = () => [], songKey = () => '', nextKey = () => null, keep = () => false, stageEl = null, codeFull = () => false, note = () => {}, rand = Math.random } = {}) {
+export function createStageVideo({ look, soul = () => false, playing, track = () => null, files = () => [], songKey = () => '', nextKey = () => null, keep = () => false, stageEl = null, codeFull = () => false, stageOff = () => false, note = () => {}, rand = Math.random } = {}) {
   let el = null;          // the one element, created on first need
   let cur = null;         // the file in the element: { key, kind: 'track' | 'stage', url, ready, file, song }
   let opening = null;     // the file being opened: { key, token }
@@ -71,7 +72,7 @@ export function createStageVideo({ look, soul = () => false, playing, track = ()
     stats.created++;
     return el;
   }
-  const hidden = () => stageHiddenOf({ pageHidden: typeof document !== 'undefined' && document.hidden, inView, codeFull: codeFull(), soul: soul() });
+  const hidden = () => stageHiddenOf({ pageHidden: typeof document !== 'undefined' && document.hidden, inView, codeFull: codeFull(), soul: soul(), stageOff: stageOff() });
 
   // the stage video of the song (D5): the pick of its song, or the next from the bag (the file read ahead first)
   function stagePick(list) {

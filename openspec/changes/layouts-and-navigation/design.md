@@ -42,6 +42,7 @@
 - **Limits** (checked on drag, on keys, on load and on every window resize): code at least 320 px wide; tab at least about 560 px wide; stage at least about 160 px high; stage and code at most half the window (width for columns, height for rows). When the window shrinks, the tab's minimum wins: the code narrows to 320 px, then the stacked form takes over.
 - **Stored per layout** (`coding-misk-layout-sizes`: `{ l1: {…}, l2: {…}, l3: {…} }`), so switching layouts keeps each one's sizes. `coding-misk-code-w` becomes L1's code width once, then is no longer written.
 - **Hiding:** the stage hides to a thin strip (time, bar, song title, a button to show it again); the code hides to a button (today's collapse). The tab never hides. Hidden states are stored per layout with the sizes; `coding-misk-code-collapsed` becomes the hidden code of every layout once.
+- **Code menu:** when the code column is narrower than 440 px (measured on the column's own width, in any layout beside the tab; never in the stacked form or the full-screen code), Follow edits, full screen, Save as a new version, "from where I was", Open in strudel.cc, Copy and Save the code move into a menu opened by a "⋯" button in the code's head; the label, the hand tag, Resume, Back and the collapse button stay in the head.
 - **Pinning** (L1 and L3): a pin in the stage bar keeps the stage (L1) or the band (L3) on top while the tab scrolls; pinned, it starts at about 220 px high and keeps its own handle. L2's column is always in view, so it has no pin.
 
 ### D3. Compact header with the two mode buttons
@@ -66,6 +67,7 @@ One row: the logo, the two mode buttons Listen and Groove Lab, then, while Liste
 
 - L1: as today, the display in its bay beside the stage, with the cable.
 - L2 and L3: opening the display sends the stage to size zero and puts the display in the stage's box at the same size; closing it brings the stage back at its stored size. The SCART plug does not work there (no override by dragging the cable), and the stage bar says "Cable plug: not available in this layout". The screw stays in every layout, so the secret can always be found.
+- The stacked form keeps L1's bay (the stage, the tab and the code in one column). Changing the layout while the display is open moves it to its new place at once, unplugging the cable when it goes into the stage's place. The display fades in over the stage's box; the stage stops drawing once the display covers it.
 - This replaces "rule A" of the review (the page shown as L1 while the display is on): the owner chose the display in place of the stage.
 - While the stage is at zero, the stage counts as hidden for the Video look (see Risks).
 

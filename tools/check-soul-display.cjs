@@ -1,5 +1,7 @@
 // Browser checks for the Soul display (#46, phase 2): hidden screw and "soul" show the tab, OPEN and the question, the display's controls,
-// shell selector, override with the SCART cable (the stage shows the soul), cable dragging, power off.
+// shell selector, override with the SCART cable (the stage shows the soul), cable dragging, power off (L1). L2 and L3
+// (layouts-and-navigation D5): the screw, the display in the stage's box at its size, the stage at size zero, the cable
+// off with the bar's note, the size back on close, a layout change while open.
 // Usage: PLAYWRIGHT_CORE=... node tools/check-soul-display.cjs [shots-dir]   (dev server on :5173)
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
 const { pickUi } = require('./ui-menu.cjs');
@@ -80,6 +82,64 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
   if (shots) await page.screenshot({ path: path.join(shots, 'hw.png') });
 
   check(!errors.length, 'no page errors', errors.slice(0, 3).join(' | '));
+
+  // ---------- L2 and L3: the display in the stage's place ----------
+  for (const l of ['l2', 'l3']) {
+    const L = l.toUpperCase();
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const pg = await ctx.newPage(), errs = [];
+    pg.on('pageerror', e => errs.push(e.message));
+    await pg.goto(`http://localhost:${process.env.PORT || 5173}/`); await sleep(1500);
+    await pg.evaluate(l => { localStorage.clear(); localStorage.setItem('coding-misk-layout', JSON.stringify(l)); }, l); await pg.reload(); await sleep(3500);
+    const G = () => pg.evaluate(() => {
+      const r = e => { const b = document.querySelector(e).getBoundingClientRect(); return { x: Math.round(b.left), y: Math.round(b.top), w: Math.round(b.width), h: Math.round(b.height) }; };
+      const d = globalThis.codingMiskSoulDisplay, n = document.querySelector('#soul-note');
+      return { open: d.open, place: d.place, off: d.stageOff, override: d.override, box: r('#stagein'), canvas: r('#stage'), bay: document.querySelector('.soulbay').hidden ? null : r('.soulbay'), wrap: r('#stagewrap'), code: r('#codecol'),
+        note: !n.hidden && !!n.getBoundingClientRect().width, noteName: n.getAttribute('aria-label') || '', noteText: n.innerText, socks: getComputedStyle(document.querySelector('.soul-sock.in')).opacity };
+    });
+    await pg.click('#play'); await sleep(2500);
+    const g0 = await G();
+    check(await pg.isVisible('.soul-screw'), `${L}: the screw is in the stage's corner`);
+    for (let i = 0; i < 3; i++) { await pg.click('.soul-screw'); await sleep(i < 2 ? 350 : 1500); }
+    check(await pg.isVisible('.soul-tab'), `${L}: three turns show the tab`);
+    await pg.click('.soul-tab .st-open'); await sleep(4200);
+    let g = await G();
+    const same = (a, b) => a && b && Math.abs(a.x - b.x) <= 2 && Math.abs(a.y - b.y) <= 2 && Math.abs(a.w - b.w) <= 2 && Math.abs(a.h - b.h) <= 2;
+    check(g.open && g.place === 'in' && same(g.bay, g0.box) && same(g.box, g0.box), `${L}: the display fills the stage's box at the same size`, JSON.stringify({ box: g0.box, bay: g.bay }));
+    check(g.off && g.canvas.w === 0 && g.canvas.h === 0, `${L}: the stage goes to size zero and is not drawn`, JSON.stringify(g.canvas));
+    check(same(g.wrap, g0.wrap) && same(g.code, g0.code), `${L}: the stage's box and the code keep their places`);
+    check(g.note && /not available in this layout/i.test(g.noteName) && g.noteText.trim().length > 0, `${L}: the stage bar says the cable plug is not available`, `${g.noteName} | ${g.noteText}`);
+    await sleep(4000); await pg.keyboard.press('Enter'); await sleep(300);
+    check(await pg.evaluate(() => globalThis.codingMiskSoulDisplay.mode) === 'soul', `${L}: the question and the soul work`);
+    if (shots) await pg.screenshot({ path: path.join(shots, `${l}-open.png`) });
+    await pg.click('.sb-panel [data-act="override"]'); await sleep(1500);
+    g = await G();
+    check(!g.override && g.socks === '0' && await pg.evaluate(() => document.querySelector('#stagewrap').dataset.soul) !== 'true', `${L}: the override key does not plug the cable`);
+    const v0 = await pg.evaluate(() => globalThis.codingMiskSoul.view);
+    await pg.click('.sb-panel [data-act="next"]'); await sleep(300);
+    check(await pg.evaluate(() => globalThis.codingMiskSoul.view) !== v0, `${L}: the display's keys work`);
+    // the column narrower while open: the display follows the box
+    if (l === 'l2') {
+      await pg.focus('#code-resize'); for (let k = 0; k < 6; k++) await pg.keyboard.press('ArrowRight'); await sleep(500);
+      g = await G();
+      check(same(g.bay, g.box) && g.box.w < g0.box.w, `${L}: a narrower column, the display follows the stage's box`, JSON.stringify({ box: g.box, bay: g.bay }));
+      await pg.dblclick('#code-resize'); await sleep(500);
+    }
+    // a layout change while open: L1 puts it in the bay beside the stage, back to the stage's place after
+    await pg.evaluate(() => globalThis.codingMiskLayout.setLayout('l1')); await sleep(800);
+    g = await G();
+    check(g.place === 'bay' && !g.off && g.canvas.w > 100 && !g.note, `${L} → L1 while open: the display moves to the bay, the stage draws again`, JSON.stringify({ place: g.place, canvas: g.canvas, note: g.note }));
+    await pg.evaluate(l => globalThis.codingMiskLayout.setLayout(l), l); await sleep(800);
+    g = await G();
+    check(g.place === 'in' && g.off && g.note && same(g.bay, g.box), `L1 → ${L} while open: back in the stage's place`);
+    await pg.click('.sb-panel [data-act="power"]'); await sleep(4300);
+    g = await G();
+    const size = (a, b) => Math.abs(a.w - b.w) <= 2 && Math.abs(a.h - b.h) <= 2;
+    check(!g.open && !g.off && !g.bay && size(g.box, g0.box) && size(g.canvas, g0.canvas) && !g.note, `${L}: closing brings the stage back at the size it had`, JSON.stringify({ box: g.box, canvas: g.canvas }));
+    check(await pg.isVisible('.soul-screw'), `${L}: the screw is back`);
+    check(!errs.length, `${L}: no page errors`, errs.slice(0, 3).join(' | '));
+    await ctx.close();
+  }
   await browser.close();
   console.log(failed ? `${failed} failed` : 'all passed');
   process.exit(failed ? 1 : 0);

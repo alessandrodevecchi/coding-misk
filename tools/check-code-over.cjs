@@ -3,7 +3,7 @@
 // typing (the edited line from the editor's caret); the Live coder's typing (the edited line from the typing plan); the
 // lit tokens; the app widgets in the editor and over the stage; Copy with the calls commented out; a 9:16 fragment and
 // a 16:9 fast video with the layout (the edited line and the lit tokens from the render page); the settings card.
-// Usage: PORT=5241 PLAYWRIGHT_CORE=... node tools/check-code-over.cjs [shots-dir]   (dev server on PORT, default 5173)
+// Usage: PORT=5241 PLAYWRIGHT_CORE=... [CHECK_LAYOUT=l2|l3] node tools/check-code-over.cjs [shots-dir]   (dev server on PORT, default 5173)
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
 const fs = require('node:fs'), path = require('node:path');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -14,6 +14,8 @@ const shot = async (page, name, el = null) => { if (!SHOTS) return; fs.mkdirSync
 
 async function open(browser, store = {}) {
   const ctx = await browser.newContext({ viewport: { width: 1400, height: 950 }, acceptDownloads: true, permissions: ['clipboard-read', 'clipboard-write'] });
+  // CHECK_LAYOUT=l2|l3: run in that layout (layouts-and-navigation 3.x: the stage at L2's or L3's size)
+  if (process.env.CHECK_LAYOUT) await ctx.addInitScript(l => localStorage.setItem('coding-misk-layout', JSON.stringify(l)), process.env.CHECK_LAYOUT);
   const page = await ctx.newPage(), errors = [], downloads = [];
   page.on('pageerror', e => errors.push(e.message));
   page.on('download', d => downloads.push(d));

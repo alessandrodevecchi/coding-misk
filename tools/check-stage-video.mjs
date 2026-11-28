@@ -77,7 +77,7 @@ const CHECKS = {
     assert(seededPick([], 'x') === null, 'no files');
   },
   'hidden: the page hidden, scrolled fully away, the full-screen code, the Soul display (D9)'() {
-    assert(!stageHiddenOf({}) && stageHiddenOf({ pageHidden: true }) && stageHiddenOf({ inView: false }) && stageHiddenOf({ codeFull: true }) && stageHiddenOf({ soul: true }), 'cases');
+    assert(!stageHiddenOf({}) && stageHiddenOf({ pageHidden: true }) && stageHiddenOf({ inView: false }) && stageHiddenOf({ codeFull: true }) && stageHiddenOf({ soul: true }) && stageHiddenOf({ stageOff: true }), 'cases (with the stage at size zero by the layout)');
   },
   'needed: the look Video and the stage on screen, or kept by a recording or the live output (D9)'() {
     assert(needOf({ look: 'video', hidden: false }).needed && !needOf({ look: 'pixel', hidden: false }).needed, 'look');

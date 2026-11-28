@@ -2,7 +2,8 @@
 // Groups (--only a,b): look (menu, reload, a song's own look, the fallback), renders (every render on the video in neon,
 // hardware and light, 16:9 and 9:16 pictures, pass times), size (Fill, Fit with the theme's bands, Stretch), muted
 // (the element muted, the master output equal to Palco), time (pause, play on, a seek leaves a stage video alone, one
-// video per song and the bag), hidden (background tab, scrolled fully and half away, full-screen code, Soul display,
+// video per song and the bag), hidden (background tab, scrolled fully and half away, full-screen code, Soul display
+// override in L1 and in the stage's place in L2 and L3,
 // a return within the grace), grace (60 s hidden, 30 s after another look, a return after the release from 0 with the
 // fallback look first), memory (Normal draw time at 1080p, the heap over 20 radio songs, one element and one URL, the
 // processes' memory with a paused element, the reopen time of the test files and a 4K file), audio (D9b: long tasks
@@ -305,6 +306,22 @@ const play = async page => { if (!(await page.evaluate(() => document.querySelec
       await page.click('.sb-panel [data-act="override"]'); await sleep(1800);
       check(!(await paused(page)), 'the override off: the video plays again');
     } else check(false, 'the Soul display override set by the check', soulOk);
+    // L2 and L3 (layouts-and-navigation D5, task 3.3): the column's stage counts as visible; the Soul display in the
+    // stage's place sends the stage to size zero, which the layout tells as hidden; closing it brings the video back
+    await page.evaluate(() => globalThis.codingMiskSoulDisplay.powerOff()); await sleep(4500);
+    for (const l of ['l2', 'l3']) {
+      await page.evaluate(l => globalThis.codingMiskLayout.setLayout(l), l); await sleep(900);
+      check(!(await paused(page)), `${l.toUpperCase()}: the stage in view, the video plays`);
+      await page.evaluate(() => globalThis.codingMiskSoulDisplay.reveal()); await sleep(1500);
+      await page.click('.soul-tab .st-open'); await sleep(2500);
+      s = await S(page);
+      const off = await page.evaluate(() => globalThis.codingMiskSoulDisplay.stageOff);
+      check(off && s.hidden && s.paused, `${l.toUpperCase()}: the Soul display in the stage's place, the stage at size zero counts as hidden and the video pauses`, JSON.stringify({ off, hidden: s.hidden, paused: s.paused }));
+      await sleep(3000); await page.evaluate(() => globalThis.codingMiskSoulDisplay.powerOff()); await sleep(4500);
+      s = await S(page);
+      check(!s.hidden && !s.paused, `${l.toUpperCase()}: the display closed, the video plays again`, JSON.stringify({ hidden: s.hidden, paused: s.paused }));
+    }
+    await page.evaluate(() => globalThis.codingMiskLayout.setLayout('l1')); await sleep(300);
     check(!errors.length, 'hidden: no page errors', errors.join('; '));
     await ctx.close();
   }

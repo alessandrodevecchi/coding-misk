@@ -93,7 +93,9 @@ export function seededPick(files, songId, part = 0, sig = folderSignature(files)
 
 // the stage counts as hidden (D9): the page hidden, the stage scrolled fully away, the full-screen code over it, or the
 // Soul display overriding it
-export const stageHiddenOf = ({ pageHidden = false, inView = true, codeFull = false, soul = false } = {}) => !!(pageHidden || !inView || codeFull || soul);
+// stageOff: the layout says the stage is hidden or at size zero (the Soul display in its place in L2 and L3,
+// layouts-and-navigation D5); a zero-size box can still be reported as intersecting, so the layout tells it directly
+export const stageHiddenOf = ({ pageHidden = false, inView = true, codeFull = false, soul = false, stageOff = false } = {}) => !!(pageHidden || !inView || codeFull || soul || stageOff);
 // the video is needed (D9): the look is Video and the stage is on screen, or a recording or the live output draws it.
 // → { needed, grace } (grace: how long a video no longer needed is kept, by the reason)
 export function needOf({ look, hidden, keep = false }) {
