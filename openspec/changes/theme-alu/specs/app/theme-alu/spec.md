@@ -73,3 +73,22 @@ In ALU and GRAFITE with the Alu code theme, the code panel SHALL show each numbe
 #### Scenario: Low-pass first
 - **WHEN** the open track's first device is a Low-pass at 1200 Hz
 - **THEN** `1200` in its `.lpf(1200)` is blue with a line under it, and turning the knob changes the blue number
+
+### Requirement: Theme picker with preview tiles
+The theme choice in the ☰ "Theme and language" panel and in Settings → Appearance SHALL be one grid of tiles, three per row, adding rows as themes are added, with no tile cut and no sideways scroll at 390 px. Each tile SHALL show a small swatch in the colours of the theme it stands for, not of the active theme, and the theme's name.
+
+#### Scenario: Five tiles in the panel
+- **WHEN** the listener opens the ☰ panel at 390 px or at 1440 px
+- **THEN** five tiles show in two rows inside the panel, GRAFITE whole, each with its own colours, and the active theme's tile has a thick border and a check mark
+
+#### Scenario: Same picker in Settings
+- **WHEN** the listener opens Settings → Appearance
+- **THEN** the Theme row shows the same tiles, and pressing one applies that theme at once and marks it in the ☰ panel too
+
+### Requirement: Pressed theme tile
+The pressed theme tile SHALL be marked by more than colour, with a thicker border and a check mark, in every theme. Keyboard focus SHALL be visible, and each tile SHALL be a button with `aria-pressed` in a labelled group.
+
+#### Scenario: Keyboard
+- **WHEN** the listener tabs to the GRAFITE tile in ALU and presses Enter
+- **THEN** the focus ring shows around the tile, GRAFITE applies, and its tile alone has the thick border and the check mark
+

@@ -180,9 +180,40 @@ const NOT_OPTIONS = ['set-phrases/Space of the samples', 'set-video/Texts on sta
   const ph = await page.evaluate(() => { const r = document.querySelector('#ui-menu').getBoundingClientRect(); return { left: r.left, right: innerWidth - r.right, over: document.documentElement.scrollWidth > innerWidth }; });
   check(ph.left >= 4 && ph.right >= 4 && !ph.over, 'at 390 px the panel fits the window, no sideways scroll', JSON.stringify(ph));
   const five = await page.evaluate(() => { const g = document.querySelector('#ui-menu [data-uitheme]').parentElement.getBoundingClientRect(), bs = [...document.querySelectorAll('#ui-menu [data-uitheme]')].map(b => b.getBoundingClientRect()); return { inside: bs.every(r => r.left >= g.left - 1 && r.right <= g.right + 1), rows: new Set(bs.map(r => Math.round(r.top))).size, minW: Math.min(...bs.map(r => r.width)), fits: bs.every(r => r.right <= innerWidth - 4) }; });
-  check(five.inside && five.fits && five.minW >= 36, 'at 390 px the five theme buttons fit the panel', JSON.stringify(five));
+  check(five.inside && five.fits && five.minW >= 36, 'at 390 px the five theme tiles fit the panel', JSON.stringify(five));
+  // theme-alu D14: tiles, three per row, swatches in each theme's own colours, the pressed tile marked by more than colour
+  const tiles = async () => page.evaluate(() => {
+    const g = document.querySelector('#ui-menu .theme-tiles'), bs = [...g.querySelectorAll('[data-uitheme]')], p = document.querySelector('#ui-menu').getBoundingClientRect();
+    const rows = new Map(); for (const b of bs) { const y = Math.round(b.getBoundingClientRect().top); rows.set(y, (rows.get(y) || 0) + 1); }
+    const sw = bs.map(b => getComputedStyle(b.querySelector('.tt-sw')).getPropertyValue('--tt-bg').trim());
+    const on = bs.find(b => b.getAttribute('aria-pressed') === 'true'), off = bs.find(b => b.getAttribute('aria-pressed') === 'false');
+    const look = b => ({ border: getComputedStyle(b).borderTopWidth, check: getComputedStyle(b.querySelector('.tt-check')).display });
+    return { role: g.getAttribute('role'), label: g.getAttribute('aria-labelledby'), perRow: [...rows.values()].join(), sw: sw.join(), on: on && on.dataset.uitheme, onLook: on && look(on), offLook: off && look(off),
+      inside: bs.every(b => { const r = b.getBoundingClientRect(); return r.left >= p.left && r.right <= p.right; }), over: document.documentElement.scrollWidth > innerWidth };
+  });
+  const SW = '#0d0818,#141416,#f5f3f8,#e6e6e2,#141414';
+  let tt = await tiles();
+  check(tt.role === 'group' && tt.label === 'ui-menu-theme' && tt.perRow === '3,2' && tt.inside && !tt.over, 'at 390 px the theme tiles: a labelled group, three per row, inside the panel', JSON.stringify(tt));
+  check(tt.sw === SW, "each tile's swatch in its own theme's ground, not the active theme's", tt.sw);
+  check(tt.on === 'light' && tt.onLook.border === '2px' && tt.onLook.check === 'block' && tt.offLook.border === '1px' && tt.offLook.check === 'none', 'the pressed tile alone has the 2 px border and the check mark', JSON.stringify(tt));
+  // twelve themes: the grid adds rows, no tile cut, no sideways scroll
+  const twelve = await page.evaluate(() => { const g = document.querySelector('#ui-menu .theme-tiles'), extra = [];
+    for (let i = 0; i < 7; i++) { const c = g.children[i % 5].cloneNode(true); c.removeAttribute('data-uitheme'); g.appendChild(c); extra.push(c); }
+    const p = document.querySelector('#ui-menu').getBoundingClientRect(), bs = [...g.children].map(b => b.getBoundingClientRect());
+    const out = { rows: new Set(bs.map(r => Math.round(r.top))).size, inside: bs.every(r => r.left >= p.left && r.right <= p.right), over: document.documentElement.scrollWidth > innerWidth };
+    extra.forEach(c => c.remove()); return out; });
+  check(twelve.rows === 4 && twelve.inside && !twelve.over, 'twelve tiles at 390 px: four rows, inside the panel, no sideways scroll', JSON.stringify(twelve));
   if (shots) await page.screenshot({ path: path.join(shots, 'menu-390.png'), clip: { x: 0, y: 0, width: 390, height: 360 } });
   await page.keyboard.press('Escape'); await page.setViewportSize({ width: 1300, height: 1100 }); await pickUi(page, 'neon'); await sleep(300);
+  // keyboard: Tab from the pressed tile to the next, Enter applies it, the focus ring shows (theme-alu D14)
+  {
+    await page.click('#open-menu'); await sleep(200);
+    const f0 = await page.evaluate(() => document.activeElement.dataset.uitheme);
+    await page.keyboard.press('Tab'); await page.keyboard.press('Enter'); await sleep(300);
+    const k = await page.evaluate(() => { const a = document.activeElement; return { now: a.dataset.uitheme, ring: getComputedStyle(a).outlineStyle, pressed: a.getAttribute('aria-pressed'), saved: JSON.parse(localStorage.getItem('coding-misk-ui')), n: document.querySelectorAll('#ui-menu [data-uitheme][aria-pressed="true"]').length }; });
+    check(f0 === 'neon' && k.now === 'hw' && k.ring !== 'none' && k.pressed === 'true' && k.saved === 'hw' && k.n === 1, 'keyboard on the tiles: focus on the pressed tile, Tab, Enter applies HW, focus ring shown', JSON.stringify({ f0, ...k }));
+    await page.keyboard.press('Escape'); await pickUi(page, 'neon'); await sleep(300);
+  }
   if (!(await page.isVisible('#tab-impostazioni'))) { await page.click('#open-settings'); await sleep(300); }
 
   // radio defaults and export format

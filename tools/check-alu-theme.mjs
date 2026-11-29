@@ -6,6 +6,8 @@
 // the light recess (known, not used as the only signal) and are only printed.
 // Usage: node --no-warnings tools/check-alu-theme.mjs [--table]
 import fs from 'node:fs';
+import { THEME_SWATCH, SWATCH_SOURCE } from '../src/theme-tiles.js';
+import { UIS } from '../src/theme-pick.js';
 
 const table = process.argv.includes('--table');
 const strip = s => s.replace(/\/\*[\s\S]*?\*\//g, '');
@@ -49,5 +51,13 @@ for (const [where, T] of [['light', light], ['dark', dark]]) {
 // the dark tokens equal neon's
 for (const k of ['bg', 'panel', 'panel2', 'line', 'ink', 'muted', 'a1', 'a2']) check(light[`dk-${k}`] === neon[k], `--dk-${k} equals neon's --${k}`, `${light[`dk-${k}`]} vs ${neon[k]}`);
 check(light['dk-s3'] === neon.s3, '--dk-s3 equals neon\'s --s3');
+// the theme tiles' swatches (D14): one per theme, each value the token it copies
+check(UIS.every(u => THEME_SWATCH[u] && SWATCH_SOURCE[u]), 'every theme has a swatch and its source', UIS.join());
+for (const u of UIS) {
+  const [file, sel, map] = SWATCH_SOURCE[u];
+  const css = strip(fs.readFileSync(new URL(`../src/${file}`, import.meta.url), 'utf8'));
+  const T = u === 'grafite' ? { ...vars(css, SWATCH_SOURCE.alu[1]), ...vars(css, sel) } : vars(css, sel);
+  for (const [k, tok] of Object.entries(map)) check((T[tok] || '').toLowerCase() === THEME_SWATCH[u][k].toLowerCase(), `swatch ${u}.${k} equals --${tok} of ${sel}`, `${THEME_SWATCH[u][k]} vs ${T[tok]}`);
+}
 console.log(failed ? `${failed} failed` : 'ALU theme tokens: all passed (light and dark)');
 process.exit(failed ? 1 : 0);

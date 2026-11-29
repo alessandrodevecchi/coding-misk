@@ -24,6 +24,10 @@ The owner approved a fourth app theme on 26 November (`#95`), worked out in a de
 - **Phase D, console keys**: the radio console's buttons show their shortcut key in every theme (hidden on phones and touch screens); in ALU and GRAFITE they are square keys.
 - **Phase E, coloured code numbers**: in ALU and GRAFITE with the Alu code theme, the numbers the open track's coloured knobs write, and the `.knob(n)` sliders of those knobs, take the knob's colour; other numbers and sliders keep theirs.
 
+**Fourth step (29 November 2026, theme picker)**:
+
+- **Preview tiles instead of a row of keys**: in the ☰ panel the row of five theme keys did not wrap and cut GRAFITE. The picker in the panel and in Settings → Appearance becomes one grid of tiles, three per row, each with a swatch of that theme's colours and its name; the pressed tile has a thick border and a check mark. Layout and Language rows unchanged (design D14).
+
 Not in scope: layout changes, knobs (only the hardware theme turns sliders into knobs), colour-coded encoders, the player screen, numbered tabs, the console as keys, a new stage render. Still later: knobs in ALU (phase C), the console as keys (D), code numbers in the knobs' colours (E), the waveform in the player (backlog).
 
 ## Capabilities

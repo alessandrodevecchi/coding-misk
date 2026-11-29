@@ -31,7 +31,9 @@ const check = (ok, name, extra = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'}  
 // parts that imitate a device keep a dark inner screen in light (design D3): not dark patches
 const DEVICE = ['.stagewrap', '.comp-lcd', '.sb-scr', '.sb-rim', '.sb-well', '.sb-door', '.sb-dark', '.soul-sock', '.soul-tab',
   '.video-prev', '.vid-preview', '.fm-prev', '.sb-pad', '.knob', '.onair-bar.on', '.pb-onair.on', '.rec-btn', '.sb-modal', '.sb-photo',
-  '.sb-art', '.vswitch .vs-lamp', '.onair.on', '.soul-display', '.sd-shell'];
+  '.sb-art', '.vswitch .vs-lamp', '.onair.on', '.soul-display', '.sd-shell',
+  // the theme picker's swatches show each theme's own ground, dark ones too (theme-alu D14)
+  '.tt-sw'];
 
 // the probe, in the page: { bad: [...], dark: [...], canvases: [...], skipped }
 function probe(DEVICE) {
