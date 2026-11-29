@@ -203,8 +203,11 @@ async function keys(browser) {
     await page.keyboard.press(back); await sleep(300);
     await page.keyboard.press('Home'); await sleep(300);
     check((await navState(page)).open === 'tab-artisti', `keys (${form}): Home opens the first view`);
+    const y0 = await page.evaluate(() => { document.body.style.minHeight = '4000px'; scrollTo(0, 200); return scrollY; });
     await page.keyboard.press(other); await sleep(200);
     check((await navState(page)).open === 'tab-artisti', `keys (${form}): ${other} does not move the ${form}`);
+    // (and does not scroll the page either: only the Radio lets Up and Down through to its energy shortcuts, D6)
+    check(await page.evaluate(() => scrollY) === y0, `keys (${form}): ${other} does not scroll the page`, `${y0} → ${await page.evaluate(() => scrollY)}`);
     check(!errors.length, `keys (${form}): no page error`, errors.slice(0, 2).join(' | '));
     await ctx.close();
   }

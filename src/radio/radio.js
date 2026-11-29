@@ -2425,6 +2425,8 @@ export function createRadio({ liveBus = null, root, t, tx, esc, store, options, 
     nav = createNav({
       host: root.querySelector('#radio-nav'), section: 'radio', label: () => t('radioViews'), store, t, switchIcon: NAV_SWITCH, allIcon: NAV_ALL,
       measure: () => root, views: navViews, current: () => curView, onSelect: id => showView(id), onForm: f => { root.dataset.nav = f; },
+      // Up and Down on the row of tabs: the energy shortcuts while a song is on air (else nothing, as on every navigation)
+      passKeys: k => (k === 'ArrowUp' || k === 'ArrowDown') && !!S,
     });
     // the strip's height for the navigation that sticks under it
     const strip = root.querySelector('#radio-strip'), setH = () => root.style.setProperty('--rstrip-h', `${strip.offsetHeight}px`);
