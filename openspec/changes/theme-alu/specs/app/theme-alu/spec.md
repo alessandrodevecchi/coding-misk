@@ -7,12 +7,23 @@ The app SHALL offer a fourth theme, ALU, beside NEON, HW and LIGHT (CHIARO), in 
 - **WHEN** the listener opens the ☰ panel and presses ALU
 - **THEN** the page turns matte light grey with dark text, thin borders, square keys and no glow, ALU is shown pressed, and after a reload the page starts in ALU
 
-### Requirement: ALU variant
-While ALU is on, a Variant row SHALL offer Light, Dark and System. Dark SHALL switch the body to the dark set of the same theme; System SHALL follow the system preference live. The variant SHALL be stored apart from the theme.
+### Requirement: GRAFITE, the dark ALU
+The picker SHALL offer GRAFITE (en GRAPHITE) as its own theme: the dark set of ALU with the same keys, screens and accent. There SHALL be no variant row and no «Follow the system» option. A stored System variant or «Follow the system» SHALL become, once at start, the theme the system showed at that moment.
 
-#### Scenario: Dark variant
-- **WHEN** ALU is on and the listener presses Dark
+#### Scenario: Picking GRAFITE
+- **WHEN** the listener presses GRAFITE in the ☰ panel
 - **THEN** the page turns dark grey with light text and the same keys, screens and accent, and a reload keeps it
+
+#### Scenario: Old follow setting
+- **WHEN** the app starts with «Follow the system» stored and the system in dark mode
+- **THEN** the theme is NEON, stored as such, and the follow setting is gone
+
+### Requirement: Screens and numbers in ALU
+In ALU and GRAFITE the stage bar, the hidden stage strip, the radio's on-air strip and the player's title line SHALL be black screens; only the player's bar counter SHALL use dot-matrix digits. Section views and panels SHALL show a written number by position; no key SHALL switch views by number.
+
+#### Scenario: Panel hidden
+- **WHEN** a view has three panels and the second is hidden
+- **THEN** the shown panels read 01 and 02
 
 ### Requirement: One accent, red for on air
 In ALU the accent SHALL be one orange, for what plays and for the main action; red SHALL be used only for on air and record; there SHALL be no glow outside the stage.
