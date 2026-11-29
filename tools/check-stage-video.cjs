@@ -3,7 +3,7 @@
 // hardware and light, 16:9 and 9:16 pictures, pass times), size (Fill, Fit with the theme's bands, Stretch), muted
 // (the element muted, the master output equal to Palco), time (pause, play on, a seek leaves a stage video alone, one
 // video per song and the bag), hidden (background tab, scrolled fully and half away, full-screen code, Soul display
-// override in L1 and in the stage's place in L2 and L3,
+// override in L1 and in the stage's place in L2 and L3, the stage hidden by the person in each layout, a pinned stage,
 // a return within the grace), grace (60 s hidden, 30 s after another look, a return after the release from 0 with the
 // fallback look first), memory (Normal draw time at 1080p, the heap over 20 radio songs, one element and one URL, the
 // processes' memory with a paused element, the reopen time of the test files and a 4K file), audio (D9b: long tasks
@@ -321,6 +321,26 @@ const play = async page => { if (!(await page.evaluate(() => document.querySelec
       await sleep(3000); await page.evaluate(() => globalThis.codingMiskSoulDisplay.powerOff()); await sleep(4500);
       s = await S(page);
       check(!s.hidden && !s.paused, `${l.toUpperCase()}: the display closed, the video plays again`, JSON.stringify({ hidden: s.hidden, paused: s.paused }));
+    }
+    await page.evaluate(() => globalThis.codingMiskLayout.setLayout('l1')); await sleep(300);
+    // the stage hidden by the person (layouts-and-navigation 5.2): hidden for the video, back on show; a pinned stage
+    // (L1, L3) stays in view while the tab scrolls, so the video plays on
+    for (const l of ['l1', 'l2', 'l3']) {
+      await page.evaluate(l => globalThis.codingMiskLayout.setLayout(l), l); await sleep(700);
+      await page.click('#stage-hide'); await sleep(900);
+      s = await S(page);
+      check(s.hidden && s.paused, `${l.toUpperCase()}: the stage hidden by the person counts as hidden and the video pauses`, JSON.stringify({ hidden: s.hidden, paused: s.paused }));
+      await page.click('#stage-show'); await sleep(900);
+      s = await S(page);
+      check(!s.hidden && !s.paused && s.stats.opens === opens0, `${l.toUpperCase()}: shown again within the grace, the video goes on, not reopened`, JSON.stringify({ hidden: s.hidden, paused: s.paused, opens: s.stats.opens }));
+    }
+    for (const l of ['l1', 'l3']) {
+      await page.evaluate(l => globalThis.codingMiskLayout.setLayout(l), l); await sleep(500);
+      await page.evaluate(() => globalThis.codingMiskLayout.setPinned(true)); await sleep(500);
+      await page.evaluate(() => { document.body.style.minHeight = '4000px'; window.scrollTo(0, 2500); }); await sleep(900);
+      s = await S(page);
+      check(!s.hidden && !s.paused, `${l.toUpperCase()}: the stage pinned and the tab scrolled far down, the video plays`, JSON.stringify({ hidden: s.hidden, paused: s.paused, y: await page.evaluate(() => scrollY) }));
+      await page.evaluate(() => { globalThis.codingMiskLayout.setPinned(false); window.scrollTo(0, 0); }); await sleep(500);
     }
     await page.evaluate(() => globalThis.codingMiskLayout.setLayout('l1')); await sleep(300);
     check(!errors.length, 'hidden: no page errors', errors.join('; '));

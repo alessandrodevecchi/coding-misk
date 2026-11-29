@@ -6,6 +6,11 @@
 // before and after the change: it reads the renderer's sizes when it reports them, else today's work sizes.
 // Usage: PLAYWRIGHT_CORE=... PORT=5173 node tools/measure-render-density.cjs [shots-dir] [--seconds 30] [--looks tramonto,palco]
 //        [--renders bit,crt,led,ascii,terminal] [--outputs window,fs1,fs2,video,frag] [--density coarse,normal,fine] [--label before]
+// The largest stage of each layout (layouts-and-navigation 5.4, design "Risks: render cost"): --outputs l1max,l2max,l3max
+// (an ultra-wide window, 3440 × 1440 at ratio 1) and l1max2x,l2max2x,l3max2x (2560 × 1440 at ratio 2, the most
+// device pixels a stage gets) open the page in that layout with every handle at its largest, no forced size; the row
+// also gives the stage's backing size, the median pass of the last third (after the light form had its chance) and
+// whether it is within the 8 ms budget of the automatic light form (D8).
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
 const fs = require('fs');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -26,6 +31,14 @@ const OUT = {
   video: { name: 'video 1080p', vw: 1440, vh: 900, dsf: 1, target: [1920, 1080] },
   frag: { name: 'fragment 1080×1920', vw: 1440, vh: 900, dsf: 1, target: [1080, 1920] },
 };
+// the largest stage per layout: every size of the layout stored far past its limit, so the page clamps it to the largest
+const BIG = 99999;
+const MAX_SIZES = { l1: { l1: { stageH: BIG } }, l2: { l2: { sideW: BIG, splitH: BIG } }, l3: { l3: { bandH: BIG, splitW: BIG } } };
+for (const l of ['l1', 'l2', 'l3']) {
+  OUT[`${l}max`] = { name: `${l.toUpperCase()} largest stage, 3440×1440 @1`, vw: 3440, vh: 1440, dsf: 1, layout: l };
+  OUT[`${l}max2x`] = { name: `${l.toUpperCase()} largest stage, 2560×1440 @2`, vw: 2560, vh: 1440, dsf: 2, layout: l };
+}
+const BUDGET_MS = 8;
 
 // the sizes of the last pass, in device pixels: the renderer's own report, else today's rules (passSizes(render, cw, ch, light))
 const sizesIn = (page, render, light) => page.evaluate(async ([render, light]) => {
@@ -53,17 +66,18 @@ async function stageCase(browser, o, look, render, density) {
   const ctx = await browser.newContext({ viewport: { width: o.vw, height: o.vh }, deviceScaleFactor: o.dsf });
   const page = await ctx.newPage(), errors = [];
   page.on('pageerror', e => errors.push(e.message));
-  await page.addInitScript(([look, render, density]) => {
+  await page.addInitScript(([look, render, density, layout, sizes]) => {
+    if (layout) { localStorage.setItem('coding-misk-layout', JSON.stringify(layout)); localStorage.setItem('coding-misk-layout-sizes', JSON.stringify(sizes)); localStorage.setItem('coding-misk-code-follow', 'true'); }
     localStorage.setItem('coding-misk-lang', '"en"'); localStorage.setItem('coding-misk-look', JSON.stringify(look)); localStorage.setItem('coding-misk-render', JSON.stringify(render));
     if (density === 'normal') localStorage.removeItem('coding-misk-render-density'); else localStorage.setItem('coding-misk-render-density', JSON.stringify(density));
-  }, [look, render, density]);
+  }, [look, render, density, o.layout || null, o.layout ? MAX_SIZES[o.layout] : null]);
   await page.goto(URL);
   await page.waitForFunction(() => document.querySelector('strudel-editor') && document.querySelector('strudel-editor').editor && globalThis.codingMiskVisuals, null, { timeout: 30000 });
   await sleep(2000);
   await page.locator('#track-pick').selectOption('luci-rosse'); await sleep(800);
   await page.locator('#looks').selectOption(look); await page.locator('#renders').selectOption(render); await sleep(200);
-  // the stage at the output's size (full screen: the whole viewport)
-  await page.addStyleTag({ content: `#stage{position:fixed!important;left:0!important;top:0!important;width:${o.box[0]}px!important;height:${o.box[1]}px!important;z-index:2147483000!important;max-width:none!important;max-height:none!important}` });
+  // the stage at the output's size (full screen: the whole viewport); a layout's largest stage keeps the page's own size
+  if (!o.layout) await page.addStyleTag({ content: `#stage{position:fixed!important;left:0!important;top:0!important;width:${o.box[0]}px!important;height:${o.box[1]}px!important;z-index:2147483000!important;max-width:none!important;max-height:none!important}` });
   await page.evaluate(() => document.querySelector('#play').click());
   await sleep(500);
   await page.evaluate(() => { globalThis.codingMiskPassTimes.length = 0; });
@@ -72,9 +86,11 @@ async function stageCase(browser, o, look, render, density) {
   const r = await page.evaluate(() => ({ passes: globalThis.codingMiskPassTimes.slice(), light: globalThis.codingMiskVisuals.lightForm }));
   const S = await sizesIn(page, render, r.light);
   const png = await crop(page);
+  const box = await page.evaluate(() => { const c = document.querySelector('#stage'), b = c.getBoundingClientRect(); return { w: Math.round(b.width), h: Math.round(b.height), cw: c.width, ch: c.height }; });
   await page.evaluate(() => document.querySelector('#play').click()).catch(() => {});
   await ctx.close();
-  return { S, ms: median(r.passes), n: r.passes.length, light: r.light ? `on at ${lightAt ?? '?'} s` : 'off', png, errors };
+  const tail = median(r.passes.slice(Math.floor(r.passes.length * 2 / 3)));
+  return { S, ms: median(r.passes), tail, box, n: r.passes.length, light: r.light ? `on at ${lightAt ?? '?'} s` : 'off', png, errors };
 }
 
 async function videoCase(page, o, look, render, density) {
@@ -105,11 +121,13 @@ async function videoCase(page, o, look, render, density) {
   const line = (o, look, render, density, r) => {
     const S = r.S, d = S.dpr || 1, f = v => (Number.isFinite(v) ? +v.toFixed(2) : '-');
     const cell = S.crt ? `scanline ${f(S.cellH)} dev / ${f(S.cellH / d)} log` : `${f(S.cellW)}×${f(S.cellH)} dev / ${f(S.cellW / d)}×${f(S.cellH / d)} log`;
-    const row = `| ${o.name} | ${look} | ${render} | ${density} | ${cell} | ${S.rows ?? '-'}×${S.cols ?? '-'} | ${f(r.ms)} ms (${r.n}) | ${r.light} |`;
+    const big = o.layout ? ` | ${r.box.w}×${r.box.h} (${r.box.cw}×${r.box.ch} dev) | ${f(r.tail)} ms | ${r.tail <= BUDGET_MS ? 'within' : 'OVER'}` : '';
+    const row = `| ${o.name} | ${look} | ${render} | ${density} | ${cell} | ${S.rows ?? '-'}×${S.cols ?? '-'} | ${f(r.ms)} ms (${r.n}) | ${r.light}${big} |`;
     rows.push(row); console.log(row);
     if (r.errors.length) console.log(`      page errors: ${r.errors.join('; ')}`);
   };
-  console.log('| output | look | render | density | cell (device / logical px) | rows×cols | median pass | light form |\n| --- | --- | --- | --- | --- | --- | --- | --- |');
+  const bigHead = OUTPUTS.some(k => OUT[k] && OUT[k].layout);
+  console.log(`| output | look | render | density | cell (device / logical px) | rows×cols | median pass | light form |${bigHead ? ' stage box | last third | budget 8 ms |' : ''}\n| --- | --- | --- | --- | --- | --- | --- | --- |${bigHead ? ' --- | --- | --- |' : ''}`);
   for (const key of OUTPUTS) {
     const o = OUT[key];
     if (o.target) {

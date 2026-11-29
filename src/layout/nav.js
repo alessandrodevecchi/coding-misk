@@ -43,7 +43,8 @@ export function viewToOpen(stored, section, ids, old = null) {
 // status, tip, attrs }], current() → the chosen view id, fixed ('index' for Settings, else null: the setting applies),
 // measure() → the element whose width is "the tab's width", store, t, onSelect(id, how) (how: 'click' or 'key'),
 // all: { open() → bool, set(open) } for the phone's "All" key (else the component keeps it itself), switchIcon (the
-// quick switch's drawn icon), onForm(form) after the form changes.
+// quick switch's drawn icon), onForm(form) after the form changes, passKeys(key) → true for an arrow across the form
+// that the section handles itself (left to the page).
 export function createNav(o) {
   const host = o.host;
   let shownForm = null, allOpen = false, lastKey = '';
@@ -121,9 +122,10 @@ export function createNav(o) {
     const back = vertical ? 'ArrowUp' : 'ArrowLeft', fwd = vertical ? 'ArrowDown' : 'ArrowRight';
     const items = [...host.querySelectorAll('.snav-item')], i = items.indexOf(b);
     const j = e.key === fwd ? i + 1 : e.key === back ? i - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? items.length - 1 : null;
-    // Left and Right across the index do nothing (and are not left to the page's own tab-row keys); Up and Down on a
-    // row of tabs are left to the page (the Radio's energy shortcuts work with the focus on its tabs, owner decision 5)
-    if (j === null) { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') e.preventDefault(); return; }
+    // the arrows across the form do nothing (and are not left to the page's own tab-row keys or its scroll), except
+    // the keys the section handles itself (o.passKeys(key): the Radio's Up and Down energy shortcuts with the focus on
+    // its row of tabs while a song is on air, owner decision 5)
+    if (j === null) { if (e.key.startsWith('Arrow') && !(o.passKeys && o.passKeys(e.key))) e.preventDefault(); return; }
     e.preventDefault();
     const next = items[(j + items.length) % items.length], id = next.dataset.view;
     o.onSelect(id, 'key');

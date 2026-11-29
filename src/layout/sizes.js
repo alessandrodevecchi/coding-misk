@@ -13,12 +13,21 @@ export const PAD = 32, HANDLE = 20, TAB_MIN = 560, CODE_MIN = 320;
 // the size each handle sets, per layout: [layout, handle] → the size it sets (its CSS variable in SIZE_VARS). The four
 // handles: row (L1's stage height, L3's band height), col (L1's code width, L2's column width), splitY (L2's stage
 // height inside the column, over the code) and splitX (L3's stage width inside the band, beside the code)
-export const SIZE_VARS = { stageH: '--stage-h', codeW: '--code-w', sideW: '--side-w', bandH: '--band-h', splitH: '--split-h', splitW: '--split-w' };
+export const SIZE_VARS = { stageH: '--stage-h', codeW: '--code-w', sideW: '--side-w', bandH: '--band-h', splitH: '--split-h', splitW: '--split-w', pinStageH: '--pin-h', pinBandH: '--pin-h' };
 export const HANDLE_SIZE = {
   l1: { row: 'stageH', col: 'codeW', splitY: null, splitX: null },
   l2: { row: null, col: 'sideW', splitY: 'splitH', splitX: null },
   l3: { row: 'bandH', col: null, splitY: null, splitX: 'splitW' },
 };
+// pinning (D2): L1 pins the stage, L3 the band; pinned, the row handle sets a size of its own (L1: the stage's drawing,
+// L3: the band), starting at about 220 px of drawing; L2's column is always in view and has no pin
+export const PIN_SIZE = { l1: 'pinStageH', l3: 'pinBandH' };
+export const PIN_START = 220;
+export const canPin = layout => !!PIN_SIZE[layout];
+// the size the row handle sets in a layout now: the pinned size while pinned, else the layout's own
+export const rowKind = (sizes, layout) => (sizes[layout] && sizes[layout].pinned && PIN_SIZE[layout]) || HANDLE_SIZE[layout].row;
+// the sizes a layout uses for its CSS variables (the pinned size only while pinned)
+export const kindsOf = (sizes, layout) => [...new Set([...Object.values(HANDLE_SIZE[layout]).filter(Boolean), ...(sizes[layout] && sizes[layout].pinned && PIN_SIZE[layout] ? [PIN_SIZE[layout]] : [])])];
 // the stage bar's height (the band's drawing is the band minus the bar) and the room L2's column keeps for the header,
 // the player bar and the code under the stage (D2)
 export const BAR_H = 46, L2_KEEP = 426;
@@ -31,7 +40,13 @@ export const layoutOf = v => (LAYOUTS.includes(v) ? v : 'l1');
 export const effectiveLayout = (layout, width) => (width < STACK_BELOW ? 'stack' : layoutOf(layout));
 
 const num = v => (Number.isFinite(v) && v > 0 ? Math.round(v) : null);
-const blank = () => ({ l1: { stageH: null, codeW: null, codeHidden: false }, l2: { sideW: null, splitH: null, codeHidden: false }, l3: { bandH: null, splitW: null, codeHidden: false } });
+// per layout: its sizes (null: the starting size), the code and the stage hidden (D2), pinned and the pinned size (L1, L3)
+const FLAGS = ['codeHidden', 'stageHidden', 'pinned'];
+const blank = () => ({
+  l1: { stageH: null, codeW: null, codeHidden: false, stageHidden: false, pinned: false, pinStageH: null },
+  l2: { sideW: null, splitH: null, codeHidden: false, stageHidden: false },
+  l3: { bandH: null, splitW: null, codeHidden: false, stageHidden: false, pinned: false, pinBandH: null },
+});
 // a stored value → the sizes of the three layouts (unknown fields dropped, sizes positive whole pixels or null: the
 // layout's starting size)
 export function normalizeSizes(v) {
@@ -39,7 +54,7 @@ export function normalizeSizes(v) {
   if (!v || typeof v !== 'object') return out;
   for (const l of LAYOUTS) {
     const s = v[l]; if (!s || typeof s !== 'object') continue;
-    for (const k of Object.keys(out[l])) out[l][k] = k === 'codeHidden' ? s[k] === true : num(s[k]);
+    for (const k of Object.keys(out[l])) out[l][k] = FLAGS.includes(k) ? s[k] === true : num(s[k]);
   }
   return out;
 }
@@ -59,8 +74,8 @@ export function migrateSizes(get) {
 export function limits(kind, win) {
   const w = win.w, h = win.h;
   if (kind === 'codeW' || kind === 'sideW') return [CODE_MIN, Math.max(CODE_MIN, Math.floor(Math.min(w / 2, w - PAD - HANDLE - TAB_MIN)))];
-  if (kind === 'stageH') return [160, Math.max(160, Math.floor(h / 2))];
-  if (kind === 'bandH') return [200, Math.max(200, Math.floor(h / 2))];
+  if (kind === 'stageH' || kind === 'pinStageH') return [160, Math.max(160, Math.floor(h / 2))];
+  if (kind === 'bandH' || kind === 'pinBandH') return [200, Math.max(200, Math.floor(h / 2))];
   if (kind === 'splitH') return [SPLIT_H[0], Math.max(SPLIT_H[0], Math.min(SPLIT_H[1], Math.floor(h / 2), h - L2_KEEP))];
   if (kind === 'splitW') {
     const band = w - PAD, a = Math.max(SPLIT_STAGE_MIN, Math.ceil(band * SPLIT_W[0]));
@@ -78,6 +93,8 @@ export function startSize(kind, win, ctx = {}) {
   if (kind === 'codeW') return clampSize(kind, Math.max(360, (win.w - PAD) * 0.42), win);
   if (kind === 'sideW') return clampSize(kind, 520, win);
   if (kind === 'bandH') return clampSize(kind, 300, win);
+  if (kind === 'pinStageH') return clampSize(kind, PIN_START, win);
+  if (kind === 'pinBandH') return clampSize(kind, PIN_START + BAR_H, win);
   if (kind === 'splitH') return clampSize(kind, (ctx.sideW || startSize('sideW', win)) * 9 / 16, win);
   if (kind === 'splitW') return clampSize(kind, Math.max(520, ((ctx.bandH || startSize('bandH', win)) - BAR_H) * 16 / 9), win);
   return 0;
@@ -87,6 +104,6 @@ export function startSize(kind, win, ctx = {}) {
 export function sizeNow(sizes, layout, kind, win) {
   const v = sizes[layout] && sizes[layout][kind];
   if (v) return clampSize(kind, v, win);
-  const ctx = kind === 'splitH' ? { sideW: sizeNow(sizes, layout, 'sideW', win) } : kind === 'splitW' ? { bandH: sizeNow(sizes, layout, 'bandH', win) } : {};
+  const ctx = kind === 'splitH' ? { sideW: sizeNow(sizes, layout, 'sideW', win) } : kind === 'splitW' ? { bandH: sizeNow(sizes, layout, rowKind(sizes, layout), win) } : {};
   return startSize(kind, win, ctx);
 }

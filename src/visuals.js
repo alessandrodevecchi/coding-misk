@@ -34,8 +34,20 @@ export function startVisuals({ getS, getSteps, getMode, isPlaying, sched, readou
   // the canvas the scenes draw into: the stage, or an offscreen canvas at the video size while a video records (#27)
   let cc = cv, cx = vcx, target = null;
   let W = 0, H = 0, dpr = 1;
+  // the pixel cap (layouts-and-navigation 5.4, design "Risks: render cost"): with a render other than Normal the stage
+  // holds at most 2.6 megapixels of backing store, by a lower pixel ratio, never below 1; the logical size and the cells
+  // stay as they are (the renders keep their density). Measured with measure-render-density (--outputs l1max…,
+  // l1max2x…): a pass costs 5 to 8 ms on today's stage and 1 to 2 ms more on the largest stages; the stage of a 2560 px
+  // screen at ratio 2 (up to 7.3 megapixels) went over most, and the cap brings it to the cost of an ultra-wide screen at
+  // ratio 1. A 1440 × 900 laptop's stage (ratio 2: at most 2.53) is not touched; a larger laptop's largest stage drops to a
+  // ratio of about 1.9
+  const PIXEL_CAP = 2.6e6;
+  let capped = false;
   const resize = () => {
-    const r = cv.getBoundingClientRect(), d = Math.min(window.devicePixelRatio || 1, 2);
+    const r = cv.getBoundingClientRect();
+    let d = Math.min(window.devicePixelRatio || 1, 2);
+    const area = r.width * r.height;
+    if (capped && area * d * d > PIXEL_CAP) d = Math.max(1, Math.sqrt(PIXEL_CAP / area));
     cv.width = Math.round(r.width * d); cv.height = Math.round(r.height * d);
     if (target) return;
     W = r.width; H = r.height; dpr = d;
@@ -1218,7 +1230,11 @@ export function startVisuals({ getS, getSteps, getMode, isPlaying, sched, readou
     if (step !== lastStep) { lastStep = step; onStep(step); }
     // a stage at size zero (the Soul display in its place in L2 and L3) is not drawn; a recording draws to its own target
     if (target || (W >= 1 && H >= 1)) {
-      const S = getS(); paint(S.look, cyc, dt, playing, { render: S.render, light: S.light, density: S.density });
+      const S = getS();
+      // the cap follows the render (a change of render sizes the canvas again)
+      const cap = !!(S.render && S.render !== 'normal');
+      if (cap !== capped) { capped = cap; if (!target) resize(); }
+      paint(S.look, cyc, dt, playing, { render: S.render, light: S.light, density: S.density });
       // the light form's mark beside the Render menu while the automatic light form is on (denser-renders D6)
       const lit = !!(S.render && S.render !== 'normal' && S.light !== 'on' && S.light !== 'off' && renderer.light);
       if (lit !== lightShown) { lightShown = lit; const m = $('#render-light'); if (m) m.hidden = !lit; }
@@ -1235,5 +1251,7 @@ export function startVisuals({ getS, getSteps, getMode, isPlaying, sched, readou
   let idle = 0, spin = 0;
   requestAnimationFrame(frame);
   // levels: the current level of each instrument (analysers live, the feed in a fast video)
-  return { setTarget, drawAt, loadLook, pump, get lightForm() { return renderer.light; }, get lastPass() { return renderer.last; }, hold(on) { held = !!on; lastT = performance.now(); }, get canvas() { return cc; }, get levels() { return lastLevels; } };
+  return { setTarget, drawAt, loadLook, pump, get lightForm() { return renderer.light; }, get lastPass() { return renderer.last; }, hold(on) { held = !!on; lastT = performance.now(); }, get canvas() { return cc; }, get levels() { return lastLevels; },
+    // the stage's pixel cap now (5.4): whether a render caps it and the pixel ratio in use
+    get cap() { return { capped, dpr }; } };
 }

@@ -3,7 +3,9 @@
 // Parts: data (src/layout/sizes.js, no browser), radio-perf (the on-air card's redraws and long tasks, tests/snapshots/radio-perf.json; --write records it),
 // layouts (each layout and the stacked form at 1440, 1280, 1024, 900 and 390 px), handles (drag, keys, limits, double
 // click, sizes per layout, reload without a jump), header (one row, Groove Lab, narrow and phone), bar (stage bar forms),
-// codemenu (the code column's buttons in a menu when the column is narrow, task 3.1).
+// codemenu (the code column's buttons in a menu when the column is narrow, task 3.1), pin (the stage or the band pinned
+// on top, task 5.2), hide (the stage and the code hidden, task 5.2), columns (columns by the tab's width, task 5.3), cap (the stage's
+// pixel cap with a render, task 5.4).
 // Without --only every part runs except radio-perf.
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
 const fs = require('fs'), path = require('path'), os = require('os'), { execSync } = require('child_process');
@@ -165,6 +167,14 @@ async function data() {
   const store = { 'coding-misk-code-w': 600, 'coding-misk-code-collapsed': true };
   const m = S.migrateSizes(k => (k in store ? store[k] : null));
   check(m.migrated && m.sizes.l1.codeW === 600 && m.sizes.l2.codeHidden && m.sizes.l3.codeHidden && m.sizes.l2.sideW === null, 'data: the old code width becomes L1\'s, the old hidden code every layout\'s', JSON.stringify(m.sizes));
+  // hiding and pinning (task 5.2): flags per layout, the pinned size of its own, no pin in L2
+  const hp = S.normalizeSizes({ l1: { stageHidden: true, pinned: true, pinStageH: 240.4 }, l2: { pinned: true, stageHidden: 1 }, l3: { pinned: true } });
+  check(hp.l1.stageHidden && hp.l1.pinned && hp.l1.pinStageH === 240 && !('pinned' in hp.l2) && hp.l2.stageHidden === false && hp.l3.pinned && hp.l3.pinBandH === null, 'data: hidden and pinned stored per layout (flags only when true, no pin in L2)', JSON.stringify(hp));
+  check(S.canPin('l1') && S.canPin('l3') && !S.canPin('l2'), 'data: L1 and L3 can pin, L2 cannot');
+  check(S.rowKind(hp, 'l1') === 'pinStageH' && S.rowKind(hp, 'l3') === 'pinBandH' && S.rowKind(S.normalizeSizes({}), 'l1') === 'stageH', 'data: pinned, the row handle sets the pinned size');
+  check(S.startSize('pinStageH', win) === 220 && S.startSize('pinBandH', win) === 220 + S.BAR_H && S.clampSize('pinStageH', 900, win) === 450, 'data: a pinned stage starts at 220 px of drawing (the band with its bar), within the stage\'s limits', `${S.startSize('pinStageH', win)} ${S.startSize('pinBandH', win)}`);
+  check(S.kindsOf(hp, 'l1').includes('pinStageH') && !S.kindsOf(S.normalizeSizes({}), 'l1').includes('pinStageH'), 'data: the pinned size is a CSS variable only while pinned');
+  check(S.sizeNow(S.normalizeSizes({ l3: { pinned: true } }), 'l3', 'splitW', win) === S.startSize('splitW', win, { bandH: 266 }), 'data: L3\'s split starts from the pinned band while pinned');
   const m2 = S.migrateSizes(k => (k === S.SIZES_KEY ? { l1: { codeW: 500.4, junk: 1 }, l9: {} } : 600));
   check(!m2.migrated && m2.sizes.l1.codeW === 500 && !('junk' in m2.sizes.l1) && !('l9' in m2.sizes), 'data: stored sizes win over the old key, unknown fields dropped', JSON.stringify(m2.sizes));
 }
@@ -177,7 +187,7 @@ async function open(browser, vp, ls = {}, lang = 'en') {
     window.__cls = 0;
     // what the inline script of index.html set before the first paint (the dev server injects the CSS with the module,
     // so its CLS is not the build's: check-light-start measures that on the production build)
-    document.addEventListener('DOMContentLoaded', () => { const d = document.documentElement; window.__first = { layout: d.dataset.layout, codeW: d.style.getPropertyValue('--code-w'), bandH: d.style.getPropertyValue('--band-h'), splitH: d.style.getPropertyValue('--split-h'), splitW: d.style.getPropertyValue('--split-w'), stageH: d.style.getPropertyValue('--stage-h'), codeHidden: 'codeHidden' in d.dataset }; }, { once: true });
+    document.addEventListener('DOMContentLoaded', () => { const d = document.documentElement; window.__first = { layout: d.dataset.layout, codeW: d.style.getPropertyValue('--code-w'), bandH: d.style.getPropertyValue('--band-h'), splitH: d.style.getPropertyValue('--split-h'), splitW: d.style.getPropertyValue('--split-w'), stageH: d.style.getPropertyValue('--stage-h'), codeHidden: 'codeHidden' in d.dataset, stageHidden: 'stageHidden' in d.dataset, pinned: 'pinned' in d.dataset, pinH: d.style.getPropertyValue('--pin-h') }; }, { once: true });
     try { new PerformanceObserver(l => { for (const e of l.getEntries()) if (!e.hadRecentInput) window.__cls += e.value; }).observe({ type: 'layout-shift', buffered: true }); } catch (e) {}
     if (sessionStorage.getItem('cl-init')) return;
     sessionStorage.setItem('cl-init', '1');
@@ -187,7 +197,7 @@ async function open(browser, vp, ls = {}, lang = 'en') {
   }, [ls, lang]);
   const page = await ctx.newPage();
   const errors = [];
-  page.on('pageerror', e => errors.push(e.message));
+  page.on('pageerror', e => errors.push(process.env.STACK ? e.stack : e.message));
   await page.goto(URL);
   await page.waitForFunction(() => document.documentElement.dataset.ready === '1', null, { timeout: 20000 });
   await sleep(600);
@@ -534,6 +544,163 @@ async function codemenu(browser) {
   await ctx.close();
 }
 
+
+// ---------------------------------------------------------------------------------------------------------------------
+// pin (task 5.2, D2): L1 pins the stage, L3 the band; pinned, it starts at about 220 px of drawing, keeps its handle and
+// stays on top while the tab scrolls; what sticks in the tab (the Radio's strip) goes under it; L2 has no pin
+const rectOf = (page, sel) => page.evaluate(sel => { const e = document.querySelector(sel); if (!e) return null; const r = e.getBoundingClientRect(); return { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height), b: Math.round(r.bottom), vis: !!(r.width && r.height) }; }, sel);
+const reloadReady = async page => { await page.reload(); await page.waitForFunction(() => document.documentElement.dataset.ready === '1'); await sleep(600); };
+async function pin(browser) {
+  for (const l of ['l1', 'l3']) {
+    const { ctx, page, errors } = await open(browser, { width: 1440, height: 900 }, { 'coding-misk-layout': l });
+    const tag = `pin (${l})`;
+    check(await page.isVisible('#stage-pin') && await page.getAttribute('#stage-pin', 'aria-pressed') === 'false' && /pin/i.test(await page.getAttribute('#stage-pin', 'aria-label')), `${tag}: the stage bar has a pin with its name`);
+    const before = await rectOf(page, l === 'l1' ? '#stagein' : '#rig');
+    await page.click('#stage-pin'); await sleep(400);
+    const box = await rectOf(page, l === 'l1' ? '#stagein' : '#rig'), drawing = await rectOf(page, '#stagein');
+    check(await page.getAttribute('#stage-pin', 'aria-pressed') === 'true' && 'pinned' in (await page.evaluate(() => ({ ...document.documentElement.dataset }))), `${tag}: pressed, the page is pinned`);
+    check(Math.abs(drawing.h - 220) <= 4, `${tag}: the pinned stage draws at about 220 px`, `${drawing.h} (was ${before.h})`);
+    // Compose scrolled to its end: the stage stays on top, under the header, and keeps drawing
+    await page.click('[data-tab="componi"]'); await sleep(300);
+    await page.evaluate(() => scrollTo(0, document.scrollingElement.scrollHeight)); await sleep(500);
+    const hdr = await rectOf(page, 'header.bar'), now = await rectOf(page, '#stagein');
+    const drawn = await page.evaluate(() => { const c = document.getElementById('stage'); return c.width > 0 && c.height > 0; });
+    check(await page.evaluate(() => scrollY) > 300 && now.vis && Math.abs((l === 'l1' ? now.y - 45 : now.y - 45) - hdr.b) <= 30 && now.b <= 900 && drawn, `${tag}: scrolled to the end of Compose, the stage stays on top under the header and keeps drawing`, JSON.stringify({ y: await page.evaluate(() => scrollY), hdr: hdr.b, stage: now }));
+    // the handle stays under it and sets the pinned size
+    const hnd = await rectOf(page, '#stage-resize');
+    check(hnd.vis && hnd.y >= now.b - 2 && hnd.y <= now.b + 60, `${tag}: its handle stays under it`, JSON.stringify({ hnd, stage: now.b }));
+    await page.focus('#stage-resize'); await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown'); await sleep(300);
+    const after = await rectOf(page, '#stagein'), sz = await page.evaluate(() => JSON.parse(localStorage.getItem('coding-misk-layout-sizes')));
+    const key = l === 'l1' ? 'pinStageH' : 'pinBandH';
+    check(Math.abs(after.h - drawing.h - 32) <= 2 && sz[l][key] > 0 && sz[l].pinned === true, `${tag}: two Down arrows make the pinned stage 32 px taller, stored apart`, `${drawing.h} → ${after.h}, ${JSON.stringify(sz[l])}`);
+    // the Radio's strip sticks under the pinned stage
+    await page.click('[data-tab="radio"]'); await sleep(500);
+    await page.evaluate(() => scrollTo(0, 600)); await sleep(400);
+    const strip = await rectOf(page, '#radio-strip'), bottom = await page.evaluate(() => Math.round(document.getElementById('stage-resize').getBoundingClientRect().bottom));
+    check(strip && strip.vis && Math.abs(strip.y - bottom) <= 4, `${tag}: the Radio's strip sticks under the pinned stage and its handle`, JSON.stringify({ strip: strip && strip.y, bottom }));
+    // a reload: pinned from the first paint at the stored size
+    await reloadReady(page);
+    const f = await page.evaluate(() => window.__first);
+    check(f && f.pinned && f.pinH === `${sz[l][key]}px`, `${tag}: a reload pins before the first paint at the stored size`, JSON.stringify(f));
+    if (shots) { await page.click('[data-tab="componi"]'); await page.evaluate(() => scrollTo(0, 900)); await sleep(400); await page.screenshot({ path: path.join(shots, `pin-${l}.png`) }); await page.evaluate(() => scrollTo(0, 0)); }
+    // unpinned: back to the layout's own size, scrolling with the page
+    await page.click('#stage-pin'); await sleep(400);
+    const back = await rectOf(page, l === 'l1' ? '#stagein' : '#rig');
+    check(Math.abs(back.h - before.h) <= 2 && !(await page.evaluate(() => 'pinned' in document.documentElement.dataset)), `${tag}: unpinned, the stage goes back to its own size`, `${back.h} vs ${before.h}`);
+    check(!errors.length, `${tag}: no page error`, errors.slice(0, 2).join(' | '));
+    await ctx.close();
+  }
+  const { ctx, page } = await open(browser, { width: 1440, height: 900 }, { 'coding-misk-layout': 'l2', 'coding-misk-layout-sizes': { l2: { pinned: true } } });
+  check(!(await page.isVisible('#stage-pin')) && !(await page.evaluate(() => 'pinned' in document.documentElement.dataset)), 'pin: L2 has no pin');
+  await ctx.close();
+}
+
+// hide (task 5.2, D2): the stage hides to a strip with the title, the time and the bar; the code to its button; stored
+// per layout; the music goes on
+async function hide(browser) {
+  let { ctx, page, errors } = await open(browser, { width: 1440, height: 900 });
+  await page.click('#play'); await sleep(2500);
+  const main0 = await rectOf(page, '#main');
+  await page.click('#stage-hide'); await sleep(500);
+  const strip = await page.evaluate(() => ({ title: document.getElementById('ss-title').textContent, time: document.getElementById('ss-time').textContent, bar: document.getElementById('ss-bar').textContent }));
+  const st = await rectOf(page, '#stagein'), bar = await rectOf(page, '#stagebar'), main1 = await rectOf(page, '#main');
+  check(!st.vis && bar.vis && bar.h <= 56, 'hide: the stage hides to a thin strip', JSON.stringify({ st, bar: bar.h }));
+  check(strip.title && /\d:\d\d/.test(strip.time) && /\d/.test(strip.bar), 'hide: the strip shows the title, the time and the bar', JSON.stringify(strip));
+  check(main1.y < main0.y - 150, 'hide: the tab moves up', `${main0.y} → ${main1.y}`);
+  check(await page.isVisible('#stage-show') && !(await page.isVisible('#stage-hide')) && await page.evaluate(() => document.activeElement && document.activeElement.id) === 'stage-show', 'hide: "Show the stage" takes the hide button\'s place and the focus');
+  check(await page.isHidden('#stage-resize'), 'hide: the stage\'s height handle rests while it is hidden');
+  const c0 = await page.evaluate(() => document.getElementById('ss-bar').textContent); await sleep(2500);
+  check(await page.evaluate(() => document.getElementById('ss-bar').textContent) !== c0, 'hide: the song goes on (the strip\'s bar moves)', c0);
+  if (shots) await page.screenshot({ path: path.join(shots, 'hide-l1.png') });
+  // per layout: L2 shows its stage, back in L1 it is hidden again; a reload keeps it from the first paint
+  const pick = async l => { await page.click('#open-menu'); await page.click(`#ui-menu [data-layout-pick="${l}"]`); await page.keyboard.press('Escape'); await sleep(400); };
+  await pick('l2');
+  check((await rectOf(page, '#stagein')).vis, 'hide: L2 keeps its own stage shown');
+  await page.click('#stage-hide'); await sleep(400);
+  const col = await rectOf(page, '#codecol'), rig = await rectOf(page, '#rig');
+  check(!(await rectOf(page, '#stagein')).vis && col.y < rig.y + 70 && await page.isHidden('#split-resize-y'), 'hide: L2 with the stage hidden gives the column to the code', JSON.stringify({ col: col.y, rig: rig.y }));
+  if (shots) await page.screenshot({ path: path.join(shots, 'hide-l2.png') });
+  await page.click('#stage-show'); await sleep(300);
+  await pick('l3');
+  await page.click('#stage-hide'); await sleep(400);
+  {
+    const c = await rectOf(page, '#codecol'), b = await rectOf(page, '#stagebar');
+    check(c.vis && c.y >= b.b - 2 && c.w > 1300, 'hide: L3 with the stage hidden puts the code under the strip at the band\'s width', JSON.stringify({ c, b: b.b }));
+    await page.click('#code-collapse'); await sleep(400);
+    const c2 = await rectOf(page, '#codecol'), b2 = await rectOf(page, '#stagebar'), m = await rectOf(page, '#main');
+    check(Math.abs(c2.y - b2.y) <= 12 && c2.x > b2.x + b2.w - 10 && m.y < 260, 'hide: L3 with both hidden: the strip and the code\'s button in one row, the tab under them', JSON.stringify({ c2, b2, m: m.y }));
+    if (shots) await page.screenshot({ path: path.join(shots, 'hide-l3-both.png') });
+    await page.click('#code-collapse'); await sleep(200); await page.click('#stage-show'); await sleep(200);
+  }
+  await pick('l1');
+  check(!(await rectOf(page, '#stagein')).vis, 'hide: back in L1 the stage is still hidden');
+  await reloadReady(page);
+  const f = await page.evaluate(() => window.__first);
+  check(f && f.stageHidden && !(await rectOf(page, '#stagein')).vis, 'hide: a reload hides it before the first paint', JSON.stringify(f));
+  await page.click('#stage-show'); await sleep(400);
+  check((await rectOf(page, '#stagein')).vis && await page.evaluate(() => document.activeElement && document.activeElement.id) === 'stage-hide', '"Show the stage" brings it back and gives the focus to the hide button');
+  check(!errors.length, 'hide: no page error', errors.slice(0, 2).join(' | '));
+  await ctx.close();
+  // Italian names
+  ({ ctx, page, errors } = await open(browser, { width: 1440, height: 900 }, {}, 'it'));
+  check(/nascondi il palco/i.test(await page.getAttribute('#stage-hide', 'aria-label')) && /fissa il palco/i.test(await page.getAttribute('#stage-pin', 'aria-label')), 'hide: Italian names of hide and pin', `${await page.getAttribute('#stage-hide', 'aria-label')}`);
+  await ctx.close();
+}
+
+// columns (task 5.3, D1): content in columns by the tab's width, never by the layout's name; the D7 index in L3
+async function columns(browser) {
+  const radio = async page => {
+    follow(page);
+    await page.click('[data-tab="radio"]'); await sleep(300);
+    await page.fill('#radio-seed', 'columns'); await page.click('#radio-start');
+    for (let k = 0; k < 120; k++) { await sleep(250); if (await page.evaluate(() => !!document.querySelector('#radio-steer .steer-console'))) break; }
+    await radioView(page, 'console'); await sleep(400);
+  };
+  const steer = page => page.evaluate(() => { const c = document.querySelector('#radio-steer .steer-console'), a = c && c.querySelector('.steer-group.arr'); return c ? { w: Math.round(c.getBoundingClientRect().width), cols: getComputedStyle(c).gridTemplateColumns.split(' ').length, arr: getComputedStyle(a).gridColumnStart, aw: Math.round(a.getBoundingClientRect().width) } : null; });
+  const settings = async page => { await page.click('#open-settings'); await sleep(500); const ids = await page.evaluate(() => [...document.querySelectorAll('#tab-impostazioni .snav-item')].map(x => x.dataset.view)); await page.click(`#tab-impostazioni .snav-item[data-view="${ids.find(i => /stage/.test(i)) || ids[2]}"]`); await sleep(400);
+    return page.evaluate(() => { const g = document.querySelector('#tab-impostazioni .set-sec:not([hidden]) .set-grid') || document.querySelector('#tab-impostazioni .set-grid'); const cs = getComputedStyle(g); return { display: cs.display, columns: cs.columnWidth, tab: Math.round(document.getElementById('tab-impostazioni').getBoundingClientRect().width) }; }); };
+  for (const [l, w, h, wide] of [['l3', 1440, 900, true], ['l1', 1440, 900, false], ['l1', 2560, 1440, true]]) {
+    const tag = `columns (${l} at ${w})`;
+    const { ctx, page, errors } = await open(browser, { width: w, height: h }, { 'coding-misk-layout': l });
+    await radio(page);
+    const nav = await page.getAttribute('#radio-nav', 'data-form'), S = await steer(page);
+    check(nav === (wide ? 'index' : 'tabs'), `${tag}: the Radio's navigation is ${wide ? 'the index (a tab of 1200 px or more, D7)' : 'tabs'}`, nav);
+    check(S && (wide ? S.cols >= 4 && /span 3/.test(S.arr) && S.aw < S.w - 200 : S.aw >= S.w - 4), `${tag}: the console ${wide ? 'in four columns or more, the arrangement over three' : 'keeps the arrangement over its whole width'}`, JSON.stringify(S));
+    if (shots) await page.screenshot({ path: path.join(shots, `columns-${l}-${w}-console.png`), fullPage: true });
+    await page.click('#stop').catch(() => {});
+    const G = await settings(page);
+    check(wide ? G.display === 'block' && G.columns === '360px' : G.display === 'grid', `${tag}: Settings' cards ${wide ? 'flow in columns at their own heights' : 'stay in their grid'}`, JSON.stringify(G));
+    if (shots && wide) await page.screenshot({ path: path.join(shots, `columns-${l}-${w}-settings.png`) });
+    check(!errors.length, `${tag}: no page error`, errors.slice(0, 2).join(' | '));
+    await ctx.close();
+  }
+}
+
+// cap (task 5.4): with a render other than Normal the stage's backing store holds at most 2.6 megapixels (a lower pixel
+// ratio, never below 1); Normal and a laptop's stage keep the full ratio
+async function cap(browser) {
+  const backing = page => page.evaluate(() => { const c = document.getElementById('stage'), r = c.getBoundingClientRect(); return { cw: c.width, ch: c.height, w: Math.round(r.width), h: Math.round(r.height), cap: globalThis.codingMiskVisuals && globalThis.codingMiskVisuals.cap }; });
+  for (const [w, h, dsf, big] of [[2560, 1440, 2, true], [1440, 900, 2, false]]) {
+    const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: dsf });
+    await ctx.addInitScript(() => { if (sessionStorage.getItem('cap')) return; sessionStorage.setItem('cap', 1); localStorage.clear(); localStorage.setItem('coding-misk-lang', '"en"'); localStorage.setItem('coding-misk-layout-sizes', JSON.stringify({ l1: { stageH: 99999 } })); });
+    const page = await ctx.newPage(), errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    await page.goto(URL); await page.waitForFunction(() => document.documentElement.dataset.ready === '1', null, { timeout: 20000 }); await sleep(800);
+    const tag = `cap (${w}×${h} @${dsf})`;
+    let B = await backing(page);
+    check(B.cw === Math.round(B.w * dsf), `${tag}: Normal keeps the full pixel ratio`, JSON.stringify(B));
+    await page.selectOption('#renders', 'led'); await sleep(600);
+    B = await backing(page);
+    if (big) check(B.cw * B.ch <= 2.6e6 * 1.01 && B.cw >= B.w && B.cap && B.cap.capped, `${tag}: LED on the largest stage holds at most 2.6 megapixels, at a ratio of 1 or more`, JSON.stringify(B));
+    else check(B.cw === Math.round(B.w * dsf), `${tag}: LED on a laptop's largest stage keeps ratio 2`, JSON.stringify(B));
+    await page.selectOption('#renders', 'normal'); await sleep(600);
+    B = await backing(page);
+    check(B.cw === Math.round(B.w * dsf), `${tag}: back to Normal, the full ratio again`, JSON.stringify(B));
+    check(!errors.length, `${tag}: no page error`, errors.slice(0, 2).join(' | '));
+    await ctx.close();
+  }
+}
+
 (async () => {
   const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--autoplay-policy=no-user-gesture-required'] });
   console.log(`load average ${load().join(' ')}`);
@@ -544,6 +711,10 @@ async function codemenu(browser) {
     if (want('header')) await header(browser);
     if (want('bar')) await bar(browser);
     if (want('codemenu')) await codemenu(browser);
+    if (want('pin')) await pin(browser);
+    if (want('hide')) await hide(browser);
+    if (want('columns')) await columns(browser);
+    if (want('cap')) await cap(browser);
     if (want('radio-perf')) await radioPerf(browser);
   } catch (e) { check(false, 'the run finished', e.stack || e.message); }
   await browser.close();

@@ -5280,6 +5280,8 @@ function syncAll() {
 const panelPlacement = globalThis.codingMiskPanels = loadPlacement(store);
 const pageLayout = globalThis.codingMiskLayout = createLayout({ store, t, onChange: d => { document.dispatchEvent(new CustomEvent('misk-layout', { detail: d })); } });
 globalThis.codingMiskStageBar = createStageBar({ bar: $('#stagebar'), more: $('#stagebar-more'), t });
+// the stage hidden or shown, pinned or not, another layout: the bar measures its form again (D4)
+document.addEventListener('misk-layout', () => globalThis.codingMiskStageBar.fit());
 // the code column's buttons in a menu when the column is narrow (layouts-and-navigation 3.1)
 globalThis.codingMiskCodeMenu = createCodeMenu({ col: $('#codecol'), btn: $('#code-more'), menu: $('#code-menu'),
   items: ['#code-follow', '#code-full', '#hand-save', '#hand-from-wrap', '#share', '#copy', '#save-code'].map(s => $(s)) });
@@ -6180,6 +6182,8 @@ function renderPlayerBar() {
   { const b = $('#pb-src'); b.hidden = !from; if (from) { const n = tabName(from); b.dataset.tab = from; b.innerHTML = `<span class="pb-src-t"><span class="pb-src-w">${esc(t('pbFromWord'))} </span>${esc(n)}</span>${CHEVRON}`; b.title = t('pbFromTip', { tab: n }); b.setAttribute('aria-label', t('pbFromTip', { tab: n })); } }
   { const b = $('#pb-here'); b.hidden = !showHere; if (showHere) { const tip = t('pbHereTip', { name: here.name, tab: tabName(curTab), now: title || '' }); b.dataset.tab = curTab; b.innerHTML = iconLabel(PLAY, t('pbHere')); b.title = tip; b.setAttribute('aria-label', tip); } }
   $('#pb-title').textContent = title || ''; $('#pb-pos').textContent = pos; { const k = barTxt.indexOf(' '); $('#pb-bar').innerHTML = k > 0 ? `<span class="pb-bar-w">${esc(barTxt.slice(0, k + 1))}</span>${esc(barTxt.slice(k + 1))}` : esc(barTxt); }
+  // the hidden stage's strip (layouts-and-navigation D2): the title, the time and the bar of what plays
+  $('#ss-title').textContent = title || ''; $('#ss-time').textContent = pos; $('#ss-bar').textContent = barTxt;
   $('#pb-onair').classList.toggle('on', onair);
   $('#pbar').classList.toggle('radio', onRadio);
   $('#pb-prev').disabled = !canPrev; $('#pb-next').disabled = !canNext;
@@ -6878,7 +6882,7 @@ stageVideo = createStageVideo({
   look: () => look, soul: () => soulOverride, playing: () => isPlaying(), track: svTrack, files: svFiles, songKey: svSong, nextKey: svNext,
   // the layout tells "hidden" itself when the stage is at size zero (the Soul display in its place, D5 and Risks): a
   // zero-size box can still count as intersecting
-  stageOff: () => soulDisplay.stageOff,
+  stageOff: () => soulDisplay.stageOff || pageLayout.stageHidden(),
   keep: svKeep,
   stageEl: $('#stagewrap'), codeFull: () => $('#codecol').classList.contains('full'),
   note: (kind, v) => { if (kind === 'skip') toast(t('svSkipped', v)); },

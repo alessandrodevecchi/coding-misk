@@ -119,6 +119,11 @@ export const CODE_HIDE = line16('M2.5 8h8M7.5 4.8L10.7 8l-3.2 3.2M13.5 3v10', 'i
 export const MORE = svg('0 0 16 16', '<circle cx="3.2" cy="8" r="1.4" fill="currentColor"/><circle cx="8" cy="8" r="1.4" fill="currentColor"/><circle cx="12.8" cy="8" r="1.4" fill="currentColor"/>', 'ico-more');
 // a plug pulled out of its socket with a slash (the Soul display's cable not available in L2 and L3, D5)
 export const CABLE_OFF = line16('M2 13.5l2.6-2.6M4 9.2l2.8 2.8 1.6-1.6-2.8-2.8zM8.6 6.2l1.6-1.6M10.4 8l1.6-1.6M9.6 3.6l2.8 2.8M2.5 2.5l11 11', 'ico-cable-off');
+// a push pin (keep the stage or the band on top while the tab scrolls, layouts-and-navigation D2)
+export const PIN = line16('M6 2.5h4M6.8 2.5v4.2L4.5 9.5h7L9.2 6.7V2.5M8 9.5v4', 'ico-pin');
+// the stage folded up to a strip, and back (hide and show the stage, D2)
+export const STAGE_HIDE = line16('M2.5 2.5h11M2.5 5.5h11v8h-11zM8 11.5V7.8M6 9.4 8 7.6l2 1.8', 'ico-stage-hide');
+export const STAGE_SHOW = line16('M2.5 2.5h11M2.5 5.5h11v8h-11zM8 7.6v3.7M6 9.6 8 11.4l2-1.8', 'ico-stage-show');
 // an arrow out of a box (open on another site)
 export const EXTERNAL = line16('M9.5 2.5h4v4M13.5 2.5L7.5 8.5M11.5 9.5v3.2a.8.8 0 0 1-.8.8H3.3a.8.8 0 0 1-.8-.8V5.3a.8.8 0 0 1 .8-.8h3.2', 'ico-external');
 // a filled dot (record)
@@ -148,7 +153,7 @@ export const LAYOUT_ICONS = {
 export const iconLabel = (icon, text) => `${icon}<span class="ico-l">${String(text).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))}</span>`;
 // icons by name, for static buttons in index.html: data-ico="play" (main.js renderStatic draws it before the data-i18n label)
 export const ICON_BY_NAME = { play: PLAY, pause: PAUSE, stop: STOP, prev: PREV, next: NEXT, export: EXPORT, scissors: SCISSORS, radio: RADIO,
-  gear: GEAR, lab: FLASK, listen: LISTEN_MODE, left: ARROW_LEFT, right: ARROW_RIGHT, up: ARROW_UP, down: ARROW_DOWN, 'code-hide': CODE_HIDE, more: MORE, 'cable-off': CABLE_OFF,
+  gear: GEAR, lab: FLASK, listen: LISTEN_MODE, left: ARROW_LEFT, right: ARROW_RIGHT, up: ARROW_UP, down: ARROW_DOWN, 'code-hide': CODE_HIDE, pin: PIN, 'stage-hide': STAGE_HIDE, 'stage-show': STAGE_SHOW, more: MORE, 'cable-off': CABLE_OFF,
   external: EXTERNAL, record: RECORD, replay: REPLAY, list: LIST, pads: PADS, cards: CARDS, star: STAR, target: TARGET, ramp: RAMP, cross: CROSS, full: FULL,
   transcript: TRANSCRIPT, 'code-over': CODE_OVER, 'layout-l1': LAYOUT_ICONS.l1, 'layout-l2': LAYOUT_ICONS.l2, 'layout-l3': LAYOUT_ICONS.l3 };
 

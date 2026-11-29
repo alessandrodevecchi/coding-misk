@@ -108,6 +108,10 @@ async function openSounds(page, photos) {
     results.push(await run(browser, 'desktop-l3', { width: 1440, height: 900 }, null, { 'coding-misk-layout': 'l3', 'coding-misk-layout-sizes': { l3: { bandH: 340 } } }));
     results.push(await run(browser, 'laptop-l2', { width: 1280, height: 800 }, null, { 'coding-misk-layout': 'l2' }));
     results.push(await run(browser, 'phone-l2', { width: 390, height: 844 }, null, { 'coding-misk-layout': 'l2' }));
+    // a pinned stage (L1, L3) and a hidden stage from the first paint (layouts-and-navigation 5.2)
+    results.push(await run(browser, 'desktop-l1-pinned', { width: 1440, height: 900 }, null, { 'coding-misk-layout': 'l1', 'coding-misk-layout-sizes': { l1: { pinned: true, pinStageH: 260 } } }));
+    results.push(await run(browser, 'desktop-l3-pinned', { width: 1440, height: 900 }, null, { 'coding-misk-layout': 'l3', 'coding-misk-layout-sizes': { l3: { pinned: true } } }));
+    results.push(await run(browser, 'desktop-l1-hidden', { width: 1440, height: 900 }, null, { 'coding-misk-layout': 'l1', 'coding-misk-layout-sizes': { l1: { stageHidden: true } } }));
   } finally { await browser.close(); }
   if (JSON_OUT) fs.writeFileSync(JSON_OUT, JSON.stringify(results, null, 2));
   console.log(failed ? `${failed} failed` : 'all ok');
