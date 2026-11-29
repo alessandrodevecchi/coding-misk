@@ -95,6 +95,30 @@ All in `src/theme-alu.css` (except the handle's line, which reads a token):
 - **Player**: only the dress, no waveform (decision 4).
 - **Numbers by position** (decision 9), written only (decision 3: no keys): CSS counters, so a hidden item does not count and a moved panel takes its new number. Section items: `01`, `02`… before the name (tabs) or in a small square (index); the phone's «All» list numbered the same. Panels: each view's visible panels `01`, `02`… in a small black square in the top-left corner of the panel, in the order they appear.
 
+### D11. Phase C: coloured knobs (29 November 2026)
+
+- **Where** (decisions 5 and 11): the main control of each row of the compact rack (Compose, Arrangement, the open track's panel) and the radio's four knobs where they are today (Chaos, Energy, Complexity in the next songs' panel, Narrator in the Voices panel). Every other slider stays a slider.
+- **Colours**: the rack's first four knobs in rack order take the four colours (blue, green, white, orange: `--alu-e1..4` for the cap, `--s1..4` for the number); devices whose row has no knob (no value, or a choice) are skipped; from the fifth knob on the knob is neutral (ink cap) and the number keeps the ink colour. The radio's four: Chaos blue, Energy green, Complexity white, Narrator orange. `knobColours(rack)` in `src/song/rack.js` is the one rule; Compose's rack, the code marks (D13) and the editor's `.knob(n)` sliders read it.
+- **Mechanism**: `src/hardware.js` gains a second kind of knob, `.aknob`, made for every range with `data-alu-knob` (always in the DOM, shown only in ALU and GRAFITE above 560 px). It drives the hidden range exactly as the hardware knob (vertical drag, Shift for fine, wheel, the range keeps focus and keys); its rotation is set each frame only while `data-ui="alu"`. The hardware theme's `.knob` and `.fader` code, rules and markup are untouched: in HW the rack row is still a fader and the radio's four still HW knobs.
+- **Phone** (under 560 px): no knob; the range stays, its cap in the knob's colour with a dark rim, the number in the same colour.
+
+### D12. Phase D: console keys (29 November 2026)
+
+- **Letters in every theme** (decision 6): each console command with a shortcut shows its key in a small `<kbd class="steer-key">` inside the button, after the label (`↑`, `↓`, `[`, `]`, `X`, `⇧V`…); the button declares it in `aria-keyshortcuts`. The instruments of the Arrangement group show their digit (1-8) before the name. The letters hide where there is no keyboard: under 640 px or with a coarse pointer only. Less and More complex keep their drawn `−` and `+`.
+- **Square keys only in ALU and GRAFITE**: the console's command buttons become 48 px keys, the label top left, the letter bottom right, the key's thickness under; the groups keep their order and wrap (the panels can later be hidden and reordered group by group, #96). The commands, their timing and their shortcuts do not change.
+
+### D13. Phase E: code numbers in the knobs' colours (29 November 2026)
+
+- **Which numbers** (owner, 29 November): in the code panel, for the open track of Compose, the number each of its coloured rack knobs writes (the main value of the device, D11) takes that knob's colour with a 2 px line under it; the `.knob(n)` slider under a line takes its knob's colour when knob n belongs to a coloured device of the open track. Every other number and slider keeps the theme's colour. The code text never changes.
+- **How**: the track's block in the code (from its `// ===== name · type =====` header to the next one) is searched for each device's code as the rack writes it; the main value's place inside it comes from the device's code written with a marker value. A block written another way (functions, the hidden mixer) simply finds nothing. The marks are a CodeMirror mark decoration made with the editor's own class (as the muted lines, code-themes Q7), recomputed when the code or the open track changes.
+- **Only ALU and GRAFITE with the Alu code theme** (the analysis: «solo ALU»; the colours are the screen colours of the black code ground). Other themes and other code themes show nothing.
+- **Later sliders**: the marks are generic ranges with a colour index (`setKnobMarks`), so the Live coder's future `slider(...)` can take its knob's colour by giving its range and index; not done now.
+
+### Risks of C, D, E
+
+- A second knob element per coloured range: its rotation is read once a frame only in ALU, on the few ranges that carry it.
+- Letters could wrap the console's rows in narrow columns: checked in NEON, LIGHT, HW at 1440, 1300 and 390 px in L1, L2, L3 (rows per group before and after).
+
 ## Risks
 
 - Lowercase and monospace tire in long text: only labels, keys and numbers; Guide and explanations stay in `DM Sans`.

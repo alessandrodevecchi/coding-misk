@@ -28,3 +28,11 @@
 - [x] 5.3 Phase A: the ten points, chips, labels, switches (D9).
 - [x] 5.4 Phase B: screens, dot digits in the player, numbers on sections and panels (D10).
 - [x] 5.5 L1, L2, L3, index and tabs, 1440 and 390 px, ALU and GRAFITE; NEON, LIGHT, HW unchanged (style dump and pictures); `check:alu-theme`, `check-light-theme --theme alu|alu-dark`, `check-settings`, `check:guide`, `check:knowledge`; `docs/DESIGN-SYSTEM.md`, DEVLOG.
+
+## 6. Phases C, D, E (29 November 2026)
+
+- [ ] 6.1 Spec delta: proposal, design D11-D13, spec.
+- [ ] 6.2 Phase C: `.aknob` in `src/hardware.js`, `knobColours` in the rack, the compact row and the radio's four knobs, the phone's coloured caps (D11).
+- [ ] 6.3 Phase D: letters on the console keys in every theme, square keys in ALU and GRAFITE (D12).
+- [ ] 6.4 Phase E: knob numbers and `.knob(n)` sliders in the knobs' colours (D13).
+- [ ] 6.5 ALU and GRAFITE in L1, L2, L3, index and tabs, 1440 and 390 px; NEON, LIGHT, HW unchanged but the letters (style dump, console rows); `check:alu-theme`, `check-light-theme --theme alu|grafite`, `test-hardware-theme`, `check-steering`, `check-code-themes`, `check:guide`, `check:knowledge`, build; Guide, strings, `docs/DESIGN-SYSTEM.md`, DEVLOG.

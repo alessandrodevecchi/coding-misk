@@ -18,6 +18,12 @@ The owner approved a fourth app theme on 26 November (`#95`), worked out in a de
 - **Phase B, screens and numbers**: the stage bar, the hidden stage strip, the radio's on-air strip and the player's title line are black screens; only the player shows dot-matrix digits (the bar counter). Section views and panels carry a written number by position (01, 02…), no keys to switch views.
 - Only appearance, only ALU and GRAFITE; NEON, HW and LIGHT change only in the picker.
 
+**Third step (29 November 2026, phases C, D, E)**:
+
+- **Phase C, coloured knobs**: in ALU and GRAFITE the compact rack row's main control and the radio's four knobs (Chaos, Energy, Complexity, Narrator, where they are today) are real knobs in the four colours, each with its number in the same colour; on a phone they stay sliders with a cap in the knob's colour. The hardware theme keeps its knobs and faders as they are.
+- **Phase D, console keys**: the radio console's buttons show their shortcut key in every theme (hidden on phones and touch screens); in ALU and GRAFITE they are square keys.
+- **Phase E, coloured code numbers**: in ALU and GRAFITE with the Alu code theme, the numbers the open track's coloured knobs write, and the `.knob(n)` sliders of those knobs, take the knob's colour; other numbers and sliders keep theirs.
+
 Not in scope: layout changes, knobs (only the hardware theme turns sliders into knobs), colour-coded encoders, the player screen, numbered tabs, the console as keys, a new stage render. Still later: knobs in ALU (phase C), the console as keys (D), code numbers in the knobs' colours (E), the waveform in the player (backlog).
 
 ## Capabilities
