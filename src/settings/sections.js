@@ -57,7 +57,6 @@ export function settingOptions({ store, app }) {
 
   // Appearance: the language is a choice, never "changed"
   add('look', 'theme', '[data-set-ui]', () => app.ui() !== 'neon');
-  add('look', 'follow', '[data-set-ui-follow]', () => !!app.uiFollow());
   // the layout (layouts-and-navigation D1): L1 is the default
   if (app.layout) add('look', 'layout', '[data-layout-pick]', () => app.layout() !== 'l1');
   // the section navigation (layouts-and-navigation D7): Automatic is the default
@@ -144,7 +143,7 @@ export function settingOptions({ store, app }) {
 // every option of a section back to its default, through the paths the controls use (D6): never the language, never data
 export function resetSection(sec, { store, app }) {
   const rm = (...keys) => keys.forEach(k => store.remove(k));
-  if (sec === 'look') { if (app.uiFollow()) app.setUiFollow(false); if (app.ui() !== 'neon') app.setUi('neon'); if (app.setHwChecks && app.hwChecks() !== 'keys') app.setHwChecks('keys'); if (app.setHwAmber && app.hwAmber()) app.setHwAmber(false); if (app.setLayout && app.layout() !== 'l1') app.setLayout('l1'); if (navFormOf(store.get(NAV_FORM_KEY, 'auto')) !== 'auto') { rm(NAV_FORM_KEY); if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent(NAV_EVENT)); } }
+  if (sec === 'look') { if (app.ui() !== 'neon') app.setUi('neon'); if (app.setHwChecks && app.hwChecks() !== 'keys') app.setHwChecks('keys'); if (app.setHwAmber && app.hwAmber()) app.setHwAmber(false); if (app.setLayout && app.layout() !== 'l1') app.setLayout('l1'); if (navFormOf(store.get(NAV_FORM_KEY, 'auto')) !== 'auto') { rm(NAV_FORM_KEY); if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent(NAV_EVENT)); } }
   if (sec === 'code') {
     if (app.codeTheme) app.codeTheme.set({ ...CT_DEFAULTS });
     rm('coding-misk-typing', CW_KEY, AW_KEY);
