@@ -32,6 +32,20 @@ for (const c of GUIDE) {
   texts(c, c.id);
 }
 
+// the section's help popover (ui-polish-help-voices-complexity D2): each tab's first card (the one its help opens) has
+// short texts: its own what and how when they are at most BRIEF_MAX characters, else a brief one in both languages
+const BRIEF_MAX = 240, helpCards = new Map();
+for (const c of GUIDE) if (c.tab && !helpCards.has(c.tab)) helpCards.set(c.tab, c);
+for (const [tab, c] of helpCards) {
+  if (tab === 'guida') continue;
+  for (const f of ['what', 'how']) for (const l of ['en', 'it']) {
+    const v = c.brief && c.brief[f] ? c.brief[f] : c[f], txt = v && v[l] ? String(v[l]) : '';
+    if (!txt.trim()) problems.push(`card "${c.id}" (help of tab "${tab}") has no ${l} ${f} for the help popover`);
+    else if (txt.length > BRIEF_MAX) problems.push(`card "${c.id}" (help of tab "${tab}"): ${c.brief && c.brief[f] ? 'brief.' : ''}${f}.${l} is ${txt.length} characters, the help popover takes at most ${BRIEF_MAX} (add a shorter brief.${f})`);
+  }
+  if (c.brief) texts(c.brief, `${c.id}.brief`);
+}
+
 // interface strings: same keys in Italian and English
 const src = fs.readFileSync(new URL('../src/i18n.js', import.meta.url), 'utf8');
 const keysOf = part => new Set([...part.matchAll(/(?:^|[\s,{])'?([\w:-]+)'?: (?=['`])/gm)].map(m => m[1]));

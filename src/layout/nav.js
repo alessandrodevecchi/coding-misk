@@ -44,7 +44,9 @@ export function viewToOpen(stored, section, ids, old = null) {
 // measure() → the element whose width is "the tab's width", store, t, onSelect(id, how) (how: 'click' or 'key'),
 // all: { open() → bool, set(open) } for the phone's "All" key (else the component keeps it itself), switchIcon (the
 // quick switch's drawn icon), onForm(form) after the form changes, passKeys(key) → true for an arrow across the form
-// that the section handles itself (left to the page).
+// that the section handles itself (left to the page), help() → the Guide card id the section's help icon opens, or
+// null for none (ui-polish-help-voices-complexity D1: the icon ends the row, after the quick switch, in both forms, on
+// a phone and in Settings; src/layout/help-pop.js opens its popover), helpIcon (its drawn icon).
 export function createNav(o) {
   const host = o.host;
   let shownForm = null, allOpen = false, lastKey = '';
@@ -80,19 +82,22 @@ export function createNav(o) {
   function render(force = false) {
     const s = state(), cur = o.current(), phone = phoneMq.matches;
     const showAll = phone && s.views.length >= NAV_RULE.many;
-    const key = JSON.stringify([s.form, s.why, cur, phone, isAll(), setting(), s.views.map(v => [v.id, v.name, v.count, v.changed, v.live, v.status, v.tip]), o.label(), width() >> 4]);
+    const helpId = o.help ? o.help() : null;
+    const key = JSON.stringify([s.form, s.why, cur, phone, isAll(), setting(), s.views.map(v => [v.id, v.name, v.count, v.changed, v.live, v.status, v.tip]), o.label(), width() >> 4, helpId, helpId ? o.t('helpSection') : '']);
     if (!force && key === lastKey && host.firstChild) return s.form;
     lastKey = key;
     const act = host.contains(document.activeElement) ? document.activeElement : null;
-    const refocus = act ? (act.dataset.view ? `.snav-item[data-view="${CSS.escape(act.dataset.view)}"]` : act.matches('.snav-switch') ? '.snav-switch' : act.matches('.snav-all') ? '.snav-all' : null) : null;
+    const refocus = act ? (act.dataset.view ? `.snav-item[data-view="${CSS.escape(act.dataset.view)}"]` : act.matches('.snav-switch') ? '.snav-switch' : act.matches('.snav-all') ? '.snav-all' : act.matches('.snav-help') ? '.snav-help' : null) : null;
     const sw = !o.fixed && !phone ? `<button type="button" class="snav-switch btn icon" data-nav-switch aria-label="${esc(o.t('navSwitch'))}: ${esc(switchTip(s))}" title="${esc(switchTip(s))}" data-nav-setting="${setting()}">${o.switchIcon || ''}</button>` : '';
+    const help = helpId ? `<button type="button" class="snav-help btn icon" data-g-help="${esc(helpId)}" aria-haspopup="dialog" aria-expanded="false" aria-label="${esc(o.t('helpSection'))}" title="${esc(o.t('helpSection'))}">${o.helpIcon || '?'}</button>` : '';
+    const tools = sw || help ? `<div class="snav-tools">${sw}${help}</div>` : '';
     const all = showAll ? `<button type="button" class="snav-all" aria-expanded="${isAll()}" data-nav-all>${o.allIcon || ''}<span>${esc(o.t('navAll'))}</span></button>` : '';
     host.dataset.form = s.form;
     host.dataset.why = s.why;
     host.classList.add('snav');
     host.classList.toggle('snav-phone', phone);
     host.classList.toggle('snav-all-open', showAll && isAll());
-    host.innerHTML = `${o.head ? `<div class="snav-head">${o.head(s)}</div>` : ''}<div class="snav-row">${all}<div class="snav-list" role="tablist" aria-label="${esc(o.label())}" aria-orientation="${s.form === 'index' || (showAll && isAll()) ? 'vertical' : 'horizontal'}">${s.views.map(v => itemHtml(v, cur, s.form)).join('')}</div>${sw}</div>`;
+    host.innerHTML = `${o.head ? `<div class="snav-head">${o.head(s)}</div>` : ''}<div class="snav-row">${all}<div class="snav-list" role="tablist" aria-label="${esc(o.label())}" aria-orientation="${s.form === 'index' || (showAll && isAll()) ? 'vertical' : 'horizontal'}">${s.views.map(v => itemHtml(v, cur, s.form)).join('')}</div>${tools}</div>`;
     // the panels name their tab (tabpanel roles)
     for (const v of s.views) { const p = v.panel && document.getElementById(v.panel); if (p) { p.setAttribute('role', 'tabpanel'); p.setAttribute('aria-labelledby', `snav-${o.section}-${v.id}`); } }
     if (refocus) { const f = host.querySelector(refocus); if (f) f.focus({ preventScroll: true }); }

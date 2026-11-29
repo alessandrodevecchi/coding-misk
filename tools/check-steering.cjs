@@ -774,6 +774,11 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
     const n12 = capped ? capped.n12 : (await A()).on.filter(id => !/riser/.test(id)).length;
     check(n12 === 12 && plus.every(([d, w]) => d && w === 'cap'), 'at 12 tracks every + is off: cap', `${n12} ${JSON.stringify(plus)}`);
     check(/12/.test(await page.innerText('#radio-steer .arr-info')), 'the count line shows the cap');
+    // the complexity row (ui-polish-help-voices-complexity D5): − Simpler then + More complex with their keys, the count
+    // beside them, under the instruments and before the Riser
+    const cx = await page.evaluate(() => { const r = document.querySelector('#radio-steer .arr-cx'); if (!r) return null; const b = [...r.querySelectorAll('[data-cmd]')]; const y = el => Math.round(el.getBoundingClientRect().top);
+      return { order: b.map(x => x.dataset.cmd).join(), kbd: b.map(x => (x.querySelector('kbd') || {}).textContent).join(''), keys: b.map(x => x.getAttribute('aria-keyshortcuts')).join(), info: !!r.querySelector('.arr-info'), sameRow: b.length === 2 && y(b[0]) === y(b[1]), next: (r.nextElementSibling || {}).className, inRows: !!document.querySelector('#radio-steer .arr-row [data-cmd$="-complex"]') }; });
+    check(cx && cx.order === 'less-complex,more-complex' && cx.kbd === '−+' && cx.keys === '-,Plus' && cx.info && cx.sameRow && cx.next === 'arr-riser' && !cx.inRows, 'the complexity row: − Simpler then + More complex with their keys, the count beside, before the Riser', JSON.stringify(cx));
     check(!(await err()), 'no evaluation error with 12 tracks', (await err()).slice(0, 120));
     if (shots) await (await page.$('#radio-steer')).screenshot({ path: path.join(shots, 'arrangement-en.png') });
     // labels in Italian
@@ -990,6 +995,25 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
     const ST = () => settled().then(() => page.evaluate(() => { const s = globalThis.codingMiskRadio.steering; return s && { n: s.n, commands: s.commands, recipe: s.recipe, song: { tracks: s.song.tracks, build: s.song.build } }; }));
     const vopts = () => page.evaluate(() => JSON.parse(localStorage.getItem('coding-misk-radio') || '{}').voice || {});
     check(await page.isVisible('#radio-steer .steer-voice [data-sv-apply]') && await page.isVisible('#radio-steer .steer-voice [data-sv-line]'), 'console Voice group: the narrator row, the voice track row with Apply, the line field');
+    // the collapsible head (ui-polish-help-voices-complexity D3, D4): open the first time; closed it keeps the
+    // console's nodes (no rebuild), shows the summary, and a dot while a voice command waits
+    {
+      const head = () => page.evaluate(() => { const d = document.querySelector('#radio-steer .steer-voice'); return d && { tag: d.tagName, open: d.open, sum: d.querySelector('.fg-sum').textContent, dot: !!d.querySelector('.fg-dot'), h: Math.round(d.getBoundingClientRect().height), stored: JSON.parse(localStorage.getItem('coding-misk-voice-folds') || '{}')['console-voice'] }; });
+      let h = await head();
+      check(h && h.tag === 'DETAILS' && h.open, 'console Voice group: a collapsible head, open the first time', JSON.stringify(h));
+      await page.evaluate(() => { globalThis.__drop = document.querySelector('#radio-steer [data-cmd="drop"]'); globalThis.__k = document.getElementById('radio-steer').innerHTML.length; });
+      await page.click('#radio-steer .steer-voice > summary'); await sleep(250);
+      h = await head();
+      const same = await page.evaluate(() => globalThis.__drop === document.querySelector('#radio-steer [data-cmd="drop"]'));
+      check(!h.open && h.h < 40 && /Narrator (on|off) · Track: /.test(h.sum) && h.stored === true, 'closed: one line with the summary, remembered', JSON.stringify(h));
+      check(same, 'closing does not rebuild the console (the same buttons)');
+      await page.keyboard.press('v'); await sleep(900);
+      h = await head();
+      check(h.dot, 'closed with a voice command waiting: the dot on the head', JSON.stringify(h));
+      await page.click('#radio-steer .steer-voice > summary'); await sleep(250);
+      h = await head();
+      check(h.open && h.stored === undefined, 'opened again: the rows back, the store cleared', JSON.stringify(h));
+    }
     const v0 = JSON.stringify(await vopts());
     await page.selectOption('#radio-steer [data-sv-preset]', 'present'); await page.selectOption('#radio-steer [data-sv-style]', 'radio'); await sleep(200);
     const nq = (await ST()).commands.length;

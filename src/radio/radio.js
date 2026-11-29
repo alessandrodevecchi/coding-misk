@@ -56,7 +56,8 @@ import { createAskRow } from '../ai/console-row.js';
 import { ENTRIES as ASK_ENTRIES } from '../ai/commands.js';
 import { createNav, VIEWS_KEY, normalizeViews, viewToOpen } from '../layout/nav.js';
 import { viewPanels, defaultPlacement, SECTION_VIEWS } from '../layout/panels.js';
-import { MORE, NAV_SWITCH, NAV_ALL, RADIO_ICONS } from '../icons.js';
+import { MORE, NAV_SWITCH, NAV_ALL, RADIO_ICONS, HELP_Q } from '../icons.js';
+import { foldGroup } from '../layout/fold-group.js';
 
 const HISTORY = 50;
 const barsOf = song => song.sections.reduce((a, s) => a + s.bars, 0);
@@ -1746,12 +1747,19 @@ export function createRadio({ liveBus = null, root, t, tx, esc, store, options, 
     const apply = `<button class="btn steer-btn" data-sv-apply${why ? ' disabled' : ''} title="${esc(t(session ? 'svApplySessionTip' : 'svApplyTip'))}${why ? ` · ${esc(why)}` : ''}">${esc(t('svApply'))}</button>`;
     const helperWhy = voiceHelper === false ? t('svNoHelper') : voiceHelper === null ? t('svHelperWait') : S.paused !== undefined ? t('steerWhy:paused') : '';
     const dis = helperWhy ? ` disabled title="${esc(t('svSayLbl'))} · ${esc(helperWhy)}"` : '';
-    return `<div class="steer-group steer-voice"><span class="lbl">${esc(t('steerGroup:voice'))}</span>
+    // the collapsible head (ui-polish-help-voices-complexity D3, D4): the narrator of the song on air and the voice
+    // track's picks in one line when closed, a dot while a voice command waits; open and close never redraw the console
+    const narOn = liveControlsOf(item).narrator !== false, picks = [sv.preset ? t(`vinstPreset:${sv.preset}`) : '', sv.style ? t(`voiceStyle:${sv.style}`) : ''].filter(Boolean).join(', ');
+    const summary = `${t(narOn ? 'fgNarrOn' : 'fgNarrOff')} · ${t('fgTrack', { v: has ? picks || t('svKeep') : t('fgTrackNone') })}`;
+    const waiting = item.commands.some(c => c.at > rel && VOICE_CMDS.includes(c.kind)) || sayWait.some(w => w.item === item);
+    return foldGroup({ id: 'console-voice', cls: 'steer-group steer-voice', label: t('steerGroup:voice'), summary, dot: waiting, dotTip: t('fgVoiceWaiting'), chevron: CHEVRON, esc, body: `
       <div class="sv-row"><span class="lbl">${esc(t('narratorLbl'))}</span><div class="steer-btns">${btn({ kind: 'talk-more' })}${btn({ kind: 'talk-less' })}</div></div>
       <div class="sv-row"><span class="lbl">${esc(t('vinstLbl'))}</span><div class="steer-btns">${sel('preset', VOICE_PRESET_IDS, v => t(`vinstPreset:${v}`), 'svPresetTip')}${sel('style', VOICE_STYLE_IDS, v => t(`voiceStyle:${v}`), 'svStyleTip')}${apply}</div></div>
       <div class="sv-row sv-say"><span class="lbl">${esc(t('svSayLbl'))}</span><div class="steer-btns"><input type="text" data-sv-line maxlength="120" autocomplete="off" spellcheck="false" value="${esc(sv.line)}" placeholder="${esc(t('svSayPh'))}"${dis || ` title="${esc(t('svHint'))}"`}><button class="btn steer-btn" data-sv-say="now"${dis || ` title="${esc(t('svNowTip'))}"`}>${esc(t('svNow'))}</button><button class="btn steer-btn" data-sv-say="moment"${dis || ` title="${esc(t('svMomentTip'))}"`}>${esc(t('svMoment'))}</button></div></div>
-      <p class="hint muted small">${esc(t('svHint'))}</p></div>`;
+      <p class="hint muted small">${esc(t('svHint'))}</p>` });
   }
+  // the console's voice commands, for the dot on the closed Voice head
+  const VOICE_CMDS = ['talk-more', 'talk-less', 'voice', 'voice-sound', 'say-live'];
   // Apply: the phrase preset and the voice style on the song on air (one command, one Cancel); with the whole session
   // they also go to the Voices group for the next songs (also with an artist: they are not an artist's traits)
   function voiceApply() {
@@ -1973,13 +1981,14 @@ export function createRadio({ liveBus = null, root, t, tx, esc, store, options, 
     // (a grown song: the director's view in its own bars, late when no boundary is left, radio-profiles D9)
     // (a riser inside the growth: the reason from its placement on the grown song, airWhy, #82)
     const whyOf = c => (S.paused !== undefined ? 'paused' : air ? airWhy(c, { rel, plan: item.plan, base: item.base.plan, grown: item.g0, plain: item.plain || item.base.song, tail: tailOf(item), opts: item.opts || (item.base && item.base.opts) || {} }) : whyNot(c, item.song, item.plan, rel, tailOf(item), item.opts || (item.base && item.base.opts) || {}));
-    const btn = (c, label) => {
+    // (x.kbd: the key drawn on the button before its label, x.keys: the key declared to screen readers)
+    const btn = (c, label, x = null) => {
       const part = ['vary', 'swap', 'voicing'].includes(c.kind);
       const why = whyOf(c), k = KEYS_OF[c.kind];
       const songOnly = opts.scope === 'session' && ['vary', 'swap', 'riser'].includes(c.kind) ? ` · ${t('steerSongOnly')}` : '';
       const tipText = `${t(`steerTip:${c.kind}`, { ...(c.vars || {}), ...(part ? { type: t(`steerType:${c.type}`) } : {}) })}${songOnly}${k ? ` (${keyLabel(k)})` : ''}${why ? ` · ${t(`steerWhy:${why}`, { type: c.type ? t(`steerType:${c.type}`) : '' })}` : ''}`;
       // Vary and Swap carry their part in data-part (data-type is the Add and Remove buttons' shortcut target)
-      return `<button class="btn steer-btn${c.icon ? ' with-ico' : ''}" data-cmd="${c.kind}"${c.type ? ` data-${part ? 'part' : 'type'}="${c.type}"` : ''}${c.target ? ` data-target="${esc(c.target)}"` : ''}${c.treatment ? ` data-treatment="${esc(c.treatment)}"` : ''}${c.chords ? ` data-chords="${esc(c.chords)}"` : ''}${c.to ? ` data-to="${esc(c.to)}"` : ''} ${why ? 'disabled' : ''} title="${esc(tipText)}"${why ? ` data-why="${why}"` : ''}>${c.icon || ''}${esc(label || t(`steer:${c.kind}`))}</button>`;
+      return `<button class="btn steer-btn${c.icon ? ' with-ico' : ''}" data-cmd="${c.kind}"${c.type ? ` data-${part ? 'part' : 'type'}="${c.type}"` : ''}${c.target ? ` data-target="${esc(c.target)}"` : ''}${c.treatment ? ` data-treatment="${esc(c.treatment)}"` : ''}${c.chords ? ` data-chords="${esc(c.chords)}"` : ''}${c.to ? ` data-to="${esc(c.to)}"` : ''} ${why ? 'disabled' : ''} title="${esc(tipText)}"${why ? ` data-why="${why}"` : ''}${x && x.keys ? ` aria-keyshortcuts="${esc(x.keys)}"` : ''}>${c.icon || ''}${x && x.kbd ? `<kbd class="steer-kbd" aria-hidden="true">${esc(x.kbd)}</kbd>` : ''}${esc(label || t(`steer:${c.kind}`))}</button>`;
     };
     // the type buttons say what the next phrase can do: "+" when the type will be silent there, "−" when it will play
     const nextBar = Math.min(barsOf(item.song) - 1, applyBar('add', rel, item.plan)), onNext = stateAt(item.song, nextBar).song.tracks.filter(x => !x.mute && x.type !== 'voice' && x.clips.some(c => c.start <= nextBar && c.start + c.bars > nextBar));
@@ -2066,8 +2075,11 @@ export function createRadio({ liveBus = null, root, t, tx, esc, store, options, 
     const over = order.filter(p => countOf(p) > RECOMMENDED[p]);
     const sel = (k, list, lab) => `<label class="arr-sel"><span>${esc(t(lab))}</span><select data-riser="${k}" data-no-knob>${list.map(([v, l]) => `<option value="${v}"${String(riserForm[k]) === String(v) ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>`;
     const riserRow = `<div class="arr-riser" title="${esc(t('steerTip:riser'))}">${btn({ kind: 'riser', bars: riserForm.bars, dir: riserForm.dir, sound: riserForm.sound }, t('steer:riser'))}${sel('bars', RISER_BARS.map(b => [b, b === 'auto' ? t('riserAuto') : t('riserBarsN', { n: b })]), 'riserBars')}${sel('dir', [['up', t('riserDir:up')], ['down', t('riserDir:down')]], 'riserDir')}${sel('sound', RISER_SOUNDS.map(x => [x, t(`riserSound:${x}`)]), 'riserSound')}${lockBtn('riser')}</div>`;
-    const types = `<div class="arr-rows">${shown.map((row, i) => `<div class="arr-row">${row.map(instBox).join('')}${i === 1 ? btn({ kind: 'more-complex' }) + btn({ kind: 'less-complex' }) : ''}</div>`).join('')}${riserRow}
-      <p class="arr-info muted">${esc(t('arrCount', { n: total, usual: item.plan.usualHigh, cap: TRACK_CAP }))}</p>${over.length ? `<p class="arr-warn">${esc(over.map(p => t('arrWarn', { part: instName(p), n: countOf(p), rec: RECOMMENDED[p] })).join(' · '))}. ${esc(t('arrRec'))}</p>` : ''}</div>`;
+    // the complexity row (ui-polish-help-voices-complexity D5): «− Simpler» then «+ More complex», their keys drawn on
+    // them, and the track count beside them (under them on a phone), between the instruments and the Riser
+    const cxRow = `<div class="arr-cx">${btn({ kind: 'less-complex' }, null, { kbd: '−', keys: '-' })}${btn({ kind: 'more-complex' }, null, { kbd: '+', keys: 'Plus' })}<p class="arr-info muted">${esc(t('arrCount', { n: total, usual: item.plan.usualHigh, cap: TRACK_CAP }))}</p></div>`;
+    const types = `<div class="arr-rows">${shown.map(row => `<div class="arr-row">${row.map(instBox).join('')}</div>`).join('')}${cxRow}${riserRow}
+      ${over.length ? `<p class="arr-warn">${esc(over.map(p => t('arrWarn', { part: instName(p), n: countOf(p), rec: RECOMMENDED[p] })).join(' · '))}. ${esc(t('arrRec'))}</p>` : ''}</div>`;
     // (a group with a hint: the harmony, which changes every part with notes, owner's tests #76)
     const group = (name, html) => `<div class="steer-group${name === 'arrangement' ? ' arr' : ''}"><span class="lbl"${name === 'harmony' ? ` title="${esc(t(`steerGroupTip:${name}`))}"` : ''}>${esc(t(`steerGroup:${name}`))}</span><div class="steer-btns">${html}</div></div>`;
     // the saved patterns panel survives the rebuild (D1): the same node when nothing in it changed, else a new one that
@@ -2423,7 +2435,7 @@ export function createRadio({ liveBus = null, root, t, tx, esc, store, options, 
     if (root.querySelector(':scope > #radio-nav')) return;
     root.innerHTML = '<div class="radio-strip" id="radio-strip"></div><div class="radio-nav" id="radio-nav"></div><div class="radio-body" id="radio-body"></div>';
     nav = createNav({
-      host: root.querySelector('#radio-nav'), section: 'radio', label: () => t('radioViews'), store, t, switchIcon: NAV_SWITCH, allIcon: NAV_ALL,
+      host: root.querySelector('#radio-nav'), section: 'radio', label: () => t('radioViews'), store, t, switchIcon: NAV_SWITCH, allIcon: NAV_ALL, helpIcon: HELP_Q, help: () => 'radio',
       measure: () => root, views: navViews, current: () => curView, onSelect: id => showView(id), onForm: f => { root.dataset.nav = f; },
       // Up and Down on the row of tabs: the energy shortcuts while a song is on air (else nothing, as on every navigation)
       passKeys: k => (k === 'ArrowUp' || k === 'ArrowDown') && !!S,
@@ -2481,10 +2493,9 @@ export function createRadio({ liveBus = null, root, t, tx, esc, store, options, 
     const knobMark = k => !comp ? '' : typeof opts.compLocks[k] === 'number' ? `<button class="knob-lock" data-unlock="${k}" title="${esc(t('compKnobHeld'))}" aria-label="${esc(t('compKnobHeld'))}">${LOCK}</button>` : '';
     const slider = (k, label, help) => knobSlider(sc, k, label, help, { value: knobValue(k), mark: knobMark(k), fromComp: comp });
     // the ON AIR strip (D10): lamp, the song (renderStrip), the song's actions, Export and Record in "More" when the strip
-    // is narrow (a container query on the strip's width), the volume, the Guide's "?"
+    // is narrow (a container query on the strip's width), the volume (the help icon ends the navigation, ui-polish D1)
     root.querySelector('#radio-strip').innerHTML = `<span class="onair ${on && !paused ? 'on' : ''}" ${tip('tipOnAir')}>${esc(paused ? t('radioPaused') : on ? t('radioOnAir') : t('radioOffAir'))}</span>
       <span class="rs-now" id="radio-strip-now"></span>
-      <button class="g-help" data-g-help="radio" data-own title="${esc(t('guideHelp'))}" aria-label="${esc(t('guideHelp'))}">?</button>
       <div class="radio-onair rs-acts">
         ${phSlot('radio')}
         <button class="btn" id="radio-save" ${on ? '' : 'disabled'} ${tip('tipSave')}>${esc(t('radioSave'))}</button>

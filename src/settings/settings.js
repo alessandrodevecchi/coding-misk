@@ -16,7 +16,7 @@ import { nextTagline } from '../video/fragments.js';
 import { DICE, REVERT, VIDEO_FILE, BIN, PLUS, LOCK, SET_ICONS, SEARCH, CHANGED, BACK, LAYOUT_ICONS } from '../icons.js';
 import { LANG_EVENT } from '../i18n.js';
 import { createNav, NAV_FORM_KEY, NAV_FORMS, navFormOf, NAV_EVENT } from '../layout/nav.js';
-import { NAV_ALL } from '../icons.js';
+import { NAV_ALL, HELP_Q } from '../icons.js';
 import { SECTIONS, SECTION_KEY, CARD_SECTION, AW_PARAMS, settingOptions, resetSection } from './sections.js';
 import { SV_KEY, SIZE_MODES, sizeOf as svSizeOf } from '../visuals/stage-video-rules.js';
 import { OSC_KEY, oscSettings } from '../visuals/oscilloscope-rules.js';
@@ -97,7 +97,7 @@ export function createSettings({ root, t, tx, esc, store, looks, app, toast, con
   navHost.className = 'set-nav'; navHost.id = 'set-nav';
   const filteringNow = () => !!(fold(S0.q).trim() || S0.onlyMod);
   const nav = createNav({
-    host: navHost, section: 'settings', label: () => t('setSecs'), store, t, fixed: 'index', allIcon: NAV_ALL,
+    host: navHost, section: 'settings', label: () => t('setSecs'), store, t, fixed: 'index', allIcon: NAV_ALL, helpIcon: HELP_Q, help: () => 'settings',
     measure: () => root,
     views: () => SECTIONS.map(id => {
       const c = tally[id] || { n: 0, m: 0 }, cur = !filteringNow() && id === S0.sec;

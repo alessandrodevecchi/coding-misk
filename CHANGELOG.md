@@ -7,6 +7,8 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 
 ### Added
 
+- Section help: one help icon at the end of the section navigation (Radio, Compose, Groove Lab, Settings) opens a popover with what the section does, how to use it and a link to the Guide.
+- Radio console and Program: the Voice and Voices groups fold at their head, with a one-line summary and a dot for a waiting voice command.
 - Layouts: L1 (stage on top), L2 (stage and code in a column on the right) and L3 (stage and code in a band on top), chosen in Settings → Appearance or the ☰ menu, with a stacked form under about 920 px.
 - Layouts: handles to resize the stage, the code, the column, the band and the stage and code split, by drag or arrow keys, remembered per layout.
 - Layouts: a pin that keeps the stage (L1) or the band (L3) on top while the tab scrolls, and a button that hides the stage to a strip.
@@ -180,6 +182,8 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 
 ### Changed
 
+- Radio console: «− Simpler» and «+ More complex» sit on their own row under the instruments, with their keys and the track count beside them.
+- The «?» of Songs, Playlists and Decode sits inline at the end of their intro; the other sections' «?» moved to the navigation.
 - Header: one compact row with the logo, the Listen and Groove Lab buttons, Listen's five tabs, the menu and the gear.
 - Groove Lab: its nine sections are views of the section navigation instead of header tabs.
 - Settings: the section index uses the shared navigation; on a phone its sections are a row of tabs with "All".
@@ -288,6 +292,7 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 
 ### Fixed
 
+- Strudel lessons: the intro no longer splits into narrow columns on a phone.
 - Hardware theme: the radio track card uses the visual's accent for its border, open name and marks, like its buttons, and the Movement knob's value is amber like the other displays.
 - Crescendo and Live coder growth: a track with two movement devices of the same kind on different targets (a path on the volume and one on the filter) ends the growth with both.
 - Radio console: the code comment of a new sound names the tone's instruments and the variation's targets instead of "[object Object]", and a cleared setting as "-tone" instead of "tone null".

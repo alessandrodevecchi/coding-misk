@@ -19,7 +19,7 @@ export function createComposeViews(o) {
   }
   let cur = viewToOpen(store.get(VIEWS_KEY, null), 'compose', ids);
   const nav = createNav({
-    host: root.querySelector('#cp-nav'), section: 'compose', label: () => t('composeViews'), store, t, switchIcon: o.switchIcon, allIcon: o.allIcon,
+    host: root.querySelector('#cp-nav'), section: 'compose', label: () => t('composeViews'), store, t, switchIcon: o.switchIcon, allIcon: o.allIcon, help: o.help, helpIcon: o.helpIcon,
     measure: () => root,
     views: () => ids.map(id => ({ id, name: t(`cpView:${id}`), tip: t(`cpViewTip:${id}`), icon: (o.icons || {})[id] || '', panel: `cp-v-${id}`, ...(o.info ? o.info(id) || {} : {}) })),
     current: () => cur, onSelect: id => show(id), onForm: f => { root.dataset.nav = f; },

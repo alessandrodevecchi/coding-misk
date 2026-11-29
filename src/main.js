@@ -147,7 +147,8 @@ import { songNotesOfSegments } from './widgets/song-rows.js';
 import { createLayout } from './layout/layout.js';
 import { createNav, VIEWS_KEY, normalizeViews, viewToOpen } from './layout/nav.js';
 import { loadPlacement } from './layout/panels.js';
-import { LAB_ICONS, NAV_SWITCH, NAV_ALL, COMPOSE_ICONS } from './icons.js';
+import { LAB_ICONS, NAV_SWITCH, NAV_ALL, COMPOSE_ICONS, HELP_Q, CROSS } from './icons.js';
+import { createHelpPop } from './layout/help-pop.js';
 import { createComposeViews } from './layout/compose-views.js';
 import { STORE_KEY as PATTERNS_KEY, listPatterns as savedPatterns } from './library/patterns.js';
 import { createStageBar } from './layout/stage-bar.js';
@@ -3419,7 +3420,9 @@ document.addEventListener('toggle', e => {
   // (parts folded because the Live build is off keep the state the user left them in)
   if (d.closest('.no-live')) return;
   const f = store.get(VOICE_FOLDS, {}) || {};
-  if (d.open) f[d.dataset.vfold] = true; else delete f[d.dataset.vfold];
+  // (a group's collapsible head, data-vfold-closed, is stored when closed: it opens the first time, ui-polish D3)
+  const keep = 'vfoldClosed' in d.dataset ? !d.open : d.open;
+  if (keep) f[d.dataset.vfold] = true; else delete f[d.dataset.vfold];
   store.set(VOICE_FOLDS, f);
 }, true);
 function drawPart(box, sig, html, sync = null) {
@@ -5305,7 +5308,7 @@ function syncAll() {
 // mount their panels from it, nothing else writes it in this change
 const panelPlacement = globalThis.codingMiskPanels = loadPlacement(store);
 // Compose in four views (D13): the panels moved into their views, the navigation, the remembered view
-composeViews = globalThis.codingMiskComposeViews = createComposeViews({ root: $('#tab-componi'), store, t, placement: panelPlacement, icons: COMPOSE_ICONS, switchIcon: NAV_SWITCH, allIcon: NAV_ALL, info: composeViewInfo });
+composeViews = globalThis.codingMiskComposeViews = createComposeViews({ root: $('#tab-componi'), store, t, placement: panelPlacement, icons: COMPOSE_ICONS, switchIcon: NAV_SWITCH, allIcon: NAV_ALL, helpIcon: HELP_Q, help: () => GUIDE_HELP.componi || null, info: composeViewInfo });
 const pageLayout = globalThis.codingMiskLayout = createLayout({ store, t, onChange: d => { document.dispatchEvent(new CustomEvent('misk-layout', { detail: d })); } });
 globalThis.codingMiskStageBar = createStageBar({ bar: $('#stagebar'), more: $('#stagebar-more'), t });
 // the stage hidden or shown, pinned or not, another layout: the bar measures its form again (D4)
@@ -5378,7 +5381,9 @@ function labCount(id) {
 }
 const labNav = createNav({
   host: $('#lab-nav'), section: 'lab', label: () => t('labTabs'), store, t, switchIcon: NAV_SWITCH, allIcon: NAV_ALL,
-  measure: () => $('#main'),
+  measure: () => $('#main'), helpIcon: HELP_Q,
+  // the open view's Guide card (none on the Guide itself, ui-polish-help-voices-complexity D1)
+  help: () => { const v = modeOf(curTab) === 'lab' ? curTab : labView(); return v === 'guida' ? null : GUIDE_HELP[v] || null; },
   views: () => APP_MODES.lab.map(id => { const n = labCount(id); return { id, name: t(LAB_NAMES[id]), icon: LAB_ICONS[id], panel: `tab-${id}`, count: n || null, countTip: n ? t(`labCount:${id}`, { n }) : '', attrs: { 'data-tab': id, 'data-mode-of': 'lab' } }; }),
   current: () => (modeOf(curTab) === 'lab' ? curTab : labView()),
   onSelect: id => showTab(id),
@@ -5386,6 +5391,8 @@ const labNav = createNav({
 });
 $$('.mode-btn').forEach(b => b.addEventListener('click', () => { const m = b.dataset.mode, last = m === 'lab' ? labView() : modeTabs[m]; showTab(APP_MODES[m].includes(last) ? last : APP_MODES[m][0]); }));
 function showTab(name) {
+  // (the help popover belongs to the section it was opened in)
+  if (globalThis.codingMiskHelpPop) globalThis.codingMiskHelpPop.close();
   // the pattern preview belongs to Compose (pattern-preview D4)
   if (name !== 'componi' && preview) preview.stop();
   // and the FM lab's to the Sounds tab (fm-groove-lab D3)
@@ -5492,18 +5499,21 @@ $('#guide').addEventListener('click', e => {
   const chip = e.target.closest('[data-g-chip]'); if (chip) { const el = $('#g-' + chip.dataset.gChip); if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' }); return; }
   const sh = e.target.closest('[data-g-show]'); if (sh) showFeature(sh.dataset.gShow);
 });
-// the "?" of a tab: next to its intro (tabs that render themselves get it back after each render)
+// the section's help (ui-polish-help-voices-complexity D1, D2): Radio, Compose, the Groove Lab and Settings have the
+// icon at the end of their navigation; Songs, Playlists and Decode (no views) keep a "?" at the end of their intro line
+// (Decode with a file: in its strip, data-own). Every one opens the help popover; the Guide's texts load on first use.
 const helpCard = tab => GUIDE_HELP[tab];
+const HELP_INLINE = ['brani', 'playlist', 'decode'];
 function ensureHelp(tab) {
   const sec = $('#tab-' + tab), id = helpCard(tab);
-  // (a tab that draws its own "?" marks it data-own: the Radio's strip)
-  if (!sec || !id || tab === 'guida' || sec.querySelector(':scope > .g-help-row, :scope > .intro .g-help, .g-help[data-own]')) return;
-  const btn = `<button class="g-help" data-g-help="${id}" title="${esc(t('guideHelp'))}" aria-label="${esc(t('guideHelp'))}">?</button>`;
-  const intro = sec.querySelector(':scope > .intro');
-  if (intro) intro.insertAdjacentHTML('beforeend', btn); else sec.insertAdjacentHTML('afterbegin', `<div class="g-help-row">${btn}</div>`);
+  if (!sec || !id || sec.querySelector('.intro .g-help, .g-help[data-own]')) return;
+  const intro = sec.querySelector(':scope > .intro'); if (!intro) return;
+  // (inline at the end of the text: the intro stays one paragraph, D1)
+  const p = intro.matches('p') ? intro : intro.querySelector('p') || intro;
+  p.insertAdjacentHTML('beforeend', ` <button class="g-help" data-g-help="${id}" aria-haspopup="dialog" aria-expanded="false" title="${esc(t('helpSection'))}" aria-label="${esc(t('helpSection'))}">?</button>`);
 }
-for (const tab of TABS) { const sec = $('#tab-' + tab); if (sec) new MutationObserver(() => ensureHelp(tab)).observe(sec, { childList: true, subtree: true }); }
-document.addEventListener('click', e => { const h = e.target.closest('[data-g-help]'); if (h) openGuide(h.dataset.gHelp); });
+for (const tab of HELP_INLINE) { const sec = $('#tab-' + tab); if (sec) { new MutationObserver(() => ensureHelp(tab)).observe(sec, { childList: true, subtree: true }); ensureHelp(tab); } }
+const helpPop = globalThis.codingMiskHelpPop = createHelpPop({ t, tx, load: loadGuide, openGuide, linkIcon: TARGET, closeIcon: CROSS });
 
 // ---------- Strudel lessons ----------
 function renderLessons() {

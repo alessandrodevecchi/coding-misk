@@ -66,7 +66,8 @@ export function createNewSongPanel({ root, button, t, tx, esc, store, options, r
       ${diceRow(sc)}
       <div class="ctrls three ns-knobs">${knob('chaos', 'radioChaos', 'tipChaos')}${knob('energy', 'radioEnergy', 'tipEnergy')}${knob('complexity', 'radioComplexity', 'tipComplexity')}</div>`;
     if (k === 'profile') { const C = panelControls(opts); return `<div class="ns-row">${profileSelect(sc)}</div>${opts.profile !== 'custom' ? `<p class="hint muted small">${esc(t('nsShapeHint'))}</p>` : ''}${customPanel(sc, { C, all: true, planned: C.duration === 'planned' })}`; }
-    if (k === 'voices') return voicesGroup(sc, { talkKnob: knob('talk', 'radioTalk', 'tipTalk'), vfold, hint: 'nsVoicesHint' });
+    // (the section's own head is the group's collapsible head: no second one inside, ui-polish-help-voices-complexity D4)
+    if (k === 'voices') return voicesGroup(sc, { talkKnob: knob('talk', 'radioTalk', 'tipTalk'), vfold, hint: 'nsVoicesHint', fold: false });
     if (k === 'material') {
       const C = panelControls(opts), blocks = C.build !== 'crescendo', n = userPatterns().length;
       return `${materialSeg(sc)}
