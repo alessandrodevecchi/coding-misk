@@ -1526,6 +1526,10 @@ export function createRadio({ liveBus = null, root, t, tx, esc, store, options, 
   // the riser row (D11): what the next press places, remembered while the page is open
   const riserForm = { bars: 'auto', dir: 'up', sound: 'noise' };
   const keyLabel = k => ({ ArrowUp: '↑', ArrowDown: '↓', V: 'Shift+V' }[k] || k.toUpperCase());
+  // the key written on a console button (theme-alu D12, every theme; hidden on phones and touch screens by CSS) and
+  // the key declared to screen readers
+  const keyCap = k => ({ ArrowUp: '↑', ArrowDown: '↓', V: '⇧V' }[k] || k.toUpperCase());
+  const keyAria = k => ({ V: 'Shift+V', '+': 'Plus', '-': 'Minus' }[k] || k);
   let steerKey = '', steerUseKey = '', dragging = null, pendingSession = null, knobHeld = 0;
   // the part Vary and Swap act on (radio-variation D5): the lead by default, remembered while the page is open
   let varyPart = 'lead';
@@ -2002,7 +2006,7 @@ export function createRadio({ liveBus = null, root, t, tx, esc, store, options, 
       const songOnly = opts.scope === 'session' && ['vary', 'swap', 'riser'].includes(c.kind) ? ` · ${t('steerSongOnly')}` : '';
       const tipText = `${t(`steerTip:${c.kind}`, { ...(c.vars || {}), ...(part ? { type: t(`steerType:${c.type}`) } : {}) })}${songOnly}${k ? ` (${keyLabel(k)})` : ''}${why ? ` · ${t(`steerWhy:${why}`, { type: c.type ? t(`steerType:${c.type}`) : '' })}` : ''}`;
       // Vary and Swap carry their part in data-part (data-type is the Add and Remove buttons' shortcut target)
-      return `<button class="btn steer-btn${c.icon ? ' with-ico' : ''}" data-cmd="${c.kind}"${c.type ? ` data-${part ? 'part' : 'type'}="${c.type}"` : ''}${c.target ? ` data-target="${esc(c.target)}"` : ''}${c.treatment ? ` data-treatment="${esc(c.treatment)}"` : ''}${c.chords ? ` data-chords="${esc(c.chords)}"` : ''}${c.to ? ` data-to="${esc(c.to)}"` : ''} ${why ? 'disabled' : ''} title="${esc(tipText)}"${why ? ` data-why="${why}"` : ''}${x && x.keys ? ` aria-keyshortcuts="${esc(x.keys)}"` : ''}>${c.icon || ''}${x && x.kbd ? `<kbd class="steer-kbd" aria-hidden="true">${esc(x.kbd)}</kbd>` : ''}${esc(label || t(`steer:${c.kind}`))}</button>`;
+      return `<button class="btn steer-btn${c.icon ? ' with-ico' : ''}" data-cmd="${c.kind}"${c.type ? ` data-${part ? 'part' : 'type'}="${c.type}"` : ''}${c.target ? ` data-target="${esc(c.target)}"` : ''}${c.treatment ? ` data-treatment="${esc(c.treatment)}"` : ''}${c.chords ? ` data-chords="${esc(c.chords)}"` : ''}${c.to ? ` data-to="${esc(c.to)}"` : ''} ${why ? 'disabled' : ''} title="${esc(tipText)}"${why ? ` data-why="${why}"` : ''}${x && x.keys ? ` aria-keyshortcuts="${esc(x.keys)}"` : k ? ` aria-keyshortcuts="${esc(keyAria(k))}"` : ''}>${c.icon || ''}${x && x.kbd ? `<kbd class="steer-kbd" aria-hidden="true">${esc(x.kbd)}</kbd>` : ''}${esc(label || t(`steer:${c.kind}`))}${k && !(x && x.kbd) ? `<kbd class="steer-key" aria-hidden="true">${esc(keyCap(k))}</kbd>` : ''}</button>`;
     };
     // the type buttons say what the next phrase can do: "+" when the type will be silent there, "−" when it will play
     const nextBar = Math.min(barsOf(item.song) - 1, applyBar('add', rel, item.plan)), onNext = stateAt(item.song, nextBar).song.tracks.filter(x => !x.mute && x.type !== 'voice' && x.clips.some(c => c.start <= nextBar && c.start + c.bars > nextBar));
@@ -2080,11 +2084,11 @@ export function createRadio({ liveBus = null, root, t, tx, esc, store, options, 
       const c = { kind, part: p }, why = back ? null : whyOf(c), name = instName(p), k = order.indexOf(p) + 1;
       const warn = kind === 'more' && !why ? moreWarning(p, songNow, item.plan, relNowDir) : null;
       const tip = `${t(`steerTip:${kind}`, { part: name })}${warn ? ` · ${t('arrWarn', { part: name, n: warn.count, rec: warn.rec })}` : ''} (${kind === 'less' ? 'Shift+' : ''}${k})${why ? ` · ${t(`steerWhy:${why}`, { type: name })}` : ''}`;
-      return `<button class="btn steer-btn arr-pm" data-cmd="${kind}" data-inst="${p}" aria-label="${esc(t(`steer:${kind}`, { part: name }))}" title="${esc(tip)}"${why ? ` disabled data-why="${why}"` : ''}>${kind === 'more' ? '+' : '−'}</button>`;
+      return `<button class="btn steer-btn arr-pm" data-cmd="${kind}" data-inst="${p}" aria-label="${esc(t(`steer:${kind}`, { part: name }))}" title="${esc(tip)}"${k >= 1 && k <= 8 ? ` aria-keyshortcuts="${kind === 'less' ? 'Shift+' : ''}${k}"` : ''}${why ? ` disabled data-why="${why}"` : ''}>${kind === 'more' ? '+' : '−'}</button>`;
     };
     const pendViews = pendView(item), pendOf = {};
     for (const v of pendViews) if (!v.lock && !v.card && !pendOf[v.part]) pendOf[v.part] = v;
-    const instBox = p => { const n = countOf(p), over = n > RECOMMENDED[p]; return `<span class="arr-inst${over ? ' over' : ''}" data-arr="${p}">${instBtn('less', p)}<span class="arr-name">${esc(instName(p))}${n > 1 ? `<span class="arr-count${over ? ' warn' : ''}">×${n}</span>` : ''}</span>${pendOf[p] ? badgeHtml(pendOf[p]) : ''}${instBtn('more', p)}${lockBtn(p)}</span>`; };
+    const instBox = p => { const n = countOf(p), over = n > RECOMMENDED[p]; return `<span class="arr-inst${over ? ' over' : ''}" data-arr="${p}">${instBtn('less', p)}<span class="arr-name">${(k => (k >= 1 && k <= 8 ? `<kbd class="steer-key arr-key" aria-hidden="true">${k}</kbd>` : ''))(order.indexOf(p) + 1)}${esc(instName(p))}${n > 1 ? `<span class="arr-count${over ? ' warn' : ''}">×${n}</span>` : ''}</span>${pendOf[p] ? badgeHtml(pendOf[p]) : ''}${instBtn('more', p)}${lockBtn(p)}</span>`; };
     const total = onNext.filter(countsToCap).length;
     const over = order.filter(p => countOf(p) > RECOMMENDED[p]);
     const sel = (k, list, lab) => `<label class="arr-sel"><span>${esc(t(lab))}</span><select data-riser="${k}" data-no-knob>${list.map(([v, l]) => `<option value="${v}"${String(riserForm[k]) === String(v) ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>`;
@@ -2505,7 +2509,8 @@ export function createRadio({ liveBus = null, root, t, tx, esc, store, options, 
     const comp = opts.compilation !== 'off', onAirOpts = S && S.stream[S.onAir] && S.stream[S.onAir].base ? S.stream[S.onAir].base.opts : null;
     const knobValue = k => (comp && typeof opts.compLocks[k] !== 'number' && onAirOpts && typeof onAirOpts[k] === 'number' ? Math.round(onAirOpts[k] * 100) / 100 : opts[k]);
     const knobMark = k => !comp ? '' : typeof opts.compLocks[k] === 'number' ? `<button class="knob-lock" data-unlock="${k}" title="${esc(t('compKnobHeld'))}" aria-label="${esc(t('compKnobHeld'))}">${LOCK}</button>` : '';
-    const slider = (k, label, help) => knobSlider(sc, k, label, help, { value: knobValue(k), mark: knobMark(k), fromComp: comp });
+    // (kc: the knob's colour in ALU and GRAFITE, theme-alu D11: chaos blue, energy green, complexity white, narrator orange)
+    const slider = (k, label, help) => knobSlider(sc, k, label, help, { value: knobValue(k), mark: knobMark(k), fromComp: comp, kc: { chaos: 1, energy: 2, complexity: 3, talk: 4 }[k] });
     // the ON AIR strip (D10): lamp, the song (renderStrip), the song's actions, Export and Record in "More" when the strip
     // is narrow (a container query on the strip's width), the volume (the help icon ends the navigation, ui-polish D1)
     root.querySelector('#radio-strip').innerHTML = `<span class="onair ${on && !paused ? 'on' : ''}" ${tip('tipOnAir')}>${esc(paused ? t('radioPaused') : on ? t('radioOnAir') : t('radioOffAir'))}</span>

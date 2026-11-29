@@ -31,8 +31,8 @@
 
 ## 6. Phases C, D, E (29 November 2026)
 
-- [ ] 6.1 Spec delta: proposal, design D11-D13, spec.
-- [ ] 6.2 Phase C: `.aknob` in `src/hardware.js`, `knobColours` in the rack, the compact row and the radio's four knobs, the phone's coloured caps (D11).
-- [ ] 6.3 Phase D: letters on the console keys in every theme, square keys in ALU and GRAFITE (D12).
-- [ ] 6.4 Phase E: knob numbers and `.knob(n)` sliders in the knobs' colours (D13).
-- [ ] 6.5 ALU and GRAFITE in L1, L2, L3, index and tabs, 1440 and 390 px; NEON, LIGHT, HW unchanged but the letters (style dump, console rows); `check:alu-theme`, `check-light-theme --theme alu|grafite`, `test-hardware-theme`, `check-steering`, `check-code-themes`, `check:guide`, `check:knowledge`, build; Guide, strings, `docs/DESIGN-SYSTEM.md`, DEVLOG.
+- [x] 6.1 Spec delta: proposal, design D11-D13, spec.
+- [x] 6.2 Phase C: `.aknob` in `src/hardware.js`, `knobColours` in the rack, the compact row and the radio's four knobs, the phone's coloured caps (D11).
+- [x] 6.3 Phase D: letters on the console keys in every theme, square keys in ALU and GRAFITE (D12).
+- [x] 6.4 Phase E: knob numbers and `.knob(n)` sliders in the knobs' colours (D13).
+- [x] 6.5 ALU and GRAFITE in L1, L2, L3, index and tabs, 1440 and 390 px; NEON, LIGHT, HW unchanged but the letters (style dump, console rows); `check:alu-theme`, `check-light-theme --theme alu|grafite`, `test-hardware-theme`, `check-steering`, `check-code-themes`, `check:guide`, `check:knowledge`, build; Guide, strings, `docs/DESIGN-SYSTEM.md`, DEVLOG.

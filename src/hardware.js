@@ -1,4 +1,5 @@
-// Tema "hardware": manopole al posto dei cursori e LED di attività per ogni canale.
+// Tema "hardware": manopole al posto dei cursori e LED di attività per ogni canale. In ALU e GRAFITE (theme-alu D11)
+// una seconda manopola, colorata, sui pochi cursori che la chiedono (data-alu-knob).
 // I cursori originali restano nel DOM (nascosti nel tema hardware) e continuano a gestire stato e tastiera:
 // la manopola li legge e li scrive, così il resto dell'app non sa che esistono.
 
@@ -49,8 +50,15 @@ function attachKnob(input) {
   knob.setAttribute('aria-hidden', 'true');
   knob.innerHTML = '<span class="knob-cap"><i></i></span>';
   input.insertAdjacentElement('afterend', knob);
+  turnable(knob, input);
+  if (input.dataset.fader === 'phone') attachFader(input, knob);
+}
+// the gestures of a knob on its hidden range: vertical drag (Shift for fine), the wheel; the range keeps the focus
+// and the keys. `ends`: a change event when the hand lets go (the ALU knob, as the fader)
+function turnable(knob, input, ends = false) {
   let startY = 0, startV = 0;
   knob.addEventListener('pointerdown', e => {
+    if (ends && input.disabled) return;
     e.preventDefault(); input.focus({ preventScroll: true });
     knob.setPointerCapture(e.pointerId); startY = e.clientY; startV = +input.value;
     knob.classList.add('turning');
@@ -60,19 +68,39 @@ function attachKnob(input) {
     const range = (+input.max || 1) - (+input.min || 0);
     setValue(input, startV + (startY - e.clientY) / SPAN * range * (e.shiftKey ? .2 : 1));
   });
-  const end = e => { if (knob.hasPointerCapture(e.pointerId)) knob.releasePointerCapture(e.pointerId); knob.classList.remove('turning'); };
+  const end = e => {
+    if (knob.hasPointerCapture(e.pointerId)) { knob.releasePointerCapture(e.pointerId); if (ends) input.dispatchEvent(new Event('change', { bubbles: true })); }
+    knob.classList.remove('turning');
+  };
   knob.addEventListener('pointerup', end); knob.addEventListener('pointercancel', end);
   knob.addEventListener('wheel', e => {
+    if (ends && input.disabled) return;
     e.preventDefault();
     const range = (+input.max || 1) - (+input.min || 0);
     setValue(input, +input.value - Math.sign(e.deltaY) * range / 40);
   }, { passive: false });
-  if (input.dataset.fader === 'phone') attachFader(input, knob);
+}
+
+// The ALU knob (theme-alu D11): a range with data-alu-knob (the compact rack row's main value, the radio's four knobs)
+// gets a second, separate knob, `.aknob`, shown only in ALU and GRAFITE above phone width; its colour comes from
+// data-kc on the control (CSS). It goes after the hardware theme's own knob or fader, which it never touches.
+function attachAluKnob(input) {
+  if (input.dataset.aluKnobOn) return;
+  input.dataset.aluKnobOn = '1';
+  let after = input;
+  while (after.nextElementSibling && after.nextElementSibling.matches('.knob, .fader')) after = after.nextElementSibling;
+  const knob = document.createElement('div');
+  knob.className = 'aknob';
+  knob.setAttribute('aria-hidden', 'true');
+  after.insertAdjacentElement('afterend', knob);
+  input.aluKnob = knob;
+  turnable(knob, input, true);
 }
 
 export function startHardware() {
   const enhance = () => {
     document.querySelectorAll('input[type=range]:not([data-no-knob])').forEach(attachKnob);
+    document.querySelectorAll('input[type=range][data-alu-knob]').forEach(attachAluKnob);
     document.querySelectorAll('[data-act-ids]').forEach(head => {
       if (!head.querySelector('.act')) { const s = document.createElement('span'); s.className = 'act'; s.setAttribute('aria-hidden', 'true'); head.prepend(s); }
     });
@@ -90,7 +118,9 @@ export function startHardware() {
   };
   (function frame() {
     requestAnimationFrame(frame);
-    if (document.documentElement.dataset.ui !== 'hw') return;
+    const ui = document.documentElement.dataset.ui;
+    if (ui === 'alu') { aluFrame(); return; }
+    if (ui !== 'hw') return;
     document.querySelectorAll('input[data-knob]').forEach(input => {
       const k = input.nextElementSibling; if (!k || !(k.classList.contains('knob') || k.classList.contains('fader'))) return;
       const min = +input.min || 0, max = +input.max || 1, p = ((+input.value) - min) / (max - min || 1);
@@ -119,4 +149,13 @@ export function startHardware() {
       led.style.setProperty('--lv', now.toFixed(2));
     });
   })();
+  // ALU: the rotation of the shown ALU knobs from their ranges (a value set by the app moves them too)
+  function aluFrame() {
+    document.querySelectorAll('input[data-alu-knob]').forEach(input => {
+      const k = input.aluKnob; if (!k || !k.offsetParent) return;
+      const min = +input.min || 0, max = +input.max || 1, s = (((+input.value) - min) / (max - min || 1)).toFixed(3);
+      if (k.dataset.p !== s) { k.dataset.p = s; k.style.setProperty('--p', s); }
+      k.classList.toggle('dis', input.disabled);
+    });
+  }
 }

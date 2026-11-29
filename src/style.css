@@ -1193,6 +1193,13 @@ button.tag-chip:hover { border-color: var(--ink); color: var(--ink); }
 .arr-cx { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
 .arr-cx .arr-info { margin-left: 4px; }
 .steer-kbd { display: inline-grid; place-items: center; min-width: 16px; height: 16px; margin-right: 6px; padding: 0 3px; border: 1px solid currentColor; border-radius: 3px; font: 600 11px/1 var(--mono); opacity: .8; }
+/* the shortcut written on a console button (theme-alu D12, every theme): a small letter in the button's top right
+   corner, inside its padding, so it never widens the button or wraps a row; an instrument's digit before its name;
+   hidden on a phone and on a touch-only screen, where there is no keyboard */
+.steer-btn:has(> .steer-key) { position: relative; }
+.steer-key { position: absolute; top: 1px; right: 3px; font: 500 10px/.9 var(--mono); opacity: .75; pointer-events: none; }
+.arr-key { position: static; display: inline-grid; place-items: center; min-width: 14px; height: 14px; margin: 0 4px 0 0; padding: 0 2px; border: 1px solid currentColor; border-radius: 3px; font-size: 10px; }
+@media (max-width: 640px), (hover: none) and (pointer: coarse) { .steer-key { display: none; } }
 @media (max-width: 640px) { .arr-cx .arr-info { flex-basis: 100%; margin-left: 0; } }
 .arr-warn { color: var(--s2); }
 .mix-row .mini { display: inline-grid; place-items: center; }

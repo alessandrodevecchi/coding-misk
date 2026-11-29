@@ -332,3 +332,58 @@
 :root[data-ui="alu"] .badge { border-radius: 3px; font: 500 10px/1.4 var(--mono); letter-spacing: .02em; text-transform: lowercase; }
 /* the round «?» of the tabs and the patterns' round play key: square like every key */
 :root[data-ui="alu"] :is(.g-help, .pn-cplay) { border-radius: 4px; }
+
+/* ---------- phase C (theme-alu D11): coloured knobs. The rack's compact row and the radio's four knobs carry
+   data-alu-knob on their range and data-kc (1-4, 0 neutral) on their control; src/hardware.js adds the .aknob ---------- */
+:root[data-ui="alu"] [data-kc] { --kcap: #3d3d3a; --kptr: #f0f0ea; --knum: var(--ink); }
+:root[data-ui="alu"] [data-kc="1"] { --kcap: var(--alu-e1); --kptr: #fff; --knum: var(--s1); }
+:root[data-ui="alu"] [data-kc="2"] { --kcap: var(--alu-e2); --kptr: #fff; --knum: var(--s2); }
+:root[data-ui="alu"] [data-kc="3"] { --kcap: var(--alu-e3); --kptr: #111110; --knum: var(--s3); }
+:root[data-ui="alu"] [data-kc="4"] { --kcap: var(--alu-e4); --kptr: #fff; --knum: var(--s4); }
+:root[data-ui="alu"] :is([data-kc="1"], [data-kc="2"], [data-kc="3"], [data-kc="4"]) output { color: var(--knum); font-weight: 500; }
+@media (min-width: 561px) {
+  :root[data-ui="alu"] input[type=range][data-alu-knob] { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+  :root[data-ui="alu"] .aknob { display: block; position: relative; flex: none; width: 30px; height: 30px; margin: 4px 6px; border-radius: 50%; background: var(--kcap); cursor: ns-resize; touch-action: none;
+    transform: rotate(calc(-135deg + var(--p, 0) * 270deg));
+    box-shadow: inset 0 -2px 0 rgba(0, 0, 0, .2), inset 0 0 0 1px rgba(0, 0, 0, .45), 0 1px 0 rgba(0, 0, 0, .22), 0 0 0 3px var(--panel2) !important; }
+  :root[data-ui="alu"] .aknob::after { content: ""; position: absolute; left: 50%; top: 4px; width: 2.5px; height: 8px; margin-left: -1.25px; border-radius: 1px; background: var(--kptr); }
+  :root[data-ui="alu"] .aknob.dis { opacity: .45; cursor: default; }
+  :root[data-ui="alu"] :is(.ctrl, .dev-main):focus-within > .aknob { outline: 2px solid var(--ink); outline-offset: 4px; }
+  :root[data-ui="alu"] .aknob.turning { box-shadow: inset 0 -2px 0 rgba(0, 0, 0, .2), inset 0 0 0 1px rgba(0, 0, 0, .45), 0 0 0 3px var(--ink) !important; }
+  /* the rack row: the knob, then its number beside it */
+  :root[data-ui="alu"] .dev-main:has(> .aknob) { justify-content: flex-start; gap: 4px; }
+  :root[data-ui="alu"] .dev-main:has(> .aknob) > output { min-width: 4.5em; text-align: left; }
+  /* the radio's knobs: 40 px, the knob on the left, label and number on the right */
+  :root[data-ui="alu"] .ctrl:not(.dev-main):has(> .aknob) { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 10px; align-items: center; }
+  :root[data-ui="alu"] .ctrl:not(.dev-main):has(> .aknob) > .row { grid-column: 2; grid-row: 1; min-width: 0; }
+  :root[data-ui="alu"] .ctrl:not(.dev-main):has(> .aknob) > .aknob { grid-column: 1; grid-row: 1; width: 40px; height: 40px; margin: 6px; }
+  :root[data-ui="alu"] .ctrl:not(.dev-main):has(> .aknob) > .aknob::after { top: 5px; height: 11px; }
+  :root[data-ui="alu"] .ctrl:not(.dev-main):has(> .aknob) > :not(.row):not(.aknob):not(input) { grid-column: 1 / -1; }
+}
+.aknob { display: none; }
+/* phone: the slider stays, its cap in the knob's colour with a dark rim */
+@media (max-width: 560px) {
+  :root[data-ui="alu"] input[type=range][data-alu-knob]::-webkit-slider-thumb { width: 16px; height: 28px; margin-top: -13px; background: var(--kcap); border: 1px solid rgba(0, 0, 0, .6); }
+  :root[data-ui="alu"] input[type=range][data-alu-knob]::-moz-range-thumb { width: 16px; height: 28px; background: var(--kcap); border: 1px solid rgba(0, 0, 0, .6); }
+  :root[data-ui="alu"] input[type=range][data-alu-knob] { height: 32px; }
+}
+
+/* ---------- phase D (theme-alu D12): the console's commands as square keys, the letter bottom right ---------- */
+:root[data-ui="alu"] .steer-console .steer-btn:not(.arr-pm) { position: relative; display: inline-flex; align-items: flex-start; justify-content: flex-start; gap: 6px; min-width: 92px; min-height: 48px; padding: 6px 24px 16px 8px; text-align: left; line-height: 1.2; }
+:root[data-ui="alu"] .steer-console .steer-btn:not(.arr-pm) .steer-key { position: absolute; top: auto; right: 6px; bottom: 5px; min-width: 0; height: auto; margin: 0; padding: 0; border: 0; font: 500 12px/1 var(--mono); color: var(--muted); opacity: 1; }
+:root[data-ui="alu"] .steer-console .steer-btn:not(.arr-pm)[disabled] .steer-key { opacity: .6; }
+:root[data-ui="alu"] .arr-inst .arr-key { border-color: var(--ctl-line); color: var(--muted); opacity: 1; }
+
+/* ---------- phase E (theme-alu D13): the numbers the open track's knobs write, in the knobs' colours, on the Alu code
+   screen; the editor's .knob(n) slider of such a knob too. The colours are the code screen's (black in both themes) ---------- */
+:root[data-ui="alu"] #edhost[data-code-theme="alu"] .ck-n { font-weight: 500; text-decoration: underline 2px var(--ckc); text-underline-offset: 3px; }
+:root[data-ui="alu"] #edhost[data-code-theme="alu"] :is(.ck-n, .ck-n *) { color: var(--ckc) !important; }
+:root[data-ui="alu"] #edhost[data-code-theme="alu"] :is(.ck-1, .cm-knob[data-kc="1"]) { --ckc: #4d94ff; }
+:root[data-ui="alu"] #edhost[data-code-theme="alu"] :is(.ck-2, .cm-knob[data-kc="2"]) { --ckc: #2fd083; }
+:root[data-ui="alu"] #edhost[data-code-theme="alu"] :is(.ck-3, .cm-knob[data-kc="3"]) { --ckc: #f2f2ec; }
+:root[data-ui="alu"] #edhost[data-code-theme="alu"] :is(.ck-4, .cm-knob[data-kc="4"]) { --ckc: #ff6a2b; }
+/* the editor's knob slider on the black screen: a light cap (the ink cap of the page would vanish), coloured by its knob */
+:root[data-ui="alu"] #edhost[data-code-theme="alu"] .cm-knob { color: var(--ckc, #a5a59f); }
+:root[data-ui="alu"] #edhost[data-code-theme="alu"] .cm-knob input[type=range]::-webkit-slider-runnable-track { background: #55554f; }
+:root[data-ui="alu"] #edhost[data-code-theme="alu"] .cm-knob input[type=range]::-webkit-slider-thumb { background: var(--ckc, #f0f0ea); border-color: rgba(0, 0, 0, .6); box-shadow: none !important; }
+:root[data-ui="alu"] #edhost[data-code-theme="alu"] .cm-knob input[type=range]::-moz-range-thumb { background: var(--ckc, #f0f0ea); border-color: rgba(0, 0, 0, .6); }

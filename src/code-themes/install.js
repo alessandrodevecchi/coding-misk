@@ -18,6 +18,9 @@ const START = /^\s*(_?)(?:\$|[a-z][A-Za-z0-9]*):(?=\s|$)/;
 
 export function createCodeThemes({ store, root = document.documentElement, host = () => document.getElementById('edhost'), full = () => false }) {
   let ed = null, kit = null, installed = '', fontKey = '', state = null, warned = false, dimOn = false, dimTried = false;
+  // the knob marks (theme-alu D13): a function from the code to ranges { from, to, c }, asked again when the code or
+  // the version changes; drawn only in ALU with the Alu code theme
+  let marksFn = null, marksVer = 0, marksOn = false, marksTried = false, marksShown = false;
   const listeners = new Set();
   const settings = () => codeThemeSettings(store.get(CT_KEY, null));
   // the look's tokens, resolved (Neon reads them)
@@ -122,6 +125,41 @@ export function createCodeThemes({ store, root = document.documentElement, host 
     return true;
   }
 
+  // ---------- the knob marks (theme-alu D13): a mark decoration with the class ck-n ck-<colour> ----------
+  function addMarks() {
+    if (marksOn) return true;
+    const view = ed.editor, c = [...view.state.config.compartments.keys()][0];
+    if (!c) return false;
+    let D = decorationClass(view);
+    if (!D && ed.flash) { ed.flash(1); D = decorationClass(view); }
+    if (!D || typeof D.mark !== 'function') return false;
+    const marks = [1, 2, 3, 4].map(k => D.mark({ class: `ck-n ck-${k}` }));
+    let lastDoc = null, lastKey = '', lastSet = D.none || D.set([]);
+    const build = v => {
+      const doc = v.state.doc, on = !!marksFn && root.dataset.ui === 'alu' && installed.split(':')[0] === 'alu', key = `${marksVer}|${on}`;
+      if (doc === lastDoc && key === lastKey) return lastSet;
+      let ranges = [];
+      if (on) { try { ranges = marksFn(doc.toString()).filter(m => m.c >= 1 && m.c <= 4 && m.to > m.from && m.to <= doc.length).map(m => marks[m.c - 1].range(m.from, m.to)); } catch (e) { ranges = []; } }
+      lastDoc = doc; lastKey = key; lastSet = D.set(ranges, true);
+      return lastSet;
+    };
+    const SE = c.reconfigure([]).constructor;
+    if (!SE || !SE.appendConfig) return false;
+    view.dispatch({ effects: SE.appendConfig.of(view.constructor.decorations.of(build)) });
+    marksOn = true;
+    return true;
+  }
+  // a new version of the marks: the view is asked to draw again (an empty transaction)
+  function redrawMarks() {
+    marksVer++;
+    if (!ed || !ed.editor) return;
+    if (!marksOn && !marksTried && marksFn) { marksTried = true; let ok = false; try { ok = addMarks(); } catch (e) {} if (!ok) console.warn('[code themes] cannot colour the knob numbers in the panel'); }
+    // (only where the marks show or just showed: other themes never get a transaction from here)
+    const on = root.dataset.ui === 'alu' && installed.split(':')[0] === 'alu';
+    if (marksOn && (on || marksShown)) try { ed.editor.dispatch({}); } catch (e) {}
+    marksShown = on;
+  }
+
   // ---------- apply ----------
   function current() {
     const S = settings(), cur = resolveTheme(S, root.dataset.ui || 'neon', tokens()), f = FONTS[S.font] || FONTS.jetbrains;
@@ -150,6 +188,8 @@ export function createCodeThemes({ store, root = document.documentElement, host 
     if (!dimOn && !dimTried) { dimTried = true; let ok = false; try { ok = addDim(); } catch (e) {} if (!ok) console.warn('[code themes] cannot dim the text of muted lines in the panel'); }
     const h = host();
     if (h) { h.classList.toggle('ct-dim', !!cur.dim); h.classList.toggle('ct-light', !!cur.light); h.dataset.codeTheme = installed.split(':')[0]; }
+    // (the knob marks follow the app theme and the code theme)
+    if (marksFn) redrawMarks();
   }
   // Strudel's own saved editor settings: the next start opens in the chosen Strudel theme and font, without the default
   function writeStrudelSettings(cur) {
@@ -198,5 +238,11 @@ export function createCodeThemes({ store, root = document.documentElement, host 
     autoName: lang => themeName(resolveTheme({ ...settings(), theme: 'auto' }, root.dataset.ui || 'neon').id, lang),
     get installed() { return installed; },
     onChange(f) { listeners.add(f); return () => listeners.delete(f); },
+    // the knob marks (theme-alu D13): fn(code) → [{ from, to, c }], c the knob's colour 1-4; marksChanged() when what
+    // they depend on (the open track, its rack) changed
+    setKnobMarks(fn) { marksFn = fn; redrawMarks(); },
+    marksChanged() { if (marksFn) redrawMarks(); },
+    // (for the checks: the marks drawn now)
+    get marks() { try { const v = ed && ed.editor; if (!v || !marksFn || !marksOn) return []; return marksFn(v.state.doc.toString()); } catch (e) { return []; } },
   };
 }
