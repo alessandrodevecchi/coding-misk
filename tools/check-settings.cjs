@@ -3,7 +3,7 @@
 // (radio-chooser-versions), backup export and import, reset; the index of sections (settings-index): sections and
 // counts, one section at a time, changed marks, search, Only changed, Reset this section, the section remembered, the
 // phone list, the keyboard, a Guide link, every option's control found and every control row an option or an action;
-// the ALU theme and its variant (theme-alu).
+// the ALU and GRAFITE themes and the one-time move of the old follow and variant settings (theme-alu D8).
 // Usage: PLAYWRIGHT_CORE=... PORT=5173 node tools/check-settings.cjs [shots-dir]   (dev server on PORT, default 5173)
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
 const { follow } = require('./radio-view.cjs');
@@ -16,7 +16,7 @@ const shots = process.argv[2], URL = `http://localhost:${process.env.PORT || 517
 if (shots) fs.mkdirSync(shots, { recursive: true });
 
 // the sections and their options (settings-index D1), the rows with a control that are actions or information
-const COUNTS = { look: 7, code: 49, stage: 53, listen: 9, voices: 3, video: 30, decode: 1, data: 0, advanced: 6 };
+const COUNTS = { look: 6, code: 49, stage: 53, listen: 9, voices: 3, video: 30, decode: 1, data: 0, advanced: 6 };
 const NOT_OPTIONS = ['set-phrases/Space of the samples', 'set-video/Texts on stage', 'set-video/Direction presets', 'set-fragments/Next number'];
 
 (async () => {
@@ -49,22 +49,33 @@ const NOT_OPTIONS = ['set-phrases/Space of the samples', 'set-video/Texts on sta
   // theme and language
   await page.click('#tab-impostazioni [data-set-ui="hw"]'); await sleep(200);
   check((await page.evaluate(() => document.documentElement.dataset.ui)) === 'hw', 'theme from the settings');
-  // the light theme (light-theme): third button, saved, Follow the system (light or dark preference), a theme button turns it off
-  const ui = () => page.evaluate(() => ({ ui: document.documentElement.dataset.ui, scheme: getComputedStyle(document.documentElement).colorScheme, saved: JSON.parse(localStorage.getItem('coding-misk-ui')), follow: JSON.parse(localStorage.getItem('coding-misk-ui-follow')) }));
+  // the light theme (light-theme): third button, saved; theme-alu D8: no «Follow the system» any more
+  const ui = () => page.evaluate(() => ({ ui: document.documentElement.dataset.ui, alu: document.documentElement.dataset.alu || '', scheme: getComputedStyle(document.documentElement).colorScheme, saved: JSON.parse(localStorage.getItem('coding-misk-ui')), follow: localStorage.getItem('coding-misk-ui-follow'), tone: localStorage.getItem('coding-misk-ui-alu') }));
   await page.click('#tab-impostazioni [data-set-ui="light"]'); await sleep(200);
   let u = await ui();
   check(u.ui === 'light' && u.scheme === 'light' && u.saved === 'light' && (await page.getAttribute('#ui-menu [data-uitheme="light"]', 'aria-pressed')) === 'true', 'light theme from the settings, light colour scheme, the menu\'s button lit', JSON.stringify(u));
-  await page.emulateMedia({ colorScheme: 'dark' });
-  await page.click('#tab-impostazioni [data-set-ui-follow="1"]'); await sleep(200);
-  u = await ui();
-  check(u.ui === 'neon' && u.follow === true, 'Follow the system with a dark system: neon', JSON.stringify(u));
+  check((await page.$$('[data-set-ui-follow], [data-set-alu-tone], #ui-menu-alu, [data-alu-tone]')).length === 0, 'no Follow the system and no ALU variant row, in Settings or in the menu');
+  // the one-time move (D8): an old «Follow the system» or ALU variant becomes the theme the system shows, the old keys go
+  await page.addInitScript(() => { document.addEventListener('readystatechange', () => { if (document.readyState === 'interactive') globalThis.__mv = `${document.documentElement.dataset.ui || 'none'} ${document.documentElement.dataset.alu || ''}`.trim(); }); });
+  const moved = async (stored, scheme) => {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.evaluate(st => { for (const [k, v] of Object.entries(st)) localStorage.setItem(k, JSON.stringify(v)); }, stored);
+    await page.reload(); await sleep(2500);
+    const r = await ui(); r.atParse = await page.evaluate(() => globalThis.__mv); return r;
+  };
+  for (const [stored, scheme, want, parse] of [
+    [{ 'coding-misk-ui': 'hw', 'coding-misk-ui-follow': true }, 'dark', ['neon', ''], 'none'],
+    [{ 'coding-misk-ui': 'neon', 'coding-misk-ui-follow': true }, 'light', ['light', ''], 'light'],
+    [{ 'coding-misk-ui': 'alu', 'coding-misk-ui-alu': 'system' }, 'dark', ['grafite', 'dark'], 'alu dark'],
+    [{ 'coding-misk-ui': 'alu', 'coding-misk-ui-alu': 'system' }, 'light', ['alu', ''], 'alu'],
+    [{ 'coding-misk-ui': 'alu', 'coding-misk-ui-alu': 'dark' }, 'light', ['grafite', 'dark'], 'alu dark'],
+    [{ 'coding-misk-ui': 'alu', 'coding-misk-ui-alu': 'light', 'coding-misk-ui-follow': false }, 'dark', ['alu', ''], 'alu'],
+  ]) {
+    u = await moved(stored, scheme);
+    check(u.saved === want[0] && u.alu === want[1] && u.follow === null && u.tone === null && u.atParse === parse, `old ${JSON.stringify(stored)} with a ${scheme} system: ${want[0]}, stored, old keys gone, no flash`, JSON.stringify(u));
+  }
   await page.emulateMedia({ colorScheme: 'light' }); await sleep(200);
-  check((await ui()).ui === 'light', 'Follow the system: the system turns light, the app follows');
-  await page.reload(); await sleep(2500);
-  check((await ui()).ui === 'light', 'Follow the system kept after a reload');
-  await pickUi(page, 'hw'); await sleep(200);
-  u = await ui();
-  check(u.ui === 'hw' && u.follow === false, 'a theme button turns Follow the system off', JSON.stringify(u));
+  check((await ui()).saved === 'alu', 'the moved theme stays put when the system changes');
   await page.emulateMedia({ colorScheme: null });
   if (!(await page.isVisible('#tab-impostazioni'))) { await page.click('#open-settings'); await sleep(300); }
   await page.click('#tab-impostazioni [data-set-ui="neon"]'); await sleep(200);
@@ -109,36 +120,30 @@ const NOT_OPTIONS = ['set-phrases/Space of the samples', 'set-video/Texts on sta
   await page.addInitScript(() => { document.addEventListener('readystatechange', () => { if (document.readyState === 'interactive') globalThis.__uiAtParse = document.documentElement.dataset.ui || 'none'; }); });
   await page.reload(); await sleep(2500);
   check((await page.evaluate(() => globalThis.__uiAtParse)) === 'light', 'a reload starts light before the app runs (no flash)', await page.evaluate(() => globalThis.__uiAtParse));
-  // the ALU theme (theme-alu): the fourth button, its variant row only with ALU, Dark and System, a reload with no flash,
-  // the Alu code theme with Automatic, the variant row in Settings
-  const alu = () => page.evaluate(() => ({ ui: document.documentElement.dataset.ui, alu: document.documentElement.dataset.alu || '', saved: JSON.parse(localStorage.getItem('coding-misk-ui')), tone: JSON.parse(localStorage.getItem('coding-misk-ui-alu')),
+  // ALU and GRAFITE (theme-alu D8): two entries, each stored, a reload with no flash, the Alu code theme with Automatic
+  const alu = () => page.evaluate(() => ({ ui: document.documentElement.dataset.ui, alu: document.documentElement.dataset.alu || '', saved: JSON.parse(localStorage.getItem('coding-misk-ui')),
     bg: getComputedStyle(document.body).backgroundColor, font: getComputedStyle(document.body).fontFamily, code: getComputedStyle(document.querySelector('.edhost')).backgroundColor }));
   await page.click('#open-menu'); await sleep(150);
-  check(await page.isHidden('#ui-menu-alu'), 'the ALU variant row is hidden while another theme is on');
+  const names = await page.$$eval('#ui-menu [data-uitheme]', b => b.map(x => x.textContent.trim()));
+  check(names.join() === 'NEON,HW,LIGHT,ALU,GRAPHITE', 'the menu lists five themes', names.join());
   await page.click('#ui-menu [data-uitheme="alu"]'); await sleep(700);   // the body's background fades in .4 s
   let a = await alu();
-  check(a.ui === 'alu' && a.alu === '' && a.saved === 'alu' && a.bg === 'rgb(230, 230, 226)' && /DM Sans/.test(a.font) && a.code === 'rgb(10, 10, 10)' && await page.isVisible('#ui-menu-alu'),
-    'ALU from the menu: light grey body, DM Sans, the black Alu code theme, the variant row shown', JSON.stringify(a));
-  await page.click('#ui-menu [data-alu-tone="dark"]'); await sleep(700);
+  check(a.ui === 'alu' && a.alu === '' && a.saved === 'alu' && a.bg === 'rgb(230, 230, 226)' && /DM Sans/.test(a.font) && a.code === 'rgb(10, 10, 10)',
+    'ALU from the menu: light grey body, DM Sans, the black Alu code theme', JSON.stringify(a));
+  await page.click('#ui-menu [data-uitheme="grafite"]'); await sleep(700);
   a = await alu();
-  check(a.ui === 'alu' && a.alu === 'dark' && a.tone === 'dark' && a.bg === 'rgb(20, 20, 20)' && (await page.getAttribute('#ui-menu [data-alu-tone="dark"]', 'aria-pressed')) === 'true', 'ALU dark: stored, dark body', JSON.stringify(a));
-  await page.emulateMedia({ colorScheme: 'light' });
-  await page.click('#ui-menu [data-alu-tone="system"]'); await sleep(250);
-  check((await alu()).alu === '', 'ALU System with a light system: light');
-  await page.emulateMedia({ colorScheme: 'dark' }); await sleep(250);
-  check((await alu()).alu === 'dark', 'ALU System: the system turns dark, ALU follows');
-  await page.emulateMedia({ colorScheme: null });
-  await page.click('#ui-menu [data-alu-tone="dark"]'); await sleep(150);
+  check(a.ui === 'alu' && a.alu === 'dark' && a.saved === 'grafite' && a.bg === 'rgb(20, 20, 20)' && a.code === 'rgb(10, 10, 10)' && (await page.getAttribute('#ui-menu [data-uitheme="grafite"]', 'aria-pressed')) === 'true' && (await page.getAttribute('#ui-menu [data-uitheme="alu"]', 'aria-pressed')) === 'false', 'GRAPHITE from the menu: stored, dark body, only its button lit', JSON.stringify(a));
+  await page.keyboard.press('Escape');
   await page.addInitScript(() => { document.addEventListener('readystatechange', () => { if (document.readyState === 'interactive') globalThis.__aluAtParse = document.documentElement.dataset.alu || 'none'; }); });
   await page.reload(); await sleep(2500);
-  check((await page.evaluate(() => globalThis.__uiAtParse)) === 'alu' && (await page.evaluate(() => globalThis.__aluAtParse)) === 'dark', 'a reload starts in ALU dark before the app runs (no flash)', await page.evaluate(() => `${globalThis.__uiAtParse} ${globalThis.__aluAtParse}`));
+  check((await page.evaluate(() => globalThis.__uiAtParse)) === 'alu' && (await page.evaluate(() => globalThis.__aluAtParse)) === 'dark', 'a reload starts in GRAPHITE before the app runs (no flash)', await page.evaluate(() => `${globalThis.__uiAtParse} ${globalThis.__aluAtParse}`));
   if (!(await page.isVisible('#tab-impostazioni'))) { await page.click('#open-settings'); await sleep(300); }
-  check((await page.$$('#tab-impostazioni [data-set-alu-tone]')).length === 3, 'Settings shows the ALU variant row while ALU is on');
-  await page.click('#tab-impostazioni [data-set-alu-tone="light"]'); await sleep(250);
+  check((await page.$$eval('#tab-impostazioni [data-set-ui]', b => b.map(x => x.dataset.setUi))).join() === 'neon,hw,light,alu,grafite', 'Settings lists the same five themes');
+  await page.click('#tab-impostazioni [data-set-ui="alu"]'); await sleep(250);
   a = await alu();
-  check(a.alu === '' && a.tone === 'light', 'ALU light from the Settings row', JSON.stringify(a));
+  check(a.alu === '' && a.saved === 'alu', 'ALU from Settings', JSON.stringify(a));
   await page.click('#tab-impostazioni [data-set-ui="light"]'); await sleep(250);
-  check((await page.$$('#tab-impostazioni [data-set-alu-tone]')).length === 0 && (await alu()).alu === '', 'another theme hides the variant row and drops data-alu');
+  check((await alu()).alu === '', 'another theme drops data-alu');
   // hw-checks D5: Checks (keys or levers) and All amber, two rows of Appearance only in HW, stored, on <html> before the app
   // runs, the page's accent amber while :root keeps the visual's, Reset of the section back to Keys and No
   {
@@ -174,6 +179,8 @@ const NOT_OPTIONS = ['set-phrases/Space of the samples', 'set-video/Texts on sta
   await page.click('#open-menu'); await sleep(200);
   const ph = await page.evaluate(() => { const r = document.querySelector('#ui-menu').getBoundingClientRect(); return { left: r.left, right: innerWidth - r.right, over: document.documentElement.scrollWidth > innerWidth }; });
   check(ph.left >= 4 && ph.right >= 4 && !ph.over, 'at 390 px the panel fits the window, no sideways scroll', JSON.stringify(ph));
+  const five = await page.evaluate(() => { const g = document.querySelector('#ui-menu [data-uitheme]').parentElement.getBoundingClientRect(), bs = [...document.querySelectorAll('#ui-menu [data-uitheme]')].map(b => b.getBoundingClientRect()); return { inside: bs.every(r => r.left >= g.left - 1 && r.right <= g.right + 1), rows: new Set(bs.map(r => Math.round(r.top))).size, minW: Math.min(...bs.map(r => r.width)), fits: bs.every(r => r.right <= innerWidth - 4) }; });
+  check(five.inside && five.fits && five.minW >= 36, 'at 390 px the five theme buttons fit the panel', JSON.stringify(five));
   if (shots) await page.screenshot({ path: path.join(shots, 'menu-390.png'), clip: { x: 0, y: 0, width: 390, height: 360 } });
   await page.keyboard.press('Escape'); await page.setViewportSize({ width: 1300, height: 1100 }); await pickUi(page, 'neon'); await sleep(300);
   if (!(await page.isVisible('#tab-impostazioni'))) { await page.click('#open-settings'); await sleep(300); }

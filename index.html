@@ -9,10 +9,11 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mr+Dafoe&family=Russo+One&family=Chakra+Petch:wght@400;600;700&family=JetBrains+Mono:wght@400;600&family=VT323&family=Share+Tech+Mono&family=Space+Grotesk:wght@400;600&family=DM+Sans:wght@400;500;600&family=DM+Mono:wght@400;500&family=Doto:wght@700;900&display=swap">
 <script>
-  // light-theme, theme-alu: the light and ALU app themes before the app starts, so a reload does not flash another theme
-  try { const g = k => JSON.parse(localStorage.getItem(k)), d = document.documentElement, f = g('coding-misk-ui-follow') === true, sl = matchMedia('(prefers-color-scheme: light)').matches;
-    if (f ? sl : g('coding-misk-ui') === 'light') d.dataset.ui = 'light';
-    else if (g('coding-misk-ui') === 'alu') { d.dataset.ui = 'alu'; const v = g('coding-misk-ui-alu'); if (v === 'dark' || (v === 'system' && !sl)) d.dataset.alu = 'dark'; }
+  // light-theme, theme-alu: the light, ALU and GRAFITE app themes before the app starts, so a reload does not flash
+  // another theme; an old «Follow the system» or ALU variant reads as src/theme-pick.js moves it (D8)
+  try { const g = k => JSON.parse(localStorage.getItem(k)), d = document.documentElement, sl = matchMedia('(prefers-color-scheme: light)').matches, v = g('coding-misk-ui-alu');
+    let u = g('coding-misk-ui'); if (g('coding-misk-ui-follow') === true) u = sl ? 'light' : 'neon'; else if (u === 'alu' && (v === 'dark' || (v === 'system' && !sl))) u = 'grafite';
+    if (u === 'light' || u === 'alu') d.dataset.ui = u; else if (u === 'grafite') { d.dataset.ui = 'alu'; d.dataset.alu = 'dark'; }
     if (g('coding-misk-hw-checks') === 'levers') d.dataset.hwChecks = 'levers'; if (g('coding-misk-hw-amber') === true) d.dataset.hwAmber = ''; } catch (e) {}
   // layouts-and-navigation D1, D2: the chosen layout and its stored sizes (or, before the first start with layouts, the
   // old code width and hidden code), so a reload paints in the right layout at the right sizes; src/layout/ keeps them
@@ -52,9 +53,8 @@
     <button class="btn icon set-gear" id="open-settings" aria-pressed="false" data-i18n-aria="settings" data-i18n-title="settings" data-ico="gear"></button>
   </div>
   <div class="pop-panel ui-menu" id="ui-menu" role="dialog" hidden data-i18n-aria="uiMenu"><div class="pop-panel-head"><b data-i18n="uiMenu"></b><button type="button" class="btn small" id="ui-menu-close" data-i18n="close"></button></div><div class="pop-panel-body">
-    <div class="set-row"><span class="lbl" id="ui-menu-theme" data-i18n="setTheme"></span><div class="set-ctrl"><div class="langs" role="group" aria-labelledby="ui-menu-theme"><button type="button" data-uitheme="neon">NEON</button><button type="button" data-uitheme="hw">HW</button><button type="button" data-uitheme="light" data-i18n="uiLight">LIGHT</button><button type="button" data-uitheme="alu">ALU</button></div></div></div>
+    <div class="set-row"><span class="lbl" id="ui-menu-theme" data-i18n="setTheme"></span><div class="set-ctrl"><div class="langs" role="group" aria-labelledby="ui-menu-theme"><button type="button" data-uitheme="neon">NEON</button><button type="button" data-uitheme="hw">HW</button><button type="button" data-uitheme="light" data-i18n="uiLight">LIGHT</button><button type="button" data-uitheme="alu">ALU</button><button type="button" data-uitheme="grafite" data-i18n="uiGrafite">GRAPHITE</button></div></div></div>
     <div class="set-row"><span class="lbl" id="ui-menu-layout" data-i18n="setLayout"></span><div class="set-ctrl"><div class="langs lay-pick" role="group" aria-labelledby="ui-menu-layout"><button type="button" data-layout-pick="l1" data-i18n="layoutName:l1" data-ico="layout-l1" data-i18n-title="layoutTip:l1"></button><button type="button" data-layout-pick="l2" data-i18n="layoutName:l2" data-ico="layout-l2" data-i18n-title="layoutTip:l2"></button><button type="button" data-layout-pick="l3" data-i18n="layoutName:l3" data-ico="layout-l3" data-i18n-title="layoutTip:l3"></button></div></div></div>
-    <div class="set-row" id="ui-menu-alu" hidden><span class="lbl" id="ui-menu-alu-lbl" data-i18n="uiAluTone"></span><div class="set-ctrl"><div class="langs" role="group" aria-labelledby="ui-menu-alu-lbl"><button type="button" data-alu-tone="light" data-i18n="uiAluLight">LIGHT</button><button type="button" data-alu-tone="dark" data-i18n="uiAluDark">DARK</button><button type="button" data-alu-tone="system" data-i18n="uiAluSystem">SYSTEM</button></div></div></div>
     <div class="set-row"><span class="lbl" id="ui-menu-lang" data-i18n="lang"></span><div class="set-ctrl"><div class="langs" role="group" aria-labelledby="ui-menu-lang"><button type="button" data-lang="it">IT</button><button type="button" data-lang="en">EN</button></div></div></div>
   </div></div>
 </header>

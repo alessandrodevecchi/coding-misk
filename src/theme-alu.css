@@ -209,3 +209,126 @@
 :root[data-ui="alu"] .trk-row[aria-current="true"] .clip { background: var(--alu-fill); border-color: var(--alu-fill-edge); color: var(--alu-fill-ink); }
 :root[data-ui="alu"] .trk-row[aria-current="true"] .trk-name { border-color: var(--ink); background: var(--panel2); }
 :root[data-ui="alu"] .chip[aria-pressed="true"] small { color: var(--panel2); }
+
+/* ================= phase A and B on the new interface (theme-alu D9, D10, #96 layouts) ================= */
+
+/* ---------- the stage bar and its frame: black and neutral (D9, decision 1); the hidden stage strip is the same
+   screen. Only the bar's tokens change: the drawing under it stays as in neon ---------- */
+:root[data-ui="alu"] .stagewrap { background: var(--alu-scr); }
+:root[data-ui="alu"] .stagewrap:not(:fullscreen) { border-color: #000; box-shadow: 0 0 0 4px var(--lt-panel2); }
+:root[data-ui="alu"] .stagebar {
+  --panel: var(--alu-scr); --panel2: #1b1b1a; --line: var(--alu-scr-line); --ink: var(--alu-scr-ink); --muted: var(--alu-scr-dim);
+  --a1: var(--alu-scr-ink); --a2: var(--alu-scr-ink); --chip-bg: var(--alu-scr); --chip-line: #77776f; --ctl-line: #77776f;
+  background: var(--alu-scr); border-bottom: 1px solid var(--alu-scr-line); color: var(--alu-scr-ink);
+}
+:root[data-ui="alu"] .stagebar .readout { color: var(--alu-scr-ink); font-family: var(--mono); }
+:root[data-ui="alu"] .stagebar :is(.chip, .look-pick, .btn) { color: var(--alu-scr-ink); border-color: #77776f; }
+:root[data-ui="alu"] .stagebar :is(.chip, .btn):hover:not(:disabled) { border-color: var(--alu-scr-ink); color: var(--alu-scr-ink); }
+:root[data-ui="alu"] .stagebar .btn { background: var(--alu-scr); box-shadow: none !important; }
+:root[data-ui="alu"] .stagebar :is(.chip, .btn)[aria-pressed="true"] { background: var(--alu-scr-ink); color: var(--alu-scr); border-color: var(--alu-scr-ink); }
+:root[data-ui="alu"] .stagebar .soul-note { color: var(--alu-scr-dim); border-color: #55554f; }
+:root[data-ui="alu"][data-stage-hidden] .stage-strip { color: var(--alu-scr-ink); }
+:root[data-ui="alu"][data-stage-hidden] .stage-strip .ss-title { font-weight: 500; text-transform: lowercase; }
+:root[data-ui="alu"][data-stage-hidden] .stage-strip :is(.ss-time, .ss-bar) { color: var(--alu-scr-dim); }
+
+/* ---------- the resize handle: the control edge, 3:1 on the page in both themes ---------- */
+:root[data-ui="alu"] .lay-handle::before { background: var(--ctl-line); }
+
+/* ---------- section navigation: like the header's tabs, a step smaller, with the number by position (D9, D10) ---------- */
+:root[data-ui="alu"] .snav-list { counter-reset: alu-snav; }
+:root[data-ui="alu"] .snav-item:not([hidden]) { counter-increment: alu-snav; }
+:root[data-ui="alu"] .snav-item > .ico { display: none; }
+:root[data-ui="alu"] .snav-item::before { content: counter(alu-snav, decimal-leading-zero); flex: none; min-width: 18px; padding: 2px 3px; box-sizing: border-box; border-radius: 3px; background: var(--panel2); color: var(--muted); font: 500 10px/12px var(--mono); letter-spacing: 0; text-align: center; font-variant-numeric: tabular-nums; }
+:root[data-ui="alu"] .snav-item[aria-selected="true"]::before { background: var(--ink); color: var(--panel); }
+:root[data-ui="alu"] .snav[data-form="tabs"] .snav-item { gap: 6px; padding: 8px 10px; font: 400 11px/1.2 var(--mono); letter-spacing: .01em; text-transform: lowercase; color: var(--muted); border-radius: 5px 5px 0 0; }
+:root[data-ui="alu"] .snav[data-form="tabs"] .snav-item:hover { color: var(--ink); }
+:root[data-ui="alu"] .snav[data-form="tabs"] .snav-item[aria-selected="true"] { color: var(--ink); background: var(--panel2); border-bottom-color: var(--ink); }
+:root[data-ui="alu"] .snav[data-form="index"] .snav-item { gap: 10px; font: 400 12px/1.3 var(--mono); text-transform: lowercase; border-radius: 5px; }
+:root[data-ui="alu"] .snav[data-form="index"] .snav-item[aria-selected="true"] { border-left-color: var(--ink); font-weight: 500; }
+:root[data-ui="alu"] .snav[data-form="index"] .snav-status { font-family: var(--ui); text-transform: none; }
+:root[data-ui="alu"] .snav-phone.snav-all-open .snav-item { font: 400 12px/1.3 var(--mono); text-transform: lowercase; }
+:root[data-ui="alu"] .snav-phone.snav-all-open .snav-item[aria-selected="true"] { border-left-color: var(--ink); }
+:root[data-ui="alu"] .snav-all { font: 400 11px/1.2 var(--mono); letter-spacing: .01em; text-transform: lowercase; }
+:root[data-ui="alu"] .snav-all[aria-expanded="true"] { border-bottom-color: var(--ink); }
+:root[data-ui="alu"] :is(.snav-count, .snav-changed) { border-radius: 3px; font: 500 10px/16px var(--mono); min-width: 18px; padding: 0 4px; }
+:root[data-ui="alu"] .snav-changed { color: var(--alu-fill-ink); background: var(--alu-fill); }
+:root[data-ui="alu"] .snav-dot { background: var(--alu-fill); }
+:root[data-ui="alu"] .snav-item:focus-visible, :root[data-ui="alu"] .snav-all:focus-visible { outline-color: var(--ink); }
+
+/* ---------- states that showed only with the accent: the navigation switch off Automatic, an open help or «⋯» ---------- */
+:root[data-ui="alu"] :is(.snav-switch:not([data-nav-setting="auto"]), .snav-help[aria-expanded="true"], .code-more[aria-expanded="true"]):not(:disabled) {
+  color: var(--ink); border-color: var(--ink); background: var(--panel2); transform: translateY(2px); box-shadow: 0 0 0 var(--alu-keyg) !important;
+}
+
+/* ---------- strips and the code menu: the modules' corners; the menu's items from the left ---------- */
+:root[data-ui="alu"] :is(.sec-strip, .radio-strip, .code-menu, .rs-more) { border-radius: 8px; }
+:root[data-ui="alu"] .code-menu > :is(.btn, a.btn) { justify-content: flex-start; text-align: left; }
+
+/* ---------- the neon cyan marks: the pattern legend and the «used» ring in ALU's blue ---------- */
+:root[data-ui="alu"] { --mark: var(--alu-a2); }
+:root[data-ui="alu"] .pat-badge { color: var(--panel); border-radius: 2px; }
+
+/* ---------- the Settings search: one frame ---------- */
+:root[data-ui="alu"] .set-search { border-radius: 5px; background: var(--alu-key); }
+:root[data-ui="alu"] .set-search:focus-within { border-color: var(--ink); }
+:root[data-ui="alu"] .set-search input { border: 0; background: transparent; padding: 0; border-radius: 0; }
+
+/* ---------- chips: small square keys (decision 7) ---------- */
+:root[data-ui="alu"] :is(.chip, .vswitch) { border-radius: 4px; }
+
+/* ---------- switches: the voice and Attribution switches as the slide (the lamp becomes the slot) ---------- */
+:root[data-ui="alu"] .vswitch { background: var(--alu-key); border-color: var(--ctl-line); color: var(--ink); font: 400 11px/1.4 var(--mono); text-transform: lowercase; }
+:root[data-ui="alu"] .vswitch[aria-pressed="true"] { border-color: var(--ctl-line); color: var(--ink); }
+:root[data-ui="alu"] .vswitch .vs-lamp { position: relative; width: 22px; height: 12px; border-radius: 3px; background: #1c1c1b; border: 1px solid var(--ctl-line); flex: none; }
+:root[data-ui="alu"] .vswitch .vs-lamp::after { content: ""; position: absolute; top: 1px; left: 1px; width: 8px; height: 8px; border-radius: 1px; background: #8f8f89; transition: transform .12s; }
+:root[data-ui="alu"] .vswitch[aria-pressed="true"] .vs-lamp { background: #1c1c1b; }
+:root[data-ui="alu"] .vswitch[aria-pressed="true"] .vs-lamp::after { transform: translateX(10px); background: var(--alu-fill); }
+
+/* ---------- screens (D10): the radio's on-air readout and the player's middle on black glass; the player's bar
+   counter in dot-matrix digits (decision 10: only there) ---------- */
+:root[data-ui="alu"] .radio-strip .onair { align-self: stretch; display: inline-flex; align-items: center; margin-right: -12px; padding: 4px 4px 4px 10px; border: 0; border-radius: 5px 0 0 5px; background: var(--alu-scr); color: var(--alu-scr-ink); font: 500 11px/1 var(--mono); letter-spacing: .02em; text-transform: lowercase; animation: none; }
+:root[data-ui="alu"] .radio-strip .onair::before { content: ""; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: #55554f; flex: none; }
+:root[data-ui="alu"] .radio-strip .onair.on { background: var(--alu-scr); color: var(--alu-scr-ink); border: 0; }
+:root[data-ui="alu"] .radio-strip .onair.on::before { background: #e3261c; }
+:root[data-ui="alu"] .radio-strip .rs-now { align-self: stretch; align-items: center; padding: 5px 10px; border-radius: 0 5px 5px 0; background: var(--alu-scr); color: var(--alu-scr-ink); }
+:root[data-ui="alu"] .rs-n { color: var(--alu-scr-dim); text-transform: lowercase; letter-spacing: .02em; }
+:root[data-ui="alu"] .rs-title { font: 500 13px var(--mono); text-transform: lowercase; color: var(--alu-scr-ink); }
+:root[data-ui="alu"] :is(.rs-bar, .rs-idle) { color: var(--alu-scr-dim); }
+:root[data-ui="alu"] .rs-pend { border-radius: 3px; color: var(--alu-fill-ink); background: var(--alu-fill); }
+
+:root[data-ui="alu"] .pbar .pb-now { min-height: 26px; padding: 2px 10px; border-radius: 5px; background: var(--alu-scr); color: var(--alu-scr-ink); box-shadow: inset 0 0 0 1px #000, inset 0 0 0 2px var(--alu-scr-line) !important; }
+:root[data-ui="alu"] .pb-title { color: var(--alu-scr-ink); }
+:root[data-ui="alu"] .pb-pos { color: var(--alu-scr-dim); }
+:root[data-ui="alu"] .pb-bar { font: 700 15px/1 var(--alu-dot); letter-spacing: .02em; color: var(--alu-scr-ink); text-transform: lowercase; }
+:root[data-ui="alu"] .pb-onair { flex: none; border: 0; padding: 0; color: var(--alu-scr-dim); background: transparent; }
+:root[data-ui="alu"] .pb-onair.on { color: var(--alu-scr-ink); border: 0; }
+:root[data-ui="alu"] .pbar :is(.pb-src, .pb-here) { background: var(--alu-scr); border: 1px solid #77776f; border-radius: 4px; color: var(--alu-s1); font: 400 11px/1.3 var(--mono); text-transform: lowercase; }
+:root[data-ui="alu"] .pbar :is(.pb-src, .pb-here):hover { border-color: var(--alu-scr-ink); color: var(--alu-scr-ink); }
+:root[data-ui="alu"] .pb-src-w { color: var(--alu-scr-dim); }
+:root[data-ui="alu"] .pb-seek::-webkit-slider-runnable-track { border-radius: 0; background: linear-gradient(90deg, var(--alu-fill) var(--pos, 0%), var(--ctl-line) var(--pos, 0%)); height: 2px; }
+:root[data-ui="alu"] .pb-seek::-webkit-slider-thumb { width: 10px; height: 14px; margin-top: -6px; border-radius: 2px; background: var(--ink); box-shadow: none; }
+@media (max-width: 640px) {
+  /* on the phone only the dot, as in neon (the text sat over the bar counter) */
+  :root[data-ui="alu"] .pb-onair { font-size: 0; width: 10px; height: 10px; border-radius: 50%; background: #55554f; }
+  :root[data-ui="alu"] .pb-onair.on { background: #c4170e; color: #fff; }   /* (the hidden text still reads 6:1 on the dot) */
+  :root[data-ui="alu"] .pb-onair.on::before { display: none; }
+  :root[data-ui="alu"] .pbar .pb-now { gap: 8px; padding-inline: 8px; }
+  :root[data-ui="alu"] .pb-bar { font-size: 12px; letter-spacing: 0; }
+}
+
+/* ---------- panel numbers by position (D10, decision 9): each view's shown modules 01, 02… in the order they come.
+   A module is a panel with its own card or the card that groups several small panels (the radio's choices): that card
+   is a container (style containment), so the small panels inside could not carry on the view's count ---------- */
+:root[data-ui="alu"] :is([data-cp-view], .radio-view) { counter-reset: alu-panel; }
+:root[data-ui="alu"] :is([data-cp-view], .radio-view) > :is([data-panel], .radio-ctrls) { counter-increment: alu-panel; position: relative; }
+/* (the group card clipped its overflow for an older on-air strip that is gone; the number sits on its edge) */
+:root[data-ui="alu"] .radio-view > .radio-ctrls { overflow: visible; }
+:root[data-ui="alu"] :is([data-cp-view], .radio-view) > :is([data-panel], .radio-ctrls)::before { content: counter(alu-panel, decimal-leading-zero); position: absolute; z-index: 2; top: -8px; left: 12px; padding: 2px 4px; border-radius: 3px; background: var(--ink); color: var(--panel); font: 500 10px/12px var(--mono); letter-spacing: 0; pointer-events: none; font-variant-numeric: tabular-nums; }
+
+/* ---------- labels still in capitals: lowercase mono, as every other label (D9) ---------- */
+:root[data-ui="alu"] :is(.hand-last > summary, .arr-corner, .live-panel > legend, .sc-playing, .lane-name) { font-family: var(--mono); font-size: 11px; font-weight: 500; letter-spacing: .02em; text-transform: lowercase; }
+:root[data-ui="alu"] :is(.seq > .rowlbl, .timeline > .sec, .pn-ghead > h4, .pn-cbody > small, .g-row > dt, .cw-sec > summary) { font-family: var(--mono); letter-spacing: .01em; text-transform: lowercase; }
+/* badges (incluso, standard, crescendo…): small square marks, lowercase */
+:root[data-ui="alu"] .badge { border-radius: 3px; font: 500 10px/1.4 var(--mono); letter-spacing: .02em; text-transform: lowercase; }
+/* the round «?» of the tabs and the patterns' round play key: square like every key */
+:root[data-ui="alu"] :is(.g-help, .pn-cplay) { border-radius: 4px; }

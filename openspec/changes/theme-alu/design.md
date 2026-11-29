@@ -71,6 +71,30 @@ A new own code theme `alu`: ground `#0a0a0a`, text `#d9d9d3`, comment `#8f8f89`,
 - `tools/check-light-theme.cjs --theme alu|alu-dark`: the same text probe as LIGHT; dark patches only in the light variant.
 - `check-settings`: ALU from the ☰ panel and Settings, the variant row, a reload without a flash.
 
+### D8. Two themes instead of a variant (29 November 2026)
+
+`UIS` is `neon, light, hw, alu, grafite`; the stored value `coding-misk-ui` holds `grafite` for the dark one. Both set `data-ui="alu"` on `<html>`; GRAFITE adds `data-alu="dark"`, so the CSS, the code theme's Automatic (`alu → alu`) and the checks keep their selectors. The Variant row, its System choice and the general «Follow the system» go. Migration, once at start (`src/theme-pick.js`, and the same in the no-flash script so the first paint is right): `coding-misk-ui-follow: true` gives LIGHT or NEON as the system shows now; ALU with the variant `dark` gives GRAFITE, with `system` ALU or GRAFITE as the system shows now; then `coding-misk-ui-follow` and `coding-misk-ui-alu` are removed. A backup from before carries the old keys: the import reloads the page, so the same migration applies.
+
+### D9. Phase A: ALU on the new interface
+
+All in `src/theme-alu.css` (except the handle's line, which reads a token):
+
+- **Stage bar and frame**: black and neutral, in both themes: the bar on `--alu-scr` with `--alu-scr-ink` text and `--alu-scr-line` divider, its chips with a `#8f8f89` edge (3:1 on the black); the ring around the stage `--lt-panel2` (the page's recess, not the stage's purple). The hidden stage strip is the same black screen.
+- **Resize handle**: the line in `--ctl-line` (3:1 on the page in both themes), ink when held.
+- **Section tabs** (`.snav` as tabs, «All»): DM Mono, lowercase, 11 px, regular, on the header's recess when chosen, the number before the name (D10); the counter a square grey key. As an index: the number in a small square on the left, the chosen item with the black left edge.
+- **Corners**: strips (`.sec-strip`, `.radio-strip`) and the code menu radius 8, like the modules; the code menu's items left-aligned.
+- **On air on the phone**: under 640 px the mark is the red dot alone, as in NEON.
+- **States**: the navigation switch when not on Automatic and the open «⋯» get the ink edge and the recess.
+- **Neon cyan**: `--mark` is the ALU blue (`--a2`) in the page; the Soul display's cable note on the black bar in screen grey.
+- **Settings search**: one frame (the outer box), the field inside without its own.
+- **Chips**: radius 4 (small square keys), the «?» too. **Labels**: uppercase labels in the page (on air strip, group names, «hidden code», «included», «sections») lowercase mono. **Switches**: every pill toggle (`.led`, `.sw`, the radio's switches) the dark slot with the square slider.
+
+### D10. Phase B: screens and numbers
+
+- **Screens**: the stage bar, the hidden stage strip, the radio's on-air strip (`.radio-strip`) and the player's middle (`.pb-info`: title, position, bar) are black glass (`--alu-scr`), `--alu-scr-ink` text, `--alu-scr-dim` second text, the red on-air dot. Only the player's bar counter uses the dot-matrix `Doto` digits (decision 10); the others stay DM Mono.
+- **Player**: only the dress, no waveform (decision 4).
+- **Numbers by position** (decision 9), written only (decision 3: no keys): CSS counters, so a hidden item does not count and a moved panel takes its new number. Section items: `01`, `02`… before the name (tabs) or in a small square (index); the phone's «All» list numbered the same. Panels: each view's visible panels `01`, `02`… in a small black square in the top-left corner of the panel, in the order they appear.
+
 ## Risks
 
 - Lowercase and monospace tire in long text: only labels, keys and numbers; Guide and explanations stay in `DM Sans`.

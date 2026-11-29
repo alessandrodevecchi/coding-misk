@@ -117,13 +117,11 @@ export function createSettings({ root, t, tx, esc, store, looks, app, toast, con
     // the cards in the sections' order (D2); a card's section comes from its id
     const cards = [
       `<div class="card set-card" id="set-look"><h3>${esc(t('setLook'))}</h3>
-          ${row(t('setTheme'), seg('data-set-ui', [['neon', 'NEON'], ['hw', 'HW'], ['light', t('uiLight')], ['alu', 'ALU']], app.ui()), t('setThemeHint'))}
-          ${app.ui() === 'alu' ? row(t('uiAluTone'), seg('data-set-alu-tone', [['light', t('uiAluLight')], ['dark', t('uiAluDark')], ['system', t('uiAluSystem')]], app.aluTone()), t('uiAluToneHint')) : ''}
+          ${row(t('setTheme'), seg('data-set-ui', [['neon', 'NEON'], ['hw', 'HW'], ['light', t('uiLight')], ['alu', 'ALU'], ['grafite', t('uiGrafite')]], app.ui()), t('setThemeHint'))}
           ${app.ui() === 'hw' ? row(t('hwChecks'), seg('data-set-hw-checks', [['keys', t('hwChecksKeys')], ['levers', t('hwChecksLevers')]], app.hwChecks()), t('hwChecksHint')) : ''}
           ${app.ui() === 'hw' ? row(t('hwAmber'), seg('data-set-hw-amber', [['1', t('hwAmberYes')], ['0', t('hwAmberNo')]], app.hwAmber() ? '1' : '0'), t('hwAmberHint')) : ''}
           ${app.layout ? row(t('setLayout'), `<div class="langs lay-pick" role="group">${['l1', 'l2', 'l3'].map(l => `<button data-layout-pick="${l}" aria-pressed="${app.layout() === l}" title="${esc(t(`layoutTip:${l}`))}">${LAYOUT_ICONS[l]}<span>${esc(t(`layoutName:${l}`))}</span></button>`).join('')}</div>`, t('setLayoutHint')) : ''}
           ${row(t('setNavForm'), seg('data-set-nav-form', NAV_FORMS.map(k => [k, t(`navFormName:${k}`)]), navFormOf(store.get(NAV_FORM_KEY, 'auto'))), t('setNavFormHint'))}
-          ${row(t('setUiFollow'), seg('data-set-ui-follow', [['1', t('cwYes')], ['0', t('cwNo')]], app.uiFollow() ? '1' : '0'), t('setUiFollowHint'))}
           ${row(t('setLang'), seg('data-set-lang', [['it', 'IT'], ['en', 'EN']], app.lang()), t('helpLang'))}
         </div>`,
       `<div class="card set-card" id="set-code"><h3>${esc(t('setCodeCard'))}</h3>
@@ -626,8 +624,6 @@ export function createSettings({ root, t, tx, esc, store, looks, app, toast, con
     if (b.id === 'set-ai-download') { const en = engineFor(store, 'radio'); if (!en) return; const off = en.onProgress(() => aiStatus()); b.disabled = true; en.download(initialPrompts()).catch(() => {}).then(() => { off(); aiStatus(); }); return; }
     if (b.dataset.setHwChecks) { app.setHwChecks(b.dataset.setHwChecks); return render(); }
     if (b.dataset.setHwAmber) { app.setHwAmber(b.dataset.setHwAmber === '1'); return render(); }
-    if (b.dataset.setAluTone) { app.setAluTone(b.dataset.setAluTone); return render(); }
-    if (b.dataset.setUiFollow) { app.setUiFollow(b.dataset.setUiFollow === '1'); return render(); }
     if (b.dataset.setLang) { app.setLang(b.dataset.setLang); return render(); }
     // the "Stage videos" card: the picker and the permission only inside this click
     if (b.id === 'sv-add') {

@@ -11,7 +11,14 @@ The owner approved a fourth app theme on 26 November (`#95`), worked out in a de
 - **The stage, videos and exports do not change**, as in LIGHT: inside the stage the tokens go back to neon's of the look (`--dk-*`), and the stage gets a thin frame instead of a glow.
 - **Guide, strings, knowledge and checks**: a Guide card in both languages, `docs/DESIGN-SYSTEM.md`, a token contrast check for ALU (both variants) and `--theme alu` / `alu-dark` in the browser theme check.
 
-Not in scope: layout changes, knobs (only the hardware theme turns sliders into knobs), colour-coded encoders, the player screen, numbered tabs, the console as keys, a new stage render.
+**Second step (29 November 2026, phases A and B of the review after the new layouts, `#96`)**:
+
+- **ALU and GRAFITE are two themes.** The picker (☰ panel and Settings → Appearance) lists NEON, HW, LIGHT, ALU and GRAFITE (en GRAPHITE). The Variant row with its System choice goes, and so does the general «Follow the system» option (`coding-misk-ui-follow`): the theme is always chosen directly. A saved System variant or «Follow the system» becomes, once, the theme the system showed at that moment.
+- **Phase A, ALU caught up with the new interface**: the ten broken or undressed parts of the review (stage frame and bar, hidden stage strip, resize handle, section tabs, strip and code-menu corners, the code menu's items, «on air» on the phone, states that no longer showed, neon cyan marks, the Settings search's double frame); square small chips, lowercase labels, the slide switch. The stage bar and frame are black and neutral; the section tabs look like the header's tabs, a step smaller, with their number.
+- **Phase B, screens and numbers**: the stage bar, the hidden stage strip, the radio's on-air strip and the player's title line are black screens; only the player shows dot-matrix digits (the bar counter). Section views and panels carry a written number by position (01, 02…), no keys to switch views.
+- Only appearance, only ALU and GRAFITE; NEON, HW and LIGHT change only in the picker.
+
+Not in scope: layout changes, knobs (only the hardware theme turns sliders into knobs), colour-coded encoders, the player screen, numbered tabs, the console as keys, a new stage render. Still later: knobs in ALU (phase C), the console as keys (D), code numbers in the knobs' colours (E), the waveform in the player (backlog).
 
 ## Capabilities
 
