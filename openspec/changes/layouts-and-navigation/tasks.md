@@ -82,4 +82,4 @@ Starting estimate: 45-60 agent hours. Each group ends in a usable state and gets
 
 ## 8. Close (counted in the groups)
 
-- [ ] 8.1 `npm run knowledge`, `npm run check:knowledge`, `npm run check:guide`, `npm run build`; pictures after (`notes/layouts/foto/dopo/`); DEVLOG entry in Italian per group; the owner's checklist updated by topic.
+- [x] 8.1 `npm run knowledge`, `npm run check:knowledge`, `npm run check:guide`, `npm run build`; pictures after (`notes/layouts/foto/dopo/`); DEVLOG entry in Italian per group; the owner's checklist updated by topic.

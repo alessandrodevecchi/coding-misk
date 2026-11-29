@@ -7,6 +7,16 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 
 ### Added
 
+- Layouts: L1 (stage on top), L2 (stage and code in a column on the right) and L3 (stage and code in a band on top), chosen in Settings → Appearance or the ☰ menu, with a stacked form under about 920 px.
+- Layouts: handles to resize the stage, the code, the column, the band and the stage and code split, by drag or arrow keys, remembered per layout.
+- Layouts: a pin that keeps the stage (L1) or the band (L3) on top while the tab scrolls, and a button that hides the stage to a strip.
+- Stage bar above the stage with its controls as labels, as icons or behind "Show controls", by its width.
+- Section navigation: one component as a side index or a row of tabs, with the setting Automatic, Always index or Always tabs and a quick-switch icon.
+- Radio: three views (Console, Program, History) under an ON AIR strip with the song's actions.
+- Decode: a strip with the file, the tempo, "Play this" and "Open in Compose"; the cards go into two or three columns on a wide tab.
+- Compose: four views (Arrangement, Growth, Voices, Song) under a strip with the song, its changed marks, Save, New song and "Play this".
+- Compose: the number of tracks playing in the chosen section beside Play from section.
+- `tools/check-layouts.cjs`, `tools/check-navigation.cjs`, `npm run check:panels` and `tools/radio-view.cjs`.
 - Settings → Appearance (hardware theme): «Spunte» / "Checks" as keys or levers, and «Tutto ambra» / "All amber" for every accent of the page in amber.
 - Decode: level B writes a held chord section with a Pump or a filter LFO whose rate, phase and depth are measured from the file, when the original's chords move that way.
 - Decode: level B writes a volume Path on the chords where a held pad fades in or out.
@@ -170,6 +180,13 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 
 ### Changed
 
+- Header: one compact row with the logo, the Listen and Groove Lab buttons, Listen's five tabs, the menu and the gear.
+- Groove Lab: its nine sections are views of the section navigation instead of header tabs.
+- Settings: the section index uses the shared navigation; on a phone its sections are a row of tabs with "All".
+- Code column: when narrower than 440 px, its less used buttons go into a "⋯" menu.
+- Soul display: in L2 and L3 it opens in the stage's place, and the cable plug is not available there.
+- Compose: the track panel opens on the selected track; every track of the section and the section summary stay in its switch.
+- Stage: with a render other than Normal the stage's drawing holds at most 2.6 megapixels.
 - Hardware theme: a check box is a key that sinks and lights amber when on; radio buttons are round dots in one strip per group, amber when chosen.
 - ALU theme: check boxes are keys that sink and fill orange, radio buttons dots in one groove per group.
 - Radio console: several track cards can be open at once; in the strip they go below the whole strip, each with «CH n · name» and a close button, and a marker under each open channel leads to its card.
