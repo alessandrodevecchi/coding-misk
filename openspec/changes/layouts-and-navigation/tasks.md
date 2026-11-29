@@ -63,7 +63,7 @@ Starting estimate: 45-60 agent hours. Each group ends in a usable state and gets
 
 ## 6. Decode (2-3 h)
 
-- [ ] 6.1 The Decode strip (file, tempo, "Play this", "Open in Compose") and the cards in columns on a wide tab (D14).
+- [x] 6.1 The Decode strip (file, tempo, "Play this", "Open in Compose") and the cards in columns on a wide tab (D14).
 - **Checks:** `check-decode` (with `--refine`, `--export`), `check-decode-library`, `check-beat-tracker`, `check-layouts` (Decode in L3 in one screen).
 - **Guide:** `decode` (the strip).
 - **Knowledge:** `decode.md`.

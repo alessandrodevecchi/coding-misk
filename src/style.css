@@ -3152,3 +3152,28 @@ body.lay-drag-y, body.lay-drag-y * { cursor: row-resize !important; }
   .ph-group > h4 { grid-column: 1 / -1; }
   .g-cards, .lessons { grid-template-columns: repeat(auto-fill, minmax(520px, 1fr)); align-items: start; }
 }
+
+/* ---------- section strips (layouts-and-navigation D8) ----------
+   One row on top of a section with the object being worked on and its main actions, sticky under the header (and
+   under a pinned stage) while the tab scrolls; on a phone it scrolls away with the page. The Radio's ON AIR strip has
+   rules of its own above; Decode and Compose share these. */
+.sec-strip { position: sticky; top: var(--stick-top); z-index: 7; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-width: 0; padding: 8px 12px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-card); }
+.sec-strip .ss-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-left: auto; min-width: 0; }
+:root[data-ui="hw"] .sec-strip { background: linear-gradient(#2c2c31, #1e1e22); }
+@media (max-width: 640px) { .sec-strip { position: static; padding: 6px 8px; gap: 6px 8px; } .sec-strip .ss-acts { margin-left: 0; } }
+/* Decode (D14): the file, "Another file", the tempo, "?", then "Play this", the time and "Open in Compose"; the library
+   panel's slot is the strip's last row, so the panel opens under it */
+.dc-strip .dc-fname { flex: 0 1 auto; max-width: 100%; }
+.dc-strip .dc-time { margin-right: 0; }
+.dc-strip .dc-lib-slot { flex: 1 0 100%; margin-top: -8px; }
+.dc-strip-tempo { min-width: 0; }
+.dc-body { display: grid; gap: 12px; min-width: 0; align-items: start; }
+#tab-decode { container: decode / inline-size; }
+@container decode (min-width: 900px) {
+  .dc-body { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); }
+  .dc-body > .dc-set { grid-row: span 2; }
+}
+@container decode (min-width: 1200px) {
+  .dc-body { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, 1fr); }
+  .dc-body > .dc-set { grid-row: auto; }
+}

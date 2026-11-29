@@ -5,7 +5,7 @@
 // click, sizes per layout, reload without a jump), header (one row, Groove Lab, narrow and phone), bar (stage bar forms),
 // codemenu (the code column's buttons in a menu when the column is narrow, task 3.1), pin (the stage or the band pinned
 // on top, task 5.2), hide (the stage and the code hidden, task 5.2), columns (columns by the tab's width, task 5.3), cap (the stage's
-// pixel cap with a render, task 5.4).
+// pixel cap with a render, task 5.4), decode (the Decode strip and its cards in columns, task 6.1; needs ffmpeg).
 // Without --only every part runs except radio-perf.
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
 const fs = require('fs'), path = require('path'), os = require('os'), { execSync } = require('child_process');
@@ -701,6 +701,52 @@ async function cap(browser) {
   }
 }
 
+// decode (task 6.1, D8, D14): with a file open, the strip shows the file, the tempo, "Play this" and "Open in Compose" and
+// sticks under the header while the tab scrolls; the cards go into three columns in L3 at 1440 × 900 and the tracks,
+// the options and the export show without scrolling the page; one column in L1 at 1440; three on a 2560 px L1; no
+// sideways scroll at 390 px; "Another file" opens the library panel under the strip
+async function decode(browser) {
+  const wav = path.join(os.tmpdir(), 'coding-misk-layouts-pulse.wav');
+  if (!fs.existsSync(wav)) execSync(`ffmpeg -v error -y -f lavfi -i "aevalsrc='0.8*sin(2*PI*60*t)*exp(-20*mod(t,0.5))+0.2*sin(2*PI*220*t)':s=44100:d=30" -c:a pcm_s16le "${wav}"`);
+  const geo = page => page.evaluate(() => {
+    const r = s => { const e = document.querySelector(s); if (!e) return null; const b = e.getBoundingClientRect(); return { x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.width), h: Math.round(b.height), b: Math.round(b.bottom), vis: !!(b.width && b.height) }; };
+    const body = document.querySelector('#tab-decode .dc-body');
+    return { strip: r('#dc-strip'), name: (document.querySelector('#dc-strip .dc-fname') || {}).textContent || '', bpm: !!document.querySelector('#dc-strip #dc-bpm'), play: r('#dc-strip .play-here[data-ph="decode"]'), compose: r('#dc-strip #dc-compose'),
+      tracks: r('#dc-tracks'), opts: r('#dc-options'), exp: r('#dc-export-card'), cols: body ? getComputedStyle(body).gridTemplateColumns.split(' ').length : 0, intro: !!document.querySelector('#tab-decode .dc-intro'),
+      pbar: Math.round(document.querySelector('.pbar').getBoundingClientRect().top), hdr: Math.round(document.querySelector('header.bar').getBoundingClientRect().bottom), sx: document.scrollingElement.scrollWidth, iw: innerWidth };
+  });
+  for (const [l, w, h, cols] of [['l3', 1440, 900, 3], ['l1', 1440, 900, 1], ['l2', 1440, 900, 1], ['l1', 2560, 1440, 3], ['l1', 390, 844, 1]]) {
+    const tag = `decode (${l} at ${w})`;
+    const { ctx, page, errors } = await open(browser, { width: w, height: h }, { 'coding-misk-layout': l });
+    await page.click('[data-tab="decode"]'); await sleep(400);
+    await page.setInputFiles('#dc-file', wav);
+    for (let k = 0; k < 80; k++) { await sleep(250); if (await page.evaluate(() => { const s = globalThis.codingMiskDecode.state(); return !!(s.title && !(s.status && s.status.kind === 'busy') && document.querySelector('#dc-bpm')); })) break; }
+    await sleep(400);
+    const G = await geo(page);
+    check(G.strip && G.strip.vis && /pulse/.test(G.name) && G.bpm && G.play && G.play.vis && G.compose && G.compose.vis && !G.intro, `${tag}: the strip shows the file, the tempo, "Play this" and "Open in Compose", no intro`, JSON.stringify({ s: G.strip, n: G.name, bpm: G.bpm, intro: G.intro }));
+    check(G.cols === cols, `${tag}: the cards in ${cols} column${cols > 1 ? 's' : ''}`, `${G.cols}`);
+    check(G.sx <= G.iw, `${tag}: no sideways page scroll`, `${G.sx} > ${G.iw}`);
+    if (l === 'l3' && w === 1440) check(Math.max(G.tracks.b, G.opts.b, G.exp.b) <= G.pbar && G.strip.y >= 0, `${tag}: the tracks, the options and the export show without scrolling the page`, `bottom ${Math.max(G.tracks.b, G.opts.b, G.exp.b)}, player bar at ${G.pbar}`);
+    if (shots && w !== 2560) await page.screenshot({ path: path.join(shots, `decode-${l}-${w}.png`) });
+    if (w > 640) {
+      // the strip sticks under the header while the tab scrolls
+      await page.evaluate(() => window.scrollTo(0, document.scrollingElement.scrollHeight)); await sleep(300);
+      const S = await geo(page);
+      const scrolled = await page.evaluate(() => scrollY);
+      if (scrolled > G.strip.y - G.hdr + 10) check(Math.abs(S.strip.y - S.hdr) <= 2, `${tag}: the strip sticks under the header while the tab scrolls`, `strip ${S.strip.y}, header ${S.hdr}`);
+      await page.evaluate(() => window.scrollTo(0, 0)); await sleep(200);
+      if (w === 1440 && l === 'l1') {
+        await page.click('#dc-another'); await sleep(500);
+        const P = await page.evaluate(() => { const p = document.querySelector('#dcl'), s = document.querySelector('#dc-strip'); if (!p) return null; const a = p.getBoundingClientRect(), b = s.getBoundingClientRect(); return { top: Math.round(a.top), strip: Math.round(b.bottom), h: Math.round(a.height) }; });
+        check(P && P.h > 40 && P.top >= P.strip - 14, `${tag}: "Another file" opens the library panel under the strip`, JSON.stringify(P));
+        if (shots) await page.screenshot({ path: path.join(shots, `decode-${l}-${w}-another.png`) });
+      }
+    }
+    check(!errors.length, `${tag}: no page error`, errors.slice(0, 2).join(' | '));
+    await ctx.close();
+  }
+}
+
 (async () => {
   const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--autoplay-policy=no-user-gesture-required'] });
   console.log(`load average ${load().join(' ')}`);
@@ -715,6 +761,7 @@ async function cap(browser) {
     if (want('hide')) await hide(browser);
     if (want('columns')) await columns(browser);
     if (want('cap')) await cap(browser);
+    if (want('decode')) await decode(browser);
     if (want('radio-perf')) await radioPerf(browser);
   } catch (e) { check(false, 'the run finished', e.stack || e.message); }
   await browser.close();

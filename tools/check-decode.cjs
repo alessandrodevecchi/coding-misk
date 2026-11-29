@@ -118,7 +118,7 @@ const ff = args => execFileSync('ffmpeg', ['-v', 'error', '-y', ...args]);
     s = await stNow();
     check(!s.tempo && Math.abs(s.bpm - 124) < 0.5 && !(await page.$('#dc-auto')) && s.playing, 'Auto: the analysed tempo again, no stored tempo, Auto gone, still playing', `${s.bpm} BPM · ${JSON.stringify(s.tempo)}`);
     // Space plays and pauses only (the file in the bar)
-    await page.click('#tab-decode .dc-h');
+    await page.click('#tab-decode .dc-strip .dc-fname, #tab-decode .dc-intro .dc-h');
     await page.keyboard.press('Space'); await sleep(800);
     const paused = !(await stNow()).playing;
     await page.keyboard.press('Space'); await sleep(1500);
@@ -135,7 +135,7 @@ const ff = args => execFileSync('ffmpeg', ['-v', 'error', '-y', ...args]);
       await page.click('[data-tab="decode"]'); await sleep(500);
       let b = await bar();
       check(b.src === 'componi' && b.here && !(await stNow()).playing, 'Decode with the Compose song stopped: the bar keeps the song «from Compose» and offers Play from this tab', JSON.stringify(b));
-      await page.click('#tab-decode .dc-h');
+      await page.click('#tab-decode .dc-strip .dc-fname, #tab-decode .dc-intro .dc-h');
       await page.keyboard.press('Space'); await sleep(2500);
       s = await stNow(); b = await bar();
       const first = s.playing && b.src === 'decode';
@@ -148,7 +148,7 @@ const ff = args => execFileSync('ffmpeg', ['-v', 'error', '-y', ...args]);
       await page.click('[data-tab="componi"]'); await sleep(300);
       await page.click('#sc-here-play'); await sleep(2500);
       await page.click('[data-tab="decode"]'); await sleep(400);
-      await page.click('#tab-decode .dc-h');
+      await page.click('#tab-decode .dc-strip .dc-fname, #tab-decode .dc-intro .dc-h');
       await page.keyboard.press('Space'); await sleep(800);
       s = await stNow(); b = await bar();
       check(!s.playing && !b.started && b.src === 'componi', 'Space with the Compose song playing pauses the song, not the file', JSON.stringify(b));
@@ -756,7 +756,7 @@ const ff = args => execFileSync('ffmpeg', ['-v', 'error', '-y', ...args]);
   await page.click('[data-dc-tempo="2"]'); await sleep(2500);
   s = await st();
   check(s.bpm === 124, '2×: back to 124 BPM', `${s.bpm}`);
-  await page.click('#tab-decode .dc-h'); // no focused field
+  await page.click('#tab-decode .dc-strip .dc-fname, #tab-decode .dc-intro .dc-h'); // no focused field
   const f0 = (await st()).file, beat = 60 / 124;
   for (let k = 0; k < 5; k++) { await page.keyboard.press('t'); await sleep(beat * 1000 * 1.0); }
   await sleep(2500);
