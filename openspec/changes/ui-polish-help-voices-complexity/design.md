@@ -41,8 +41,9 @@ Goals: the approved options, no extra height, no rebuild of the console on a fol
 | --- | --- | --- | --- |
 | Radio → Console, Voice | `console-voice` | «Narratore acceso/spento · Traccia: come ora» (the Voice: track picks, or "come ora") | a voice command waiting on the song on air (`talk-more`, `talk-less`, `voice`, `voice-sound`, `say-live`) or a typed line waiting for its sample |
 | Radio → Program, Voices | `radio-voices` | «Narratore acceso · Traccia spenta» (the two switches for the next songs) | none (these are settings, not commands) |
-| Compose → New song panel, Voices | `ns-voices` | the same as Program, from the panel's values | none |
+| Compose → New song panel, Voices | the panel's own section head (`coding-misk-new-song-folds`) | the section's summary (narrator and voice track) | none |
 
+- **New song panel:** its Voices section already has this head (`new-song-panel`: a chevron on the left, the name, a summary of the narrator and the voice track, its state remembered in `coding-misk-new-song-folds`). A second «Voices» head inside it would fold the same thing twice, so there `voicesGroup()` is drawn without a head of its own (`fold: false`) and the section's head is the group's head. Decided while implementing (2026-11-29).
 - The console's head is inside the console's html, so its open state is read from the store at each rebuild; the console key does not include it. The dot and the summary change only when the console redraws for other reasons (a command queued or cancelled is already in the key).
 - The `role="group"` and the ids of `voicesGroup()` stay on the details element, so the checks' selectors still find it.
 

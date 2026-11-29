@@ -1,7 +1,7 @@
 ---
 id: navigation
 related: [settings, library, visuals]
-code: [src/layout/nav.js, src/layout/panels.js, src/layout/compose-views.js, src/settings/settings.js, src/main.js, src/icons.js]
+code: [src/layout/nav.js, src/layout/help-pop.js, src/layout/panels.js, src/layout/compose-views.js, src/settings/settings.js, src/main.js, src/icons.js]
 checks: [node tools/check-navigation.cjs, npm run check:panels, node --no-warnings tools/check-settings.cjs, node tools/check-modes.cjs]
 ---
 
@@ -15,6 +15,7 @@ One component (`src/layout/nav.js`, layouts-and-navigation D6, D7) shows the vie
 
 - **The rule (Automatic, D7).** `pickForm` gives the index when the section has six views or more and its tab (`#main`'s width) is at least 760 px wide, or when the tab is at least 1200 px wide; tabs otherwise. A phone (640 px or less, the header's two-row width) always has tabs. Settings passes `fixed: 'index'`, so the setting never changes it on a desktop.
 - **The setting.** `coding-misk-nav-form` (`auto`, `index`, `tabs`; in the backup), in Settings → Appearance → Section navigation, and the quick-switch icon at the end of the navigation (not in Settings, not on a phone), which cycles the three values and writes the same key. Its tooltip names the form and, for Automatic, why ("Automatic: tabs, the tab is 704 px wide"). A change is told on `window` with `NAV_EVENT`, so every navigation takes its form again.
+- **Help (ui-polish-help-voices-complexity D1, D2).** `createNav({ help, helpIcon })` draws the section's help icon (`.snav-help`, `HELP_Q`) after the quick switch, in `.snav-tools` (the index's head in the index form), also on a phone and in Settings. `help()` gives the Guide card: Radio `radio`, Compose `compose`, Settings `settings`, the Groove Lab the open view's card from `virtual:guide-help`, none on the Guide view. Songs, Playlists and Decode (no views) keep a `.g-help` "?" inline at the end of their intro (`ensureHelp` in `src/main.js`) or in Decode's strip. Every `[data-g-help]` opens one popover (`src/layout/help-pop.js`, `#help-pop`): the card's title, What it does and How to use it from its `brief` (or its own texts when short; `check:guide` holds them to 240 characters), "Open in the Guide"; the Guide's module loads on the first click. Escape (focus back to the icon), a click outside, the icon again and a section change close it.
 - **Memory.** `coding-misk-section-views` holds the last view per section (`lab` for the Groove Lab), out of the backup. The old `coding-misk-mode-tabs.lab` is read when nothing is stored (`viewToOpen`). Settings keeps `coding-misk-settings-sec`.
 - **Keyboard and roles.** The list is a `tablist` (vertical for the index), the entries `tab`s with `aria-controls` on their panel; the panels get `role="tabpanel"` and `aria-labelledby`. Arrows move and open (Up and Down on the index, Left and Right on tabs), Home and End; the arrows across the form are swallowed so the page's own tab-row keys in `src/main.js` do not move it.
 - **The form's place.** The Groove Lab's navigation is `#lab-nav`, the first child of `#main`: as an index `#main` becomes a two-column grid (`#main.lab-on[data-lab-nav="index"]`), as tabs it is a sticky row under the header. Settings mounts the same element in `.set-index`, under its search and "Only changed".

@@ -2,12 +2,17 @@
 
 ### Requirement: One collapsible head for the Voices groups
 
-The Voice group of the Radio console, the Voices group of the Radio's Program view and the Voices part of Compose's New song panel SHALL have the same collapsible head: a chevron on the left, the group's name, and when closed a one-line summary of the voices. A click, Enter or Space on the head SHALL open and close it. The head SHALL expose its expanded state to assistive technology. Texts SHALL be in English and Italian.
+The Voice group of the Radio console and the Voices group of the Radio's Program view SHALL have the same collapsible head, and the Voices section of Compose's New song panel SHALL keep its own head of the same form with no second head inside: a chevron on the left, the group's name, and when closed a one-line summary of the voices. A click, Enter or Space on the head SHALL open and close it. The head SHALL expose its expanded state to assistive technology. Texts SHALL be in English and Italian.
 
 #### Scenario: Close the console's Voice group
 
 - **WHEN** a radio song is on air and the person presses the Voice head in the Console view
 - **THEN** the group shows only its head with a line like «Narratore acceso · Traccia: come ora», and Song, the queue and the Mixer move up
+
+#### Scenario: New song panel
+
+- **WHEN** the person opens the New song panel's Voices section
+- **THEN** the narrator and voice track blocks show under the section's head, with no second «Voices» head inside
 
 #### Scenario: Program summary
 
