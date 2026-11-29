@@ -36,7 +36,7 @@ OpenSpec changes not archived: 153. With open tasks: 49. All tasks ticked, waiti
 | [idiomatic-code](../../openspec/changes/idiomatic-code/tasks.md) | 2 | 8 |
 | [incremental-steering](../../openspec/changes/incremental-steering/tasks.md) | 1 | 12 |
 | [invented-styles](../../openspec/changes/invented-styles/tasks.md) | 1 | 22 |
-| [layouts-and-navigation](../../openspec/changes/layouts-and-navigation/tasks.md) | 13 | 29 |
+| [layouts-and-navigation](../../openspec/changes/layouts-and-navigation/tasks.md) | 6 | 29 |
 | [light-theme](../../openspec/changes/light-theme/tasks.md) | 1 | 13 |
 | [line-names](../../openspec/changes/line-names/tasks.md) | 2 | 14 |
 | [live-output](../../openspec/changes/live-output/tasks.md) | 5 | 9 |

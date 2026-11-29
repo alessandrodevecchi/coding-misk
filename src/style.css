@@ -1412,7 +1412,7 @@ button.tag-chip:hover { border-color: var(--ink); color: var(--ink); }
 #tab-impostazioni { container: settings / inline-size; }
 /* (the index is the shared section navigation in its index form, 208 px: src/layout/nav.js, layouts-and-navigation D6) */
 .set-shell { display: grid; grid-template-columns: 208px minmax(0, 1fr); gap: 16px 20px; align-items: start; }
-.set-index { position: sticky; top: calc(var(--hdr-h, 62px) + 12px); display: grid; gap: 10px; align-content: start; }
+.set-index { position: sticky; top: calc(var(--stick-top, 62px) + 12px); display: grid; gap: 10px; align-content: start; }
 .set-tools { display: grid; gap: 8px; }
 .set-search { display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 10px; border: 1px solid var(--ctl-line, var(--line)); border-radius: 8px; background: var(--panel); color: var(--muted); }
 .set-search:focus-within { border-color: var(--a2); }
@@ -2886,6 +2886,51 @@ body.lay-drag-y, body.lay-drag-y * { cursor: row-resize !important; }
   :root[data-layout="l3"] .codecol:not(.full) .edhost { flex: 1 1 auto; max-height: none; min-height: 120px; }
 }
 
+/* hiding and pinning (D2, src/layout/layout.js): the stage bar's pin (L1, L3) and hide buttons; a hidden stage leaves
+   the bar as a thin strip with the title, the time and the bar and "Show the stage"; a pinned stage (L1) or band (L3)
+   sticks under the header at its own height, with its handle, and what sticks in the tab goes under it (--stick-top) */
+:root { --stick-top: var(--hdr-h); }
+.stage-strip { display: none; }
+.stage-keep { flex: none; display: inline-flex; align-items: center; gap: 6px; }
+.stage-keep .chip { display: inline-flex; align-items: center; gap: 6px; min-height: var(--ctl-s); }
+.stage-keep .chip.icon { padding: 4px 8px; }
+.stage-keep .chip[hidden], .stage-keep .stage-show { display: none; }
+.stage-keep .ico { width: 15px; height: 15px; flex: none; }
+.stage-pin[aria-pressed="true"] { color: var(--a1); border-color: var(--a1); }
+.stagewrap:fullscreen .stage-keep { display: none; }
+/* (the stacked form offers no hide button: the phone's bar keeps its icons in one row; a stage hidden beside the tab
+   stays hidden there with its strip and [Show the stage]) */
+@media (max-width: 919.98px) { .stage-keep .stage-hide { display: none; } }
+:root[data-stage-hidden] .stagein { display: none; }
+:root[data-stage-hidden] .stagebar > :is(.readout, .hud-right, .stagebar-more, .soul-note) { display: none !important; }
+:root[data-stage-hidden] .stagebar { border-bottom: 0; }
+:root[data-stage-hidden] .stage-strip { display: flex; flex: 1 1 0; min-width: 0; align-items: baseline; gap: 6px 16px; flex-wrap: wrap; font: 12px var(--mono); color: var(--ink); }
+:root[data-stage-hidden] .stage-strip .ss-title { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+:root[data-stage-hidden] .stage-strip :is(.ss-time, .ss-bar) { color: var(--muted); white-space: nowrap; }
+:root[data-stage-hidden] .stage-strip > :empty { display: none; }
+:root[data-stage-hidden] .stage-hide { display: none; }
+:root[data-stage-hidden] .stage-keep .stage-show { display: inline-flex; }
+:root[data-ui="hw"][data-stage-hidden] .stage-strip .ss-title { color: #ffb347; }
+@media (min-width: 920px) {
+  /* L3 with the stage hidden: the strip on top of the band, the code under it at the band's width */
+  :root[data-layout="l3"][data-stage-hidden] .rig { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  :root[data-layout="l3"][data-stage-hidden] .stagerow, :root[data-layout="l3"][data-stage-hidden] .stagewrap:not(:fullscreen) { height: auto; }
+  :root[data-layout="l3"][data-stage-hidden] .codecol:not(.full) { grid-area: 2 / 1; }
+  :root[data-layout="l3"][data-stage-hidden] .lay-handle.split-x { display: none; }
+  /* both hidden: the strip and the code's button in one row */
+  :root[data-layout="l3"][data-stage-hidden][data-code-hidden] .rig { height: auto; grid-template-columns: minmax(0, 1fr) var(--gut) auto; grid-template-rows: auto; align-items: center; }
+  :root[data-layout="l3"][data-stage-hidden][data-code-hidden] .codecol:not(.full) { grid-area: 1 / 3; }
+  /* pinned (L1: the stage row; L3: the band), with its handle under it */
+  :root:is([data-layout="l1"], [data-layout="l3"])[data-pinned] { --stick-top: calc(var(--hdr-h) + var(--pin-block, 0px)); }
+  :root[data-layout="l1"][data-pinned] .stagerow, :root[data-layout="l3"][data-pinned] .rig { position: sticky; top: var(--hdr-h); z-index: 8; background: var(--bg); }
+  :root:is([data-layout="l1"], [data-layout="l3"])[data-pinned] .lay-handle.h { position: sticky; top: calc(var(--hdr-h) + var(--pin-block, var(--gut)) - var(--gut)); z-index: 8; background: var(--bg); }
+  :root[data-layout="l1"][data-pinned] .stagein { height: clamp(160px, var(--pin-h, 220px), max(160px, 50vh)); }
+  :root[data-layout="l3"][data-pinned] .shell { --band: clamp(200px, var(--pin-h, 266px), max(200px, 50vh)); }
+  :root[data-layout="l1"][data-pinned] .codecol:not(.full) { top: calc(var(--stick-top) + 12px); }
+  /* (the pinned band is a stacking context: the full-screen code goes over the header and the player bar) */
+  :root[data-layout="l3"][data-pinned] .rig:has(.codecol.full), :root[data-layout="l1"][data-pinned] .stagerow:has(.codecol.full) { z-index: 50; }
+}
+
 /* the stacked form: stage, tab and code in one column (every layout under 920 px; the stored choice does not change) */
 @media (max-width: 919.98px) {
   .shell { grid-template-areas: "stage" "main" "code"; row-gap: 20px; }
@@ -3018,9 +3063,9 @@ body.lay-drag-y, body.lay-drag-y * { cursor: row-resize !important; }
 
 /* the Groove Lab (D3): its navigation under the header, sticky while the tab scrolls; as an index it is the tab's first
    column (208 px) and the open view the second */
-.lab-nav[data-form="tabs"] { position: sticky; top: var(--hdr-h); z-index: 6; background: var(--bg); margin-bottom: 16px; }
+.lab-nav[data-form="tabs"] { position: sticky; top: var(--stick-top); z-index: 6; background: var(--bg); margin-bottom: 16px; }
 #main.lab-on[data-lab-nav="index"] { display: grid; grid-template-columns: 208px minmax(0, 1fr); column-gap: 20px; align-items: start; }
-#main.lab-on[data-lab-nav="index"] > .lab-nav { grid-column: 1; grid-row: 1 / span 40; position: sticky; top: calc(var(--hdr-h) + 12px); align-self: start; }
+#main.lab-on[data-lab-nav="index"] > .lab-nav { grid-column: 1; grid-row: 1 / span 40; position: sticky; top: calc(var(--stick-top) + 12px); align-self: start; }
 #main.lab-on[data-lab-nav="index"] > section { grid-column: 2; min-width: 0; }
 @media (max-width: 640px) {
   .lab-nav[data-form="tabs"] { margin-inline: -16px; padding-inline: 6px; }
@@ -3032,7 +3077,7 @@ body.lay-drag-y, body.lay-drag-y * { cursor: row-resize !important; }
    strip, or the side index), then the view. Export and Record go into "More" when the strip is narrower than 1040 px
    (a container query on the strip's own width, never the layout's name). */
 #tab-radio.radio { gap: 12px; align-items: start; }
-.radio-strip { position: sticky; top: var(--hdr-h); z-index: 7; container: rstrip / inline-size; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-width: 0; padding: 8px 12px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-card); }
+.radio-strip { position: sticky; top: var(--stick-top); z-index: 7; container: rstrip / inline-size; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-width: 0; padding: 8px 12px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-card); }
 .radio-strip .onair { margin: 0; flex: none; }
 .rs-now { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; min-width: 0; flex: 1 1 200px; font: 13px var(--mono); }
 .rs-n { color: var(--muted); white-space: nowrap; text-transform: uppercase; font-size: 11px; letter-spacing: .08em; }
@@ -3054,10 +3099,10 @@ body.lay-drag-y, body.lay-drag-y * { cursor: row-resize !important; }
   .rs-acts .radio-vol input[type=range] { width: 60px; }
 }
 /* the navigation: tabs stick under the strip; the index is the first column, the view the second */
-.radio-nav[data-form="tabs"] { position: sticky; top: calc(var(--hdr-h) + var(--rstrip-h, 52px)); z-index: 6; background: var(--bg); }
+.radio-nav[data-form="tabs"] { position: sticky; top: calc(var(--stick-top) + var(--rstrip-h, 52px)); z-index: 6; background: var(--bg); }
 #tab-radio[data-nav="index"] { grid-template-columns: 208px minmax(0, 1fr); column-gap: 20px; }
 #tab-radio[data-nav="index"] > .radio-strip { grid-column: 1 / -1; }
-#tab-radio[data-nav="index"] > .radio-nav { grid-column: 1; position: sticky; top: calc(var(--hdr-h) + var(--rstrip-h, 52px) + 12px); align-self: start; }
+#tab-radio[data-nav="index"] > .radio-nav { grid-column: 1; position: sticky; top: calc(var(--stick-top) + var(--rstrip-h, 52px) + 12px); align-self: start; }
 #tab-radio[data-nav="index"] > .radio-body { grid-column: 2; }
 .radio-body { min-width: 0; }
 .radio-view { display: grid; gap: 12px; min-width: 0; }
@@ -3077,3 +3122,33 @@ body.lay-drag-y, body.lay-drag-y * { cursor: row-resize !important; }
 }
 :root[data-ui="hw"] .radio-strip { background: linear-gradient(#2c2c31, #1e1e22); }
 .radio-v-history .radio-hist { max-height: none; }
+
+/* ---------- columns by the tab's width (layouts-and-navigation D1, task 5.3) ----------
+   Content goes into columns by the width of its own box (container queries), never by the layout's name: L3 and a wide
+   L1 on an ultra-wide screen give the same columns at the same width. The Radio's Program view and the Groove Lab's
+   card lists already fill the width with auto-fill grids; these rules add the parts that stayed one narrow column. */
+/* the Radio console: four columns from about 1100 px; the arrangement takes three of them and the voice group two, so
+   the short groups fill the rest of their rows instead of each starting a row of its own */
+#radio-steer { container: steer / inline-size; }
+@container steer (min-width: 1100px) {
+  .steer-console { grid-auto-flow: row dense; }
+  .steer-console > .steer-group.arr { grid-column: span 3; }
+  .steer-console > .steer-group.steer-voice { grid-column: span 2; }
+}
+/* Settings: from a 1200 px tab (D7's wide tab) a section's cards flow in columns at their own heights, and a section
+   with one card puts its rows in columns */
+@container settings (min-width: 1200px) {
+  .set-shell:not(.filtering) .set-grid { display: block; columns: 360px; column-gap: 16px; }
+  .set-shell:not(.filtering) .set-grid > .set-card { break-inside: avoid; margin-bottom: 16px; }
+  .set-shell:not(.filtering) .set-grid:has(> .set-card:only-child) { columns: auto; }
+  .set-shell:not(.filtering) .set-grid > .set-card:only-child { grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); column-gap: 28px; }
+  .set-shell:not(.filtering) .set-grid > .set-card:only-child > :not(.set-row) { grid-column: 1 / -1; }
+}
+/* the Groove Lab's long lists: my phrases and the vocabularies, the Guide's cards and the lessons in two columns or
+   more on a wide tab */
+#tab-voci, #tab-guida, #tab-lezioni { container: labtab / inline-size; }
+@container labtab (min-width: 1100px) {
+  .ph-group, .vt-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(440px, 1fr)); gap: 6px 12px; align-items: start; }
+  .ph-group > h4 { grid-column: 1 / -1; }
+  .g-cards, .lessons { grid-template-columns: repeat(auto-fill, minmax(520px, 1fr)); align-items: start; }
+}

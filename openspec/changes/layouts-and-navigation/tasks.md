@@ -53,9 +53,9 @@ Starting estimate: 45-60 agent hours. Each group ends in a usable state and gets
 ## 5. L3 with pin, hide and columns (7-9 h)
 
 - [x] 5.1 L3: the band with stage and code, its two handles (band height, split) (done in group 1 and its fix).
-- [ ] 5.2 Pin in L1 and L3 (about 220 px, sticky, own handle); hide the stage (strip with time, bar, title) and the code, per layout (D2).
-- [ ] 5.3 Columns by the tab's width (container queries) for the Radio console and Program, Settings sections, the Groove Lab lists; the D7 index in L3.
-- [ ] 5.4 The largest stage per layout measured (Risks, render cost); the light form or a pixel cap if a render goes over budget.
+- [x] 5.2 Pin in L1 and L3 (about 220 px, sticky, own handle); hide the stage (strip with time, bar, title) and the code, per layout (D2).
+- [x] 5.3 Columns by the tab's width (container queries) for the Radio console and Program, Settings sections, the Groove Lab lists; the D7 index in L3.
+- [x] 5.4 The largest stage per layout measured (Risks, render cost); the light form or a pixel cap if a render goes over budget.
 - **Checks:** `check-layouts` (L3, pin, hide, columns), `check-stage-video --only hidden` (pinned stage visible, hidden stage), `measure-render-density.cjs` and `check-render-styles.cjs` at the largest stage, `check-video` (exports unchanged), `check-oscilloscope --cost`.
 - **Guide:** `layouts` (pin, hide), `visuals` (hidden stage strip).
 - **Knowledge:** `visuals.md` (stage size and render cost), `docs/DESIGN-SYSTEM.md` (columns rule).

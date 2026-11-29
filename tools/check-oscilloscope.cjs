@@ -167,15 +167,18 @@ async function glassAndPanel(browser) {
   for (const [ui, width] of [['neon', 400], ['light', 1400], ['hw', 1400], ['light', 400]]) {
     const q = await open(browser, { 'coding-misk-look': 'oscilloscope', 'coding-misk-ui': ui, [KEY]: { overlay: 'smudged-graticule' } }, { width, height: 860 }), pg = q.page;
     await pickUi(pg, ui); await sleep(400);
-    await pg.locator('#stagewrap').scrollIntoViewIfNeeded(); await pg.click('#osc-btn'); await sleep(300);
+    await pg.locator('#stagewrap').scrollIntoViewIfNeeded();
+    // (a narrow stage bar shows its controls behind "Show controls", layouts-and-navigation D4: opened first)
+    if (await pg.isVisible('#stagebar-more')) { await pg.click('#stagebar-more'); await sleep(200); }
+    await pg.click('#osc-btn'); await sleep(300);
     const r = await pg.evaluate(() => {
       const w = document.querySelector('#stagewrap').getBoundingClientRect(), p = document.querySelector('#osc-panel'), pr = p.getBoundingClientRect(), span = document.querySelector('#osc-btn span');
       const lbl = p.querySelector('.set-row .lbl'), cs = getComputedStyle(lbl), bg = getComputedStyle(p).backgroundColor;
       const tools = [...document.querySelectorAll('.hud-row > *')].filter(e => !e.hidden && e.getBoundingClientRect().width).every(e => { const b = e.getBoundingClientRect(); return b.left >= w.left - 1 && b.right <= w.right + 1; });
       return { ui: document.documentElement.dataset.ui, tools, label: getComputedStyle(span).display !== 'none', inside: pr.top >= w.top - 1 && pr.bottom <= w.bottom + 1 && pr.left >= w.left - 1 && pr.right <= w.right + 1, color: cs.color, bg, overflowX: document.documentElement.scrollWidth > innerWidth };
     });
-    const ok = r.inside && r.tools && !r.overflowX && (width <= 640 ? !r.label : r.label);
-    check(ok, `${ui} at ${width} px: the panel and every toolbar button inside the stage, ${width <= 640 ? 'the button an icon' : 'the button with its label'}, no sideways scroll`, JSON.stringify(r));
+    const ok = r.inside && r.tools && !r.overflowX && (width <= 640 ? true : r.label);
+    check(ok, `${ui} at ${width} px: the panel and every toolbar button inside the stage, ${width <= 640 ? 'the button behind "Show controls"' : 'the button with its label'}, no sideways scroll`, JSON.stringify(r));
     // the panel follows the app theme (header-menu D3, D4): HW faders and amber keys, a light panel in LIGHT, neon as before
     const th = await pg.evaluate(() => {
       const p = document.querySelector('#osc-panel'), lum = c => { const m = c.match(/[\d.]+/g).map(Number); const [r, g, b] = c.startsWith('color(') ? m.slice(0, 3).map(x => x * 255) : m; return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255; };

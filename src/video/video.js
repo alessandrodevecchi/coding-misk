@@ -316,7 +316,10 @@ export function createVideo({ getCodeOver = () => null, getCodeTheme = () => nul
 
   // the stage into an area: exact while recording (the stage draws at the area's size), cropped to fill for the preview
   function drawStage(A) {
-    const src = visuals.canvas, k = Math.max(A.w / src.width, A.h / src.height), sw = A.w / k, sh = A.h / k;
+    const src = visuals.canvas;
+    // (a stage hidden or at size zero, layouts-and-navigation D2 and D5, has no picture to copy)
+    if (!src.width || !src.height) return;
+    const k = Math.max(A.w / src.width, A.h / src.height), sw = A.w / k, sh = A.h / k;
     g.drawImage(src, (src.width - sw) / 2, (src.height - sh) / 2, sw, sh, A.x, A.y, A.w, A.h);
   }
   // the live preview in the settings (a canvas element, or null): the frame of the chosen layout, small, while it shows
