@@ -13,7 +13,7 @@
 // Screenshots of each part when a folder is given.
 // Usage: PLAYWRIGHT_CORE=... [PORT=5173] node tools/check-voices.cjs [shots-dir]   (dev server on PORT, default 5173)
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
-const { follow } = require('./radio-view.cjs');
+const { follow, composeView } = require('./radio-view.cjs');
 const fs = require('node:fs'), path = require('node:path');
 // the combos table the page uses (voice-style-combos): the module at the URL the page loaded (Vite adds ?t= to a file
 // changed since the server started; another URL would be another copy of the module)
@@ -47,7 +47,9 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
   await page.click('[data-mode="ascolta"]');
   const compose = async () => { await page.click('[data-tab="componi"]'); await sleep(300); };
   // (a song with changes asks to press twice before another one opens)
-  const open = async id => { await compose(); for (let k = 0; k < 3; k++) { await page.selectOption('#track-pick', id); await sleep(1200); if ((await page.evaluate(() => globalThis.codingMiskPatterns.compose().T.id)) === id) break; } };
+  const open = async id => { await compose(); for (let k = 0; k < 3; k++) { await page.selectOption('#track-pick', id); await sleep(1200); if ((await page.evaluate(() => globalThis.codingMiskPatterns.compose().T.id)) === id) break; } await composeView(page, 'voices'); };
+  // (the voice blocks are in Compose's Voices view, layouts-and-navigation D13: the check works there, the track panel's
+  // calls open Arrangement for themselves)
   const T = () => page.evaluate(() => globalThis.codingMiskPatterns.compose());
   const live = async profile => { if ((await page.getAttribute('#live-toggle', 'aria-pressed')) !== 'true') { await page.click('#live-toggle'); await sleep(400); } await page.click(`#live-profile [data-profile="${profile}"]`); await sleep(1800); };
   const voices = () => page.evaluate(() => {

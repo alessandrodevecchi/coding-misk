@@ -5,6 +5,7 @@
 // pianoroll in the editor, on Monitor and in the fast video (pianoroll-one-row, CW_ONLY=onerow, ONE_SHOTS=<dir> pictures).
 // Usage: PLAYWRIGHT_CORE=... PORT=5173 node tools/check-code-widgets.cjs [shots-dir]   (dev server on PORT, default 5173)
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+const { follow } = require('./radio-view.cjs'); // Compose's views (layouts-and-navigation D13)
 const fs = require('fs');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const SHOTS = process.argv[2] || null;
@@ -15,6 +16,7 @@ const CALL = /\._(scope|pianoroll|punchcard|spectrum|spiral|pitchwheel|hitgrid|t
 
 async function open(browser, { widgets = null, lang = 'it', ui = 'neon', width = 1440, height = 1000, look = null } = {}) {
   const page = await (await browser.newContext({ viewport: { width, height } })).newPage();
+  follow(page);
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.addInitScript(([w, l, u, k]) => {

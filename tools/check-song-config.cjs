@@ -6,7 +6,7 @@
 // disabled with its hint while it is off, kept after a reload; the same chip in the radio's Custom section.
 // Usage: PLAYWRIGHT_CORE=... [PORT=5173] node tools/check-song-config.cjs [shots-dir]   (dev server on PORT, default 5173)
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
-const { follow } = require('./radio-view.cjs');
+const { follow, composeView } = require('./radio-view.cjs');
 const fs = require('node:fs'), path = require('node:path');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let failed = 0;
@@ -51,6 +51,8 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
   check(Object.keys(tr).join() === 'luci-rosse' && tr['luci-rosse'].profile === 'crescendo', 'a Compose change is a trial on the open song only', JSON.stringify(tr));
   // the narrator switch: on by default, off is part of the trial, Narrated growth disabled with a hint
   const narr = () => page.evaluate(() => { const a = document.querySelector('#live-narrator'), b = document.querySelector('#live-narrated'); return { on: a.getAttribute('aria-pressed'), shown: !a.hidden && a.offsetParent !== null, next: !!a.closest('.live-voices') && a.closest('.live-voices') === b.closest('.live-voices'), full: b.disabled, tip: b.title, label: a.textContent.trim() }; });
+  // (the narrator is in Compose's Voices view, the growth options in Growth: layouts-and-navigation D13)
+  await composeView(page, 'voices');
   let n = await narr();
   check(n.on === 'true' && n.shown && n.next && !n.full && n.label === 'On', 'Narrator voice (the On switch of Voice: narrator, voice-full-controls): on by default, in the Voices group with Narrated growth, which is enabled', JSON.stringify(n));
   await page.click('#live-narrator'); await sleep(1200);
@@ -114,7 +116,11 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
   // the Live build off (profile-options): the panel keeps the code options under "Code", the profile, build style,
   // typing and narrator controls hide; a code option is a trial and the song keeps its written length
   const panel = () => page.evaluate(() => { const vis = sel => { const el = document.querySelector(sel); return !!el && !el.closest('[hidden]') && el.offsetParent !== null; }; return { legend: document.querySelector('#live-legend').textContent, profiles: vis('#live-profile'), style: vis('#live-style'), comments: vis('#live-comments'), fns: vis('#live-fns'), lanes: vis('#live-f-fnLanes'), title: vis('#live-title'), human: vis('#live-human'), narrator: vis('#live-narrator') }; });
+  await composeView(page, 'growth');
   let pn = await panel();
+  await composeView(page, 'voices');
+  pn.narrator = (await panel()).narrator;
+  await composeView(page, 'growth');
   check(pn.legend === 'Code' && !pn.profiles && !pn.style && pn.comments && pn.fns && pn.lanes && pn.title && !pn.human && pn.narrator && await page.isDisabled('#live-narrator'), 'Live build off: the code options under "Code", the Voices group with the narrator disabled (voice-placement)', JSON.stringify(pn));
   await page.selectOption('#live-fns', 'compact'); await sleep(1500);
   s = await state(); tr = await trials();

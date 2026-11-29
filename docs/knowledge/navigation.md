@@ -1,7 +1,7 @@
 ---
 id: navigation
 related: [settings, library, visuals]
-code: [src/layout/nav.js, src/layout/panels.js, src/settings/settings.js, src/main.js, src/icons.js]
+code: [src/layout/nav.js, src/layout/panels.js, src/layout/compose-views.js, src/settings/settings.js, src/main.js, src/icons.js]
 checks: [node tools/check-navigation.cjs, npm run check:panels, node --no-warnings tools/check-settings.cjs, node tools/check-modes.cjs]
 ---
 
@@ -9,7 +9,7 @@ checks: [node tools/check-navigation.cjs, npm run check:panels, node --no-warnin
 
 ## What it is
 
-One component (`src/layout/nav.js`, layouts-and-navigation D6, D7) shows the views of a section in one of two forms: a side index (208 px) or a row of tabs. The Groove Lab's nine sections and the Settings index use it; Radio, Compose and Decode join when they get their views (groups 4, 6, 7 of `#96`). Each entry has the same parts in both forms: a drawn icon (20 × 20 grid, 1.6 stroke, `LAB_ICONS` in `src/icons.js`), the name, a grey counter (how many things the view holds), an accent counter (things changed or waiting), a live dot, and a status line (under the name in the index, in the tooltip on a tab). The chosen view has the accent colour and a line (under the tab, on the left of the entry).
+One component (`src/layout/nav.js`, layouts-and-navigation D6, D7) shows the views of a section in one of two forms: a side index (208 px) or a row of tabs. The Groove Lab's nine sections, the Settings index, the Radio (Console, Program, History) and Compose (Arrangement, Growth, Voices, Song: `src/layout/compose-views.js`) use it; Decode has no views (D7: about 950 px with a file open, parts used together), only the strip ([decode.md](decode.md)). Each entry has the same parts in both forms: a drawn icon (20 × 20 grid, 1.6 stroke, `LAB_ICONS` in `src/icons.js`), the name, a grey counter (how many things the view holds), an accent counter (things changed or waiting), a live dot, and a status line (under the name in the index, in the tooltip on a tab). The chosen view has the accent colour and a line (under the tab, on the left of the entry).
 
 ## How it connects
 

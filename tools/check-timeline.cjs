@@ -14,6 +14,7 @@
 // Usage: PLAYWRIGHT_CORE=... [PORT=5173] node tools/check-timeline.cjs [shots-dir]
 //   (dev server on PORT, default 5173; with shots-dir: the three views in neon and hardware, and at phone width)
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+const { follow, composeView } = require('./radio-view.cjs'); // Compose's views (layouts-and-navigation D13)
 const fs = require('node:fs'), path = require('node:path');
 const PORT = process.env.PORT || 5173, URL = `http://localhost:${PORT}/`, WAIT = 120000;
 const shots = process.argv[2] && process.argv[2] !== '-' ? process.argv[2] : null;
@@ -108,6 +109,7 @@ async function shot(page, name) {
   const browser = await launch();
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
   const page = await ctx.newPage();
+  follow(page);
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.goto(URL);
@@ -171,6 +173,9 @@ async function shot(page, name) {
     await page.click('#arr-grid [data-ghost] [data-nghost]'); await sleep(900);
     const vs = await page.evaluate(() => { const row = document.querySelector('#live-narrator-row'), r = row.getBoundingClientRect(), d = row.querySelector('details.vs-part'); return { seen: r.top < innerHeight && r.bottom > 0, open: !!d && d.open, focus: !!document.activeElement && !!document.activeElement.closest('#live-narrator-row details.vs-part') }; });
     check(vs.seen && vs.open && vs.focus, 'ghost name: Voice: narrator in view, its Sound unfolded and focused', JSON.stringify(vs));
+    // (the name opened Compose's Voices view, layouts-and-navigation D13: back to Arrangement for the timeline)
+    check(await page.evaluate(() => globalThis.codingMiskComposeViews.view) === 'voices', 'ghost name: Compose opens on the Voices view');
+    await composeView(page, 'arrangement');
     if (shots) { await page.evaluate(() => document.querySelector('#live-narrator-row').scrollIntoView({ block: 'center' })); await sleep(300); await page.screenshot({ path: path.join(shots, 'fatto-narratore-voce-aperta.png') }); }
     await shot(page, 'fatto-narratore-sezioni-neon.png');
     // switched off: dimmed, says why; the marks stay
@@ -384,6 +389,7 @@ async function shot(page, name) {
   // ---------- phone width ----------
   const phone = await browser.newContext({ viewport: { width: 400, height: 860 }, isMobile: true, hasTouch: true });
   const pp = await phone.newPage();
+  follow(pp);
   pp.on('pageerror', e => errors.push(e.message));
   await pp.goto(URL);
   await pp.evaluate(() => { localStorage.clear(); localStorage.setItem('coding-misk-lang', 'it'); localStorage.setItem('coding-misk-arr-mode', '"sections"'); });

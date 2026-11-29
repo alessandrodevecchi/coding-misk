@@ -147,7 +147,8 @@ import { songNotesOfSegments } from './widgets/song-rows.js';
 import { createLayout } from './layout/layout.js';
 import { createNav, VIEWS_KEY, normalizeViews, viewToOpen } from './layout/nav.js';
 import { loadPlacement } from './layout/panels.js';
-import { LAB_ICONS, NAV_SWITCH, NAV_ALL } from './icons.js';
+import { LAB_ICONS, NAV_SWITCH, NAV_ALL, COMPOSE_ICONS } from './icons.js';
+import { createComposeViews } from './layout/compose-views.js';
 import { STORE_KEY as PATTERNS_KEY, listPatterns as savedPatterns } from './library/patterns.js';
 import { createStageBar } from './layout/stage-bar.js';
 import { createCodeMenu } from './layout/code-menu.js';
@@ -648,7 +649,12 @@ let T = prepare(draft && draft.T && (draft.T.sections || draft.T.scenes) ? draft
 let sel = Math.min(draft ? draft.sel || 0 : 0, T.sections.length - 1);
 let tk = Math.min(draft ? draft.tk || 0 : 0, Math.max(0, T.tracks.length - 1));
 let dirty = !!(draft && draft.dirty);
-let scope = 'track', editPat = null, panelView = store.get('coding-misk-panel', 'full');
+let scope = 'track', editPat = null, panelView = store.get('coding-misk-panel', 'one');
+// Compose's views (layouts-and-navigation D13): Arrangement opens on the selected track (owner decision 3); every track
+// of the section and the section summary stay in the track panel's switch, remembered as before. The first start with
+// the views (no Compose entry in coding-misk-section-views yet) opens on the selected track once.
+if (!normalizeViews(store.get(VIEWS_KEY, null)).compose) { panelView = 'one'; store.set('coding-misk-panel', panelView); }
+let composeViews = null;
 // vista dell'arrangiatore: 'sections' (celle per sezione) o 'timeline' (clip liberi); selClip = indice del clip scelto nella timeline
 let arrMode = store.get('coding-misk-arr-mode', 'timeline'), selClip = null;
 // the growth column of a grown song (timeline-growth D3): hidden (a narrow tab), compact (default) or open
@@ -2779,6 +2785,8 @@ function ghostRow(P, cols, view, total, lines = '') {
 // the ghost row's name (D5): Voice: narrator in view in the Voices group, its Sound unfolded and focused
 function openNarratorSound() {
   const row = $('#live-narrator-row'); if (!row) return;
+  // (the narrator's block is in Compose's Voices view, layouts-and-navigation D13)
+  if (composeViews) composeViews.reveal(row);
   const d = row.querySelector('details.vs-part');
   if (d) d.open = true;
   row.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
@@ -2871,6 +2879,9 @@ function renderSectionPanel(total) {
   $('#tr-del').setAttribute('aria-disabled', String(builtin && !overridden && !dirty));
   renderTrialMark();
   $('#arr-total').textContent = t('arrTotal', { scenes: T.sections.length, bars: total, time: clock(compiled.meta.seconds) });
+  // the number of tracks playing in the chosen section, in view beside Play from section (D13, from P8 b)
+  { const n = T.tracks.filter(tr => tr.type !== 'voice' && cellOf(tr, sel)).length, all = T.tracks.filter(tr => tr.type !== 'voice').length; $('#sc-playing').textContent = t('secPlaying', { n, total: all, name: sc.name }); }
+  if (composeViews) composeViews.render();
   $('#sc-loop').checked = loopIdx >= 0 && mode === 'track';
   renderTrackPick();
 }
@@ -3045,6 +3056,16 @@ function resetTrial(id) {
 // configuration may be the Live build off, with the panel closed); disabled, with its tooltip, when there is no trial
 $('#cfg-reset').addEventListener('click', () => { if ($('#cfg-reset').getAttribute('aria-disabled') !== 'true') resetTrial(T.id); });
 // the "configuration changed" mark and the ↺ in the song actions of Compose
+// the Compose navigation's extras (D6): the tracks of the song (grey counter) and its length on Arrangement, the
+// profile on Growth, a dot on Voices while the narrator speaks
+function composeViewInfo(id) {
+  try {
+    if (id === 'arrangement') { const n = T.tracks.length; return { count: n || null, countTip: n ? t('cpTracks', { n }) : '', status: $('#arr-total') ? $('#arr-total').textContent : '' }; }
+    if (id === 'growth') { const lv = liveOf(T), on = hasBuild(T) || lv.on; return { status: on ? t(`profile:${lv.ctl.id}`) : t('cpGrowthOff') }; }
+    if (id === 'voices') { const lv = liveOf(T), on = (hasBuild(T) || lv.on) && lv.ctl.narrator !== false; return { live: on, liveTip: on ? t('cpNarratorOn') : '' }; }
+  } catch (e) { /* the song not loaded yet */ }
+  return {};
+}
 function renderTrialMark() {
   const on = !!trialOf(T);
   $('#cfg-changed').hidden = !on;
@@ -3370,7 +3391,12 @@ $('#tr-saveas').addEventListener('click', () => {
   saveLibrary(); saveDraft(); renderArranger(); renderSongs(); renderSource(); toast(t('trackSaved'));
 });
 // Nuovo brano opens and closes the New song panel (new-song-panel D3); Da zero in it makes the empty song of before
-$('#tr-new').addEventListener('click', () => { if (newSong) newSong.setOpen(!newSong.open); });
+// New song (D13): the strip's button opens the Song view with the panel open; in the Song view it opens and closes it
+$('#tr-new').addEventListener('click', () => {
+  if (!newSong) return;
+  if (composeViews && composeViews.view !== composeViews.viewOf($('#new-song'))) { composeViews.reveal('#new-song'); newSong.setOpen(true); $('#new-song').scrollIntoView({ block: 'nearest' }); return; }
+  newSong.setOpen(!newSong.open);
+});
 // Da zero (D4): the empty song, one drum track, no configuration of its own; it reads no value of the panel
 function newEmptySong() {
   if (dirty && !confirmTwice('new', t('loadConfirm'))) return;
@@ -3887,7 +3913,7 @@ function songVoiceEvent(el) {
   const box = el.closest('[data-vinst-track]'), add = el.closest('[data-vinst-add]'), open = el.closest('[data-vinst-open]');
   if (el.closest('[data-vinst-switch]')) return switchSongVoice();
   if (add) return applySongVoice(null, { phrases: '1', kind: 'different' });
-  if (open) { panelView = 'one'; store.set('coding-misk-panel', panelView); selectTrack(+open.dataset.vinstOpen); $('#track-panel').scrollIntoView({ block: 'nearest' }); return; }
+  if (open) { panelView = 'one'; store.set('coding-misk-panel', panelView); if (composeViews) composeViews.reveal('#track-panel'); selectTrack(+open.dataset.vinstOpen); $('#track-panel').scrollIntoView({ block: 'nearest' }); return; }
   if (!box) return;
   const tr = T.tracks.find(x => x.id === box.dataset.vinstTrack && x.type === 'spoken');
   if (!tr) return;
@@ -5278,6 +5304,8 @@ function syncAll() {
 // the panels' placement (layouts-and-navigation D9): read and normalised once at start; the views of groups 4, 6 and 7
 // mount their panels from it, nothing else writes it in this change
 const panelPlacement = globalThis.codingMiskPanels = loadPlacement(store);
+// Compose in four views (D13): the panels moved into their views, the navigation, the remembered view
+composeViews = globalThis.codingMiskComposeViews = createComposeViews({ root: $('#tab-componi'), store, t, placement: panelPlacement, icons: COMPOSE_ICONS, switchIcon: NAV_SWITCH, allIcon: NAV_ALL, info: composeViewInfo });
 const pageLayout = globalThis.codingMiskLayout = createLayout({ store, t, onChange: d => { document.dispatchEvent(new CustomEvent('misk-layout', { detail: d })); } });
 globalThis.codingMiskStageBar = createStageBar({ bar: $('#stagebar'), more: $('#stagebar-more'), t });
 // the stage hidden or shown, pinned or not, another layout: the bar measures its form again (D4)
@@ -5454,7 +5482,11 @@ function showFeature(id) {
   if (inSettings && $('#tab-impostazioni').hidden) showTab('impostazioni');
   // (Settings loads on first use, lazy-load: its section opens once the module is there)
   if (inSettings) afterSettings(() => setTimeout(() => flash(settingsCard(c.show)), 60));
-  else setTimeout(() => flash($(c.show)), 60);
+  else {
+    // a Compose part: the view that holds it first (layouts-and-navigation D13, task 7.3)
+    if (c.tab === 'componi' && composeViews && c.show) composeViews.reveal(c.show);
+    setTimeout(() => flash($(c.show)), 60);
+  }
 }
 $('#guide').addEventListener('click', e => {
   const chip = e.target.closest('[data-g-chip]'); if (chip) { const el = $('#g-' + chip.dataset.gChip); if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' }); return; }
@@ -5702,7 +5734,7 @@ decodeTab = createDecodeTab({ root: $('#tab-decode'), app: {
     user.tracks.push(tr); saveLibrary(); renderSongs();
     if (!loadTrack({ ...tr, kind: 'composed' })) return false;
     if (mode !== 'track') backToTrack(); else if (ed && !isPlaying()) ed.setCode(compiled.code);
-    showTab('componi'); toast(t('dcOpened'));
+    showTab('componi'); if (composeViews) composeViews.show('arrangement', { scroll: false }); toast(t('dcOpened'));
     return true;
   },
   outCombo, exportJob: decodeExportJob, exportDecode, openFragments: (source, anchor) => { if (!fragMenu || fragMenu.source !== source) openFragMenu(source, anchor); },
@@ -5804,7 +5836,7 @@ $('#songs').addEventListener('click', e => {
       if (!loadTrack(tr)) return;
       songLook(tr.look);
       if (mode !== 'track') backToTrack(); else if (ed && !isPlaying()) ed.setCode(compiled.code);
-      showTab('componi'); return;
+      showTab('componi'); if (composeViews) composeViews.show('arrangement', { scroll: false }); return;
     }
     if (a === 'code') { if (ed) ed.stop(); paused = null; song = p; mode = 'free'; source = { kind: 'song', name: tr.title, id: tr.id }; renderSource(); if (ed) ed.setCode(p.code); updateShare(); return; }
     // every song goes to the trash after a confirmation in the card (#68): the user's songs and versions with a copy,
@@ -5943,7 +5975,7 @@ const songsTab = $('#tab-brani');
   if (song && s && isPlaying() && !seeking) {
     const m = song.meta, cyc = s.now();
     // segue la sezione che suona, ma non mentre si sta scrivendo in un campo del brano
-    const typing = document.activeElement && document.activeElement.matches('input, select, textarea') && document.activeElement.closest('#arranger, #track-panel');
+    const typing = document.activeElement && document.activeElement.matches('input, select, textarea') && document.activeElement.closest('#tab-componi');
     if (mode === 'track' && follow && !typing) { const i = arrSec(m.sectionAt(cyc)); if (i >= 0 && i !== sel) selectScene(i); }
   }
   // registrazione: aggancio all'uscita master, coda di riverbero, etichette dei pulsanti
@@ -6591,7 +6623,7 @@ radio = createRadio({
     playlists: () => playlists.all.map(l => ({ id: l.id, name: songsView.listName(l) })),
     addSession: (listId, item) => { const l = listId ? playlists.get(listId) : playlists.create(t('newPlaylist')); if (!l) return; playlists.addSession(l.id, item); toast(t('plSessionAdded', { name: songsView.listName(l) })); if (playlistsTab) playlistsTab.render(); },
     // the song opens ready to play, not playing
-    openSong: async sg => { await stop(); if (loadTrack({ ...clone(sg), kind: 'composed' })) { if (mode !== 'track') backToTrack(); showTab('componi'); } },
+    openSong: async sg => { await stop(); if (loadTrack({ ...clone(sg), kind: 'composed' })) { if (mode !== 'track') backToTrack(); showTab('componi'); if (composeViews) composeViews.show('arrangement', { scroll: false }); } },
   },
 });
 radio.render();

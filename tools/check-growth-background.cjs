@@ -9,6 +9,7 @@
 // Usage: PLAYWRIGHT_CORE=... [PORT=5173] node tools/check-growth-background.cjs [shots-dir] [song,song…]
 //   (dev server on PORT, default 5173; screenshots of the mark in shots-dir)
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+const { follow } = require('./radio-view.cjs'); // Compose's views (layouts-and-navigation D13)
 const fs = require('node:fs'), path = require('node:path');
 const PORT = process.env.PORT || 5173, URL = `http://localhost:${PORT}/`;
 const LONG = 200, WAIT = 120000;
@@ -53,6 +54,7 @@ async function songCase(browser, id, first) {
   // whether the growing mark showed since the page loaded (checked every frame)
   await ctx.addInitScript(() => { window.__seen = false; window.__playSeen = false; const tick = () => { const m = document.getElementById('live-growing'), p = document.getElementById('play-growing'); if (m && !m.hidden) window.__seen = true; if (p && !p.hidden) window.__playSeen = true; requestAnimationFrame(tick); }; requestAnimationFrame(tick); });
   const page = await ctx.newPage();
+  follow(page);
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.goto(URL);
@@ -158,6 +160,7 @@ async function songCase(browser, id, first) {
 async function storeCase(browser) {
   const ctx = await browser.newContext();
   const page = await ctx.newPage();
+  follow(page);
   await page.goto(URL);
   const r = await page.evaluate(async () => {
     const { createGrowthStore } = await import('/src/live/growth-store.js');

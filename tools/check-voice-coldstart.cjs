@@ -14,6 +14,7 @@
 // Needs the voice samples in public/samples/say_*.
 // Usage: PLAYWRIGHT_CORE=... [PORT=5173] node tools/check-voice-coldstart.cjs [--rate 4] [--seek 40] [--list] [--repeat]
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+const { follow } = require('./radio-view.cjs'); // Compose's views (layouts-and-navigation D13)
 const fs = require('node:fs');
 const path = require('node:path');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -77,6 +78,7 @@ async function fresh(browser, init, before) {
   const ctx = await browser.newContext({ viewport: { width: 1300, height: 1100 } });
   await ctx.addInitScript(instrument);
   const page = await ctx.newPage();
+  follow(page);
   if (before) await before(page);
   const errors = [], long = [];
   page.on('pageerror', e => errors.push(e.message));

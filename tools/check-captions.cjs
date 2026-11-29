@@ -7,6 +7,7 @@
 // Usage: PLAYWRIGHT_CORE=... [PORT=5173] [CHECK_LAYOUT=l2|l3] node tools/check-captions.cjs [shots-dir] [--no-video] [--fit-only]
 //   (dev server on PORT, default 5173; with shots-dir: pictures of the lane and the "Claude" look)
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+const { follow } = require('./radio-view.cjs'); // Compose's views (layouts-and-navigation D13)
 const { pickUi, pickLang } = require('./ui-menu.cjs');
 const fs = require('node:fs'), path = require('node:path');
 const PORT = process.env.PORT || 5173, URL = `http://localhost:${PORT}/`, WAIT = 180000;
@@ -111,6 +112,7 @@ async function fitCase(page, shot) {
   // CHECK_LAYOUT=l2|l3: run in that layout (layouts-and-navigation 3.x: the stage at L2's or L3's size)
   if (process.env.CHECK_LAYOUT) await ctx.addInitScript(l => localStorage.setItem('coding-misk-layout', JSON.stringify(l)), process.env.CHECK_LAYOUT);
   const page = await ctx.newPage(), downloads = [];
+  follow(page);
   page.on('download', d => downloads.push(d));
   const errors = [];
   page.on('pageerror', e => errors.push(String(e)));

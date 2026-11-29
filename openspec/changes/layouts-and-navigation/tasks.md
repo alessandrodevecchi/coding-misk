@@ -71,10 +71,10 @@ Starting estimate: 45-60 agent hours. Each group ends in a usable state and gets
 
 ## 7. Compose in four views (6-8 h)
 
-- [ ] 7.1 The Compose strip and the four views with the panels of the map (D13); Arrangement first.
-- [ ] 7.2 One open track (the other two views stay in the switch, owner decision 3), the section's track count and the edit scope in view.
-- [ ] 7.3 Links into a view: Guide "Show me", the voice track's "Open the track", New song, a song opened from Songs, Radio or Decode.
-- [ ] 7.4 Columns in L3 (tracks on two columns above about 1200 px).
+- [x] 7.1 The Compose strip and the four views with the panels of the map (D13); Arrangement first.
+- [x] 7.2 One open track (the other two views stay in the switch, owner decision 3), the section's track count and the edit scope in view.
+- [x] 7.3 Links into a view: Guide "Show me", the voice track's "Open the track", New song, a song opened from Songs, Radio or Decode.
+- [x] 7.4 Columns in L3 (tracks on two columns above about 1200 px).
 - **Checks:** `check-timeline`, `check-new-song`, `check-voices`, `check-patterns --row`, `check-song-config`, `check-preview`, `check-sound-dice`, `check-hand`, `check-growth-background`, `check-device-graphs`, `check-knobs-in-note`, `check-live-knobs`, `check-modulation`, `check-continue`, `check-test-fixes`, `check-layouts` (Compose in each layout).
 - **Guide:** `compose` and its sub-cards, `new-song`, `crescendo`, `growth-shapes`, `growing`, `voice-instrument`, `voices`, `my-phrases`, `hand`: the view that holds each part.
 - **Knowledge:** `songs.md` and `live-build.md` (where the parts are), `voice.md` (the Voices view), `growth-shapes.md`.

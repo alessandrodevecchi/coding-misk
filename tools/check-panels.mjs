@@ -18,7 +18,7 @@ const def = defaultPlacement();
 check(J(viewPanels(def, 'radio', 'console')) === J(['radio.curve', 'radio.console']), 'default: the Radio Console view shows the curve then the console', J(viewPanels(def, 'radio', 'console')));
 check(viewPanels(def, 'radio', 'program')[0] === 'radio.now' && viewPanels(def, 'radio', 'program').includes('radio.next'), 'default: Program shows the song on air then the choices for the next songs', J(viewPanels(def, 'radio', 'program')));
 check(J(viewPanels(def, 'radio', 'history')) === J(['radio.history']), 'default: History shows the history');
-check(J(viewPanels(def, 'compose', 'arrangement')) === J(['compose.timeline', 'compose.section', 'compose.track']) && J(viewPanels(def, 'compose', 'voices')) === J(['compose.voices']), 'default: Compose Arrangement and Voices as in the map');
+check(J(viewPanels(def, 'compose', 'arrangement')) === J(['compose.timeline', 'compose.track', 'compose.section']) && J(viewPanels(def, 'compose', 'voices')) === J(['compose.voices']), 'default: Compose Arrangement and Voices as in the map');
 check(def.format === 1 && J(normalizePlacement(null).placement) === J(def) && !normalizePlacement(null).changed, 'nothing stored: the default placement, nothing to write');
 check(J(normalizePlacement(def).placement) === J(def) && !normalizePlacement(def).changed, 'the default placement normalises to itself');
 

@@ -3177,3 +3177,47 @@ body.lay-drag-y, body.lay-drag-y * { cursor: row-resize !important; }
   .dc-body { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, 1fr); }
   .dc-body > .dc-set { grid-row: auto; }
 }
+
+/* ---------- Compose in four views (layouts-and-navigation D13) ----------
+   The strip on top (song picker, title, changed marks, Save, New song, "Play this"), the navigation under it (tabs
+   sticky under the strip, or the side index), then the view with its panels. */
+#tab-componi.compose { gap: 12px; align-items: start; container: compose / inline-size; }
+.cp-strip { align-items: center; }
+.cp-strip .ctrl { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.cp-strip .ctrl > .lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.cp-strip #track-pick { max-width: 220px; }
+.cp-strip .ctrl.grow { flex: 1 1 160px; max-width: 360px; }
+.cp-strip #track-title { width: 100%; min-width: 0; }
+.cp-strip .dirty:empty { display: none; }
+.cp-strip #sc-here { margin: 0; }
+.cp-nav[data-form="tabs"] { position: sticky; top: calc(var(--stick-top) + var(--cpstrip-h, 52px)); z-index: 6; background: var(--bg); }
+#tab-componi[data-nav="index"] { grid-template-columns: 208px minmax(0, 1fr); column-gap: 20px; }
+#tab-componi[data-nav="index"] > .cp-strip { grid-column: 1 / -1; }
+#tab-componi[data-nav="index"] > .cp-nav { grid-column: 1; position: sticky; top: calc(var(--stick-top) + var(--cpstrip-h, 52px) + 12px); align-self: start; }
+#tab-componi[data-nav="index"] > .cp-body { grid-column: 2; }
+.cp-body { min-width: 0; }
+.cp-view { display: grid; gap: 12px; min-width: 0; align-items: start; }
+.cp-view[hidden] { display: none; }
+.arr-sec { display: grid; gap: 12px; }
+.arr-sec input[type=number] { border-radius: var(--r-ctl); width: 100%; }
+.sc-playing:empty { display: none; }
+.cp-growth { display: grid; gap: 8px; }
+.cp-growth .live-panel { margin: 0; }
+.cp-voices .live-voices { padding-top: 0; border-top: 0; }
+.cp-song { display: grid; gap: 10px; }
+.cp-song .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.cp-v-song .new-song { margin-top: 0; }
+@media (max-width: 640px) {
+  .cp-nav[data-form="tabs"] { top: var(--hdr-h); margin-inline: -16px; padding-inline: 6px; }
+  .cp-strip #track-pick { max-width: 100%; }
+}
+/* columns by the tab's width (task 7.4): every track of the section on two columns, the growth options on three and the
+   voice blocks on two from about 1200 px (L3, or a wide L1) */
+@container compose (min-width: 1200px) {
+  #track-panel:has(> .tp-host.tp-full) { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  #track-panel:has(> .tp-host.tp-full) > :not(.tp-host) { grid-column: 1 / -1; }
+  .cp-growth .live-panel { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .cp-voices .live-voices { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; column-gap: 20px; }
+  .cp-voices .live-voices > .lbl, .cp-voices .live-voices > .vt-link { grid-column: 1 / -1; }
+  .cp-voices .live-voices .voices-row + .voices-row { border-top: 0; padding-top: 0; }
+}

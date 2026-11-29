@@ -39,7 +39,8 @@ const path = require('path'); const shots = process.argv[2];
   await page.click('[data-tab="radio"]').catch(() => {}); await page.waitForTimeout(800);
   await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))).catch(() => {}); await page.waitForTimeout(6000);
   out.harmony = await page.evaluate(() => { const l = [...document.querySelectorAll('.steer-group .lbl')].find(x => x.title); return l ? [l.textContent, l.title] : null; });
-  const ex = await page.$('#radio-export'); if (ex) { await ex.click(); await page.waitForTimeout(400); out.exportOpts = await page.evaluate(() => [...document.querySelectorAll('.rx-opt')].map(x => x.textContent.trim().slice(0, 50))); if (shots) { const m = await page.$('.radio-export-menu'); if (m) await m.screenshot({ path: shots + '/export-this-song.png' }); } }
+  // (Export may sit in the ON AIR strip's More menu: page.click opens it, radio-view.cjs)
+  const ex = await page.$('#radio-export'); if (ex) { await page.click('#radio-export'); await page.waitForTimeout(400); out.exportOpts = await page.evaluate(() => [...document.querySelectorAll('.rx-opt')].map(x => x.textContent.trim().slice(0, 50))); if (shots) { const m = await page.$('.radio-export-menu'); if (m) await m.screenshot({ path: shots + '/export-this-song.png' }); } }
   out.errors = errs.slice(0, 3);
   const checks = [
     [/New pattern/.test(out.newHead || '') && /only shape New/.test(out.newHead || ''), 'Patterns: New pattern heading and hint'],

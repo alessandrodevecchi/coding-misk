@@ -32,6 +32,8 @@ async function exportSong(page, song, file, { timeline = false } = {}) {
     localStorage.setItem('coding-misk-tab', JSON.stringify('componi'));
   }, song);
   await page.reload(); await sleep(4000);
+  // (Export is in Compose's Song view, layouts-and-navigation D13: the view opens for the click)
+  require('./radio-view.cjs').follow(page);
   await page.click('[data-mode="ascolta"]'); await page.click('[data-tab="componi"]'); await sleep(500);
   const t0 = Date.now();
   const tl = timeline ? page.waitForEvent('download', { timeout: 600000, predicate: d => /timeline\.json$/.test(d.suggestedFilename()) }) : null;
