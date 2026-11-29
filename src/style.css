@@ -849,7 +849,7 @@
   .pbar.radio .pb-onair { display: inline-block; }
 }
 /* same height for every key of the bar (the global .stopbtn is taller) */
-.pbar .stopbtn { min-height: 34px; height: 34px; padding: 0 8px; border-radius: var(--r-pill); }
+.pbar .stopbtn { min-height: 0; height: var(--ctl-m); padding: 0 8px; border-radius: var(--r-pill); }
 .pb-mid { display: grid; gap: 2px; min-width: 0; }
 .pb-seek { -webkit-appearance: none; appearance: none; width: 100%; height: 16px; margin: 0; background: transparent; cursor: pointer; }
 /* track and a square knob, like the ruler in Compose (.ruler-knob) */
@@ -2658,12 +2658,26 @@ summary .vt-cs-dot { margin-left: 0; }
 .btn.icon { min-width: var(--ctl-m); }
 .mini { width: var(--ctl-s); height: var(--ctl-s); font-size: 11px; display: inline-flex; align-items: center; justify-content: center; }
 .pb-btn { min-width: var(--ctl-m); height: var(--ctl-m); }
-.pbar .play { min-height: var(--ctl-l); }
+/* Play (and Stop, which was 34 px) as tall as the bar's other keys (36 px; 30 px on a phone, as they are); Play stays
+   wider and keeps its label */
+.pbar .play { min-height: 0; height: var(--ctl-m); box-sizing: border-box; }
+@media (max-width: 640px) { .pbar :is(.play, .stopbtn) { height: 30px; } }
 /* uniform states: hover is the accent border, on is the accent border with a light accent fill */
 :where(.btn, .chip, .pb-btn, .mini):hover:not(:disabled):not([aria-pressed="true"]) { border-color: var(--a1); }
 :where(.btn, .chip)[aria-pressed="true"] { border-color: var(--a1); background: color-mix(in srgb, var(--a1) 14%, transparent); }
 :root[data-ui="hw"] .btn:disabled, :root[data-ui="hw"] .chip:disabled { background: #26262b; color: #a39d92; box-shadow: none; text-shadow: none; }
 :root[data-ui="hw"] .pb-btn:disabled { background: #2c2c31; color: #a39d92; box-shadow: none; }
+/* a button kept focusable for its tooltip but off (aria-disabled: Original song, Last saved version, Original
+   configuration with nothing to undo, ly49): the look of a disabled button in every theme, with a dashed edge and a
+   dimmed icon so it reads as off next to the live ones */
+.btn.btn[aria-disabled="true"] { cursor: default; background: transparent; color: var(--muted); border-color: var(--line); border-style: dashed; box-shadow: none; text-shadow: none; transform: none; }
+.btn.btn[aria-disabled="true"] .ico { opacity: .55; }
+:root[data-ui="hw"] .btn.btn[aria-disabled="true"] { background: #26262b; color: #8f897e; border-color: #3d3d43; }
+:root[data-ui="alu"] .btn.btn[aria-disabled="true"] { background: transparent; color: var(--muted); border-color: var(--line); border-style: dashed; box-shadow: none !important; }
+/* the strip's ↺ next to Save (ly49): icon only, as tall as Save */
+.tr-revert-quick { padding: 7px 9px; }
+.tr-revert-quick[hidden] { display: none; }
+.tr-revert-quick .ico { width: 15px; height: 15px; }
 /* keyboard: skip to the open tab, the page's heading for screen readers */
 .skip { position: absolute; left: 16px; top: -60px; z-index: 100; padding: 8px 14px; border-radius: var(--r-ctl); background: var(--panel); color: var(--ink); border: 2px solid var(--a2); font-weight: 700; text-decoration: none; }
 .skip:focus { top: 8px; }
@@ -2709,6 +2723,13 @@ strong > .ico:first-child, h3 > .ico:first-child { margin-right: .35em; }
 @keyframes ph-eq { 0%, 100% { transform: scaleY(.35); } 50% { transform: scaleY(1); } }
 @media (prefers-reduced-motion: reduce) { .ph-eq i { animation: none; } }
 .ph-eq i { transform-origin: bottom; }
+/* the section's transport (Compose, Radio, Decode): small icon keys and the playing mark in one row that never wraps */
+.ph-ctl { display: inline-flex; flex-wrap: nowrap; align-items: center; gap: 4px; min-width: 0; }
+.ph-key { justify-content: center; width: var(--ctl-m); height: var(--ctl-m); padding: 0; flex: none; }
+.ph-key > .ico { width: var(--ico-m); height: var(--ico-m); }
+.ph-ctl .ph-state { margin-left: 4px; }
+.ph-eq-still i { transform: scaleY(.35); animation: none; }
+:root[data-ui="hw"] .ph-ctl .ph-state.on { color: #ffb347; text-shadow: 0 0 6px rgba(255,154,31,.55); }
 /* where the tabs put it: Compose under its top row, Decode and Playlists in their action rows */
 #sc-here { margin: 4px 0 10px; }
 .pl-head-acts .play-here { gap: 4px 10px; }
@@ -3027,12 +3048,13 @@ body.lay-drag-y, body.lay-drag-y * { cursor: row-resize !important; }
 /* the Soul display in L2 and L3 (D5, src/soul/display.js): the display covers the stage's box and the stage goes to
    size zero (its canvases and captions leave the box, which keeps its size); the bar says the cable is not available */
 .stagewrap[data-soul-in] .stagein > :is(canvas, .say) { display: none; }
-.stagebar .soul-note { flex: none; display: inline-flex; align-items: center; gap: 6px; max-width: 46%; min-width: 0; padding: 3px 8px; border: 1px dashed color-mix(in srgb, var(--a2) 60%, transparent); border-radius: var(--r-ctl); color: var(--a2); font: 11px var(--mono); white-space: nowrap; overflow: hidden; }
+.stagebar .soul-note { flex: none; display: inline-flex; align-items: center; gap: 6px; max-width: 66%; min-width: 0; padding: 3px 8px; border: 1px dashed color-mix(in srgb, var(--a2) 60%, transparent); border-radius: var(--r-ctl); color: var(--a2); font: 11px var(--mono); white-space: nowrap; overflow: hidden; }
 .stagebar .soul-note[hidden] { display: none; }
 .stagebar .soul-note .ico { width: 14px; height: 14px; flex: none; }
 .stagebar .soul-note span { overflow: hidden; text-overflow: ellipsis; }
-.stagebar .soul-note .sn-short, .stagebar:is([data-form="ico"], [data-form="more"]) .soul-note .sn-long { display: none; }
-.stagebar:is([data-form="ico"], [data-form="more"]) .soul-note .sn-short { display: inline; }
+/* the long phrase when the bar has room for it, else the short one (src/layout/stage-bar.js measures, ly22) */
+.stagebar .soul-note .sn-short, .stagebar .soul-note[data-fit="short"] .sn-long { display: none; }
+.stagebar .soul-note[data-fit="short"] .sn-short { display: inline; }
 :root[data-ui="hw"] .stagebar .soul-note { color: #ffb347; border-color: rgba(255,179,71,.5); }
 
 /* ---------- section navigation (layouts-and-navigation D6, D7, src/layout/nav.js) ----------

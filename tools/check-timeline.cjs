@@ -146,13 +146,13 @@ async function shot(page, name) {
     const N = await nar(), G = m.G;
     let g = await ghost(page);
     const inG = N.marks.filter(x => x.at < G).map(x => x.at), written = N.marks.filter(x => x.at >= G).map(x => x.at);
-    check(N.ghost && g && g.last && !g.muteSolo && g.name === 'Narrator' && !g.silent, 'ghost row: the last row, named Narrator, no Mute or Solo, not dimmed', JSON.stringify(g && { last: g.last, name: g.name }));
+    check(N.ghost && g && g.last && !g.muteSolo && g.name === 'Narratore' && !g.silent, 'ghost row: the last row, named Narratore (Italian page), no Mute or Solo, not dimmed', JSON.stringify(g && { last: g.last, name: g.name }));
     check(inG.length > 0 && written.length > 0 && N.marks.every(x => x.track === null), 'ghost row: narrator lines heard on luci-rosse in Live coder, some in the growth and some in the written part (spokenSchedule)', `${N.marks.length} lines, ${inG.length} in the growth`);
     check(g.grow === inG.join(',') && g.growSteps === inG.length, 'ghost growth cell: a tick per narrator line of the growth, at its bar', `${g.growSteps} ticks`);
     check(JSON.stringify(g.secTicks.filter(Boolean).join(',').split(',').filter(Boolean).map(Number)) === JSON.stringify(written) && g.secs.filter(Boolean).every(x => /^❝ \d+$/.test(x)), 'ghost sections: the count of the lines in each written section, at the bars of the schedule', `${g.secs.join('|')}`);
     const w0 = N.marks.find(x => x.at === written[0]), tW = g.tips.find(x => x.includes(`battuta ${written[0] + 1} · «${w0.text}»`));
     check(tW && /Sola lettura/.test(tW), `ghost section tooltip: the section, "battuta ${written[0] + 1}" with its line, read-only`, tW && tW.replace(/\n/g, ' / '));
-    check(new RegExp(`${N.marks.length} frasi`).test(g.nameTip) && /traccia Narrator/.test(g.nameTip), 'ghost name tooltip: how many lines, the track it becomes', g.nameTip.replace(/\n/g, ' / '));
+    check(new RegExp(`${N.marks.length} frasi`).test(g.nameTip) && /traccia Narratore/.test(g.nameTip), 'ghost name tooltip: how many lines, the track it becomes', g.nameTip.replace(/\n/g, ' / '));
     check(aligned(await boxes(page)), 'ghost row: its growth cell and first section aligned with the rows above (sections view)');
     // clicks: the nearest line, no track selected (each cell scrolled into view first: the row sits low on the page)
     const tk0 = (await bars(page)).map.tk;
@@ -399,7 +399,7 @@ async function shot(page, name) {
   await openSong(pp, 'luci-rosse', 'switch');
   b = await boxes(pp);
   check(near(b.grow.w, 96, 2) && aligned(b), 'phone: compact growth 96 px, aligned', `${b.grow && b.grow.w} px`);
-  { const g = await ghost(pp); check(g && g.name === 'Narrator' && g.nameFits && g.last, 'phone: the ghost row\'s name Narrator fits its head, aligned', JSON.stringify(g && { fits: g.nameFits }));
+  { const g = await ghost(pp); check(g && g.name === 'Narratore' && g.nameFits && g.last, 'phone: the ghost row\'s name Narratore fits its head, aligned', JSON.stringify(g && { fits: g.nameFits }));
     const c = await pp.$eval('#arr-grid [data-ghost] .ncell.x-grow', e => { e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(); return { x: r.left + r.width * 0.3, y: r.top + r.height / 2, ticks: e.dataset.ticks.split(',').map(Number) }; });
     await pp.touchscreen.tap(c.x, c.y); await sleep(600);
     check(c.ticks.includes((await bars(pp)).cue), 'phone: a tap on the ghost growth cell goes to a narrator line', `bar ${(await bars(pp)).cue}`); }

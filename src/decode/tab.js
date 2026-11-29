@@ -1080,6 +1080,16 @@ export function createDecodeTab({ root, app }) {
     get paused() { return !!(cur && !playing && cur.paused > 0); },
     // the bar's Stop (play-source D1): stopped and back to the file's start, as the tab's Stop did
     stopToStart() { stop(); if (cur) cur.paused = 0; renderLight(); },
+    // back or forward one bar of the code's grid (the section's transport, play-here): the start of the bar before or
+    // after the one that plays; false without a grid
+    stepBar(dir) {
+      const M = shownModel();
+      if (!cur || !M || !(M.barSeconds > 0)) return false;
+      const bar = Math.max(0, Math.floor(cycleOfFile(M, fileNow()) + 1e-6) + (dir < 0 ? -1 : 1));
+      seek(Math.max(0, Math.min(cur.duration - 0.1, fileOfCycle(M, bar))));
+      return true;
+    },
+    get hasGrid() { const M = shownModel(); return !!(cur && M && M.barSeconds > 0); },
     get title() { return cur ? (cur.artist ? `${cur.title} · ${cur.artist}` : cur.title) : ''; },
     get duration() { return cur ? cur.duration : 0; },
     fileNow,
