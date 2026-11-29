@@ -5,7 +5,7 @@
 // click, sizes per layout, reload without a jump), header (one row, Groove Lab, narrow and phone), bar (stage bar forms),
 // codemenu (the code column's buttons in a menu when the column is narrow, task 3.1), pin (the stage or the band pinned
 // on top, task 5.2), hide (the stage and the code hidden, task 5.2), columns (columns by the tab's width, task 5.3), cap (the stage's
-// pixel cap with a render, task 5.4).
+// pixel cap with a render, task 5.4), decode (the Decode strip and its cards in columns, task 6.1; needs ffmpeg), compose (Compose in four views, group 7).
 // Without --only every part runs except radio-perf.
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
 const fs = require('fs'), path = require('path'), os = require('os'), { execSync } = require('child_process');
@@ -701,6 +701,120 @@ async function cap(browser) {
   }
 }
 
+// decode (task 6.1, D8, D14): with a file open, the strip shows the file, the tempo, "Play this" and "Open in Compose" and
+// sticks under the header while the tab scrolls; the cards go into three columns in L3 at 1440 × 900 and the tracks,
+// the options and the export show without scrolling the page; one column in L1 at 1440; three on a 2560 px L1; no
+// sideways scroll at 390 px; "Another file" opens the library panel under the strip
+async function decode(browser) {
+  const wav = path.join(os.tmpdir(), 'coding-misk-layouts-pulse.wav');
+  if (!fs.existsSync(wav)) execSync(`ffmpeg -v error -y -f lavfi -i "aevalsrc='0.8*sin(2*PI*60*t)*exp(-20*mod(t,0.5))+0.2*sin(2*PI*220*t)':s=44100:d=30" -c:a pcm_s16le "${wav}"`);
+  const geo = page => page.evaluate(() => {
+    const r = s => { const e = document.querySelector(s); if (!e) return null; const b = e.getBoundingClientRect(); return { x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.width), h: Math.round(b.height), b: Math.round(b.bottom), vis: !!(b.width && b.height) }; };
+    const body = document.querySelector('#tab-decode .dc-body');
+    return { strip: r('#dc-strip'), name: (document.querySelector('#dc-strip .dc-fname') || {}).textContent || '', bpm: !!document.querySelector('#dc-strip #dc-bpm'), play: r('#dc-strip .play-here[data-ph="decode"]'), compose: r('#dc-strip #dc-compose'),
+      tracks: r('#dc-tracks'), opts: r('#dc-options'), exp: r('#dc-export-card'), cols: body ? getComputedStyle(body).gridTemplateColumns.split(' ').length : 0, intro: !!document.querySelector('#tab-decode .dc-intro'),
+      pbar: Math.round(document.querySelector('.pbar').getBoundingClientRect().top), hdr: Math.round(document.querySelector('header.bar').getBoundingClientRect().bottom), sx: document.scrollingElement.scrollWidth, iw: innerWidth };
+  });
+  for (const [l, w, h, cols] of [['l3', 1440, 900, 3], ['l1', 1440, 900, 1], ['l2', 1440, 900, 1], ['l1', 2560, 1440, 3], ['l1', 390, 844, 1]]) {
+    const tag = `decode (${l} at ${w})`;
+    const { ctx, page, errors } = await open(browser, { width: w, height: h }, { 'coding-misk-layout': l });
+    await page.click('[data-tab="decode"]'); await sleep(400);
+    await page.setInputFiles('#dc-file', wav);
+    for (let k = 0; k < 80; k++) { await sleep(250); if (await page.evaluate(() => { const s = globalThis.codingMiskDecode.state(); return !!(s.title && !(s.status && s.status.kind === 'busy') && document.querySelector('#dc-bpm')); })) break; }
+    await sleep(400);
+    const G = await geo(page);
+    check(G.strip && G.strip.vis && /pulse/.test(G.name) && G.bpm && G.play && G.play.vis && G.compose && G.compose.vis && !G.intro, `${tag}: the strip shows the file, the tempo, "Play this" and "Open in Compose", no intro`, JSON.stringify({ s: G.strip, n: G.name, bpm: G.bpm, intro: G.intro }));
+    check(G.cols === cols, `${tag}: the cards in ${cols} column${cols > 1 ? 's' : ''}`, `${G.cols}`);
+    check(G.sx <= G.iw, `${tag}: no sideways page scroll`, `${G.sx} > ${G.iw}`);
+    if (l === 'l3' && w === 1440) check(Math.max(G.tracks.b, G.opts.b, G.exp.b) <= G.pbar && G.strip.y >= 0, `${tag}: the tracks, the options and the export show without scrolling the page`, `bottom ${Math.max(G.tracks.b, G.opts.b, G.exp.b)}, player bar at ${G.pbar}`);
+    if (shots && w !== 2560) await page.screenshot({ path: path.join(shots, `decode-${l}-${w}.png`) });
+    if (w > 640) {
+      // the strip sticks under the header while the tab scrolls
+      await page.evaluate(() => window.scrollTo(0, document.scrollingElement.scrollHeight)); await sleep(300);
+      const S = await geo(page);
+      const scrolled = await page.evaluate(() => scrollY);
+      if (scrolled > G.strip.y - G.hdr + 10) check(Math.abs(S.strip.y - S.hdr) <= 2, `${tag}: the strip sticks under the header while the tab scrolls`, `strip ${S.strip.y}, header ${S.hdr}`);
+      await page.evaluate(() => window.scrollTo(0, 0)); await sleep(200);
+      if (w === 1440 && l === 'l1') {
+        await page.click('#dc-another'); await sleep(500);
+        const P = await page.evaluate(() => { const p = document.querySelector('#dcl'), s = document.querySelector('#dc-strip'); if (!p) return null; const a = p.getBoundingClientRect(), b = s.getBoundingClientRect(); return { top: Math.round(a.top), strip: Math.round(b.bottom), h: Math.round(a.height) }; });
+        check(P && P.h > 40 && P.top >= P.strip - 14, `${tag}: "Another file" opens the library panel under the strip`, JSON.stringify(P));
+        if (shots) await page.screenshot({ path: path.join(shots, `decode-${l}-${w}-another.png`) });
+      }
+    }
+    check(!errors.length, `${tag}: no page error`, errors.slice(0, 2).join(' | '));
+    await ctx.close();
+  }
+}
+
+// compose (group 7, D13): the strip in every view; Arrangement first with the timeline and one open track in the tab's
+// first screen; Growth, Voices and Song hold their parts; Save from the strip in another view; New song opens the Song
+// view; the Guide's "Show me" opens the view of its part; the view remembered after a reload; "Every track" on two
+// columns from a 1200 px tab; each layout and the phone without sideways scroll
+async function compose(browser) {
+  const vis = (page, sel) => page.evaluate(s => { const e = document.querySelector(s); if (!e) return false; const r = e.getBoundingClientRect(); return !!(r.width && r.height) && !e.closest('[hidden]'); }, sel);
+  const view = page => page.evaluate(() => globalThis.codingMiskComposeViews && globalThis.codingMiskComposeViews.view);
+  for (const [l, w, h] of [['l1', 1440, 900], ['l2', 1440, 900], ['l3', 1440, 900], ['l1', 390, 844]]) {
+    const tag = `compose (${l} at ${w})`;
+    const { ctx, page, errors } = await open(browser, { width: w, height: h }, { 'coding-misk-layout': l });
+    await page.click('[data-tab="componi"]'); await sleep(600);
+    const S = await page.evaluate(() => { const ids = ['#track-pick', '#track-title', '#tr-save', '#sc-here', '#tr-new']; const st = document.querySelector('#cp-strip'); return { all: ids.every(i => st.contains(document.querySelector(i))), views: [...document.querySelectorAll('#cp-nav .snav-item')].map(b => b.dataset.view), form: document.querySelector('#cp-nav').dataset.form, sx: document.scrollingElement.scrollWidth, iw: innerWidth }; });
+    check(S.all && S.views.join() === 'arrangement,growth,voices,song', `${tag}: the strip holds the song picker, the title, Save, New song and "Play this"; four views in order`, JSON.stringify(S));
+    check(await view(page) === 'arrangement' && await vis(page, '#arr-grid') && await vis(page, '#track-panel') && !(await vis(page, '#live-style')) && !(await vis(page, '#live-narrator')), `${tag}: Arrangement first, the timeline and the track panel, no growth or voice control`);
+    check(S.sx <= S.iw, `${tag}: no sideways page scroll`, `${S.sx} > ${S.iw}`);
+    check(S.form === (w <= 640 ? 'tabs' : l === 'l3' ? 'index' : 'tabs'), `${tag}: the navigation is ${w <= 640 || l !== 'l3' ? 'tabs' : 'the index (a 1408 px tab)'}`, S.form);
+    if (l === 'l1' && w === 1440) {
+      // the first screen of the tab: the strip at the top, the timeline and the open track's head in view
+      await page.evaluate(() => { const s = document.querySelector('#cp-strip'); window.scrollTo(0, s.getBoundingClientRect().top + scrollY - document.querySelector('header.bar').offsetHeight); }); await sleep(300);
+      const F = await page.evaluate(() => { const g = document.querySelector('#arr-grid').getBoundingClientRect(), tp = document.querySelector('#track-panel').getBoundingClientRect(), pb = document.querySelector('.pbar').getBoundingClientRect().top; return { grid: Math.round(g.top), tp: Math.round(tp.top), pb: Math.round(pb), hosts: document.querySelectorAll('#track-panel .tp-host').length }; });
+      check(F.grid < F.pb && F.tp + 60 < F.pb, `${tag}: the timeline and one open track in the tab's first screen`, JSON.stringify(F));
+      check(F.hosts === 1 && await page.getAttribute('#track-panel [data-view="one"]', 'aria-pressed') === 'true', `${tag}: one track open (the selected track) on the first visit`, `${F.hosts}`);
+      if (shots) await page.screenshot({ path: path.join(shots, 'compose-l1-arrangement.png') });
+      // Growth: the options, not the timeline; Save in the strip saves a change made there
+      await page.click('#cp-nav .snav-item[data-view="growth"]'); await sleep(300);
+      check(await vis(page, '#live-style-wrap') && await vis(page, '#live-toggle') && !(await vis(page, '#arr-grid')), `${tag}: Growth shows the growth options and the Live build switch, not the timeline`);
+      // (a growth option is a configuration trial, not an unsaved change: the title marks the song changed)
+      const before = await page.$eval('#live-comments', e => e.value);
+      await page.selectOption('#live-comments', before === 'none' ? 'all' : 'none'); await page.fill('#track-title', 'Layout check'); await sleep(300);
+      const dirty = await page.textContent('#dirty');
+      await page.click('#tr-save'); await sleep(500);
+      check(!!dirty && !(await page.textContent('#dirty')) && await view(page) === 'growth', `${tag}: a change in Growth saved from the strip, the view kept`, `dirty "${dirty}"`);
+      if (shots) await page.screenshot({ path: path.join(shots, 'compose-l1-growth.png') });
+      await page.click('#cp-nav .snav-item[data-view="voices"]'); await sleep(300);
+      check(await vis(page, '#live-voices') && await vis(page, '#live-narrator') && !(await vis(page, '#live-style')), `${tag}: Voices holds the voice blocks and the narrator`);
+      await page.click('#cp-nav .snav-item[data-view="song"]'); await sleep(300);
+      check(await vis(page, '#tr-saveas') && await vis(page, '#tr-radio') && await vis(page, '#tr-del') && await vis(page, '#cfg-reset') && await vis(page, '#tr-export'), `${tag}: Song holds Save as, Export, Continue in radio, Delete and the original configuration`);
+      // New song from Arrangement: the Song view with the panel open
+      await page.click('#cp-nav .snav-item[data-view="arrangement"]'); await sleep(300);
+      await page.click('#tr-new'); await sleep(400);
+      check(await view(page) === 'song' && await vis(page, '#new-song'), `${tag}: New song in the strip opens the Song view with the panel`);
+      await page.click('#tr-new'); await sleep(200);
+      // the view remembered after a reload
+      await page.click('#cp-nav .snav-item[data-view="voices"]'); await sleep(200);
+      await page.reload(); await page.waitForFunction(() => document.documentElement.dataset.ready === '1', null, { timeout: 20000 }); await sleep(600);
+      await page.click('[data-tab="componi"]'); await sleep(400);
+      check(await view(page) === 'voices', `${tag}: the last view remembered after a reload`, await view(page));
+      // the Guide's "Show me" on the growth shapes: Compose on Growth
+      await page.click('[data-tab="componi"]');
+      await page.evaluate(() => { const b = document.querySelector('.mode-btn[data-mode="lab"]'); if (b) b.click(); }); await sleep(300);
+      await page.click('[data-tab="guida"]').catch(() => {}); await sleep(1500);
+      const g = await page.$('[data-g-show="growth-shapes"]');
+      if (g) { await g.click(); await sleep(800); check(await view(page) === 'growth' && !(await page.evaluate(() => document.getElementById('tab-componi').hidden)), `${tag}: "Show me" on the growth shapes opens Compose on Growth`, await view(page)); }
+      else check(false, `${tag}: the Guide's growth shapes card has "Show me"`);
+    }
+    if (l === 'l3') {
+      await page.click('#track-panel [data-view="full"]'); await sleep(500);
+      const C = await page.evaluate(() => { const hs = [...document.querySelectorAll('#track-panel .tp-host')].map(x => Math.round(x.getBoundingClientRect().left)); return { n: hs.length, cols: new Set(hs).size }; });
+      check(C.n < 2 || C.cols === 2, `${tag}: every track of the section on two columns`, JSON.stringify(C));
+      if (shots) await page.screenshot({ path: path.join(shots, 'compose-l3-every-track.png') });
+      await page.click('#track-panel [data-view="one"]'); await sleep(300);
+    }
+    if (shots && !(l === 'l1' && w === 1440) && l !== 'l3') await page.screenshot({ path: path.join(shots, `compose-${l}-${w}.png`) });
+    check(!errors.length, `${tag}: no page error`, errors.slice(0, 2).join(' | '));
+    await ctx.close();
+  }
+}
+
 (async () => {
   const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--autoplay-policy=no-user-gesture-required'] });
   console.log(`load average ${load().join(' ')}`);
@@ -715,6 +829,8 @@ async function cap(browser) {
     if (want('hide')) await hide(browser);
     if (want('columns')) await columns(browser);
     if (want('cap')) await cap(browser);
+    if (want('decode')) await decode(browser);
+    if (want('compose')) await compose(browser);
     if (want('radio-perf')) await radioPerf(browser);
   } catch (e) { check(false, 'the run finished', e.stack || e.message); }
   await browser.close();

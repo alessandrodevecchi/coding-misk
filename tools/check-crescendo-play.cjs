@@ -2,6 +2,7 @@
 // and grows without evaluation errors, seeking into the growth, hand takeover and resume, a song that declares
 // its build style. Usage: PLAYWRIGHT_CORE=... node tools/check-crescendo-play.cjs   (dev server on :5173)
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+const { follow } = require('./radio-view.cjs'); // Compose's views (layouts-and-navigation D13)
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let failed = 0;
 const check = (ok, name, extra = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'}  ${name}${extra ? ` (${extra})` : ''}`); if (!ok) failed++; };
@@ -10,6 +11,7 @@ const SONGS = ['ferro', 'cavo-scoperto'];
 (async () => {
   const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--autoplay-policy=no-user-gesture-required'] });
   const page = await (await browser.newContext({ viewport: { width: 1440, height: 1000 } })).newPage();
+  follow(page);
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   const st = () => page.evaluate(() => {

@@ -10,12 +10,13 @@ export const SECTION_VIEWS = {
   compose: ['arrangement', 'growth', 'voices', 'song'],
   decode: ['main'],
 };
-// the registry: [id, section, default view], the default order is the order here (the map in design.md)
+// the registry: [id, section, default view], the default order is the order here (the map in design.md; Compose's
+// open track right under the timeline, so both show in the tab's first screen: compose-views "First visit")
 const ROWS = [
   ['radio.curve', 'radio', 'console'], ['radio.console', 'radio', 'console'],
   ['radio.now', 'radio', 'program'], ['radio.compilation', 'radio', 'program'], ['radio.next', 'radio', 'program'], ['radio.how', 'radio', 'program'], ['radio.voices', 'radio', 'program'], ['radio.custom', 'radio', 'program'], ['radio.seed', 'radio', 'program'],
   ['radio.history', 'radio', 'history'],
-  ['compose.timeline', 'compose', 'arrangement'], ['compose.section', 'compose', 'arrangement'], ['compose.track', 'compose', 'arrangement'],
+  ['compose.timeline', 'compose', 'arrangement'], ['compose.track', 'compose', 'arrangement'], ['compose.section', 'compose', 'arrangement'],
   ['compose.growth', 'compose', 'growth'],
   ['compose.voices', 'compose', 'voices'],
   ['compose.song', 'compose', 'song'], ['compose.new-song', 'compose', 'song'],

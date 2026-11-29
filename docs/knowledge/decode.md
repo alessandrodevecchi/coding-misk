@@ -13,6 +13,8 @@ The Decode tab plays a track of the user's and writes its code while it plays (L
 
 The library around it (decode-library) is the "Another file" panel: "Choose a file…", the recent tracks and the files of the user's folders in one compact list, Autoplay, Previous and Next on the player bar, and mixtapes. The same list shows under the drop area of the empty tab.
 
+The tab has no views (layouts-and-navigation D7, D14: about 950 px with a file open, parts used together). With a file open, a strip on top (`#dc-strip`, `.sec-strip`, sticky under the header and a pinned stage, static on a phone) holds the file and "Another file" (the library panel opens under it), the tempo with ½×, 2×, Tap and the key (`#dc-tempo-box`), the Guide's "?", "Play this" with the time and "Open in Compose"; the tab's intro shows only while no file is open. Below it the three cards (the track's settings `#dc-drop`, the tracks, the export) go into two columns from a 900 px tab and three from 1200 px (a container query on `#tab-decode`), so an open file fits one screen in L3 at 1440 × 900 (`check-layouts --only decode`).
+
 ## How it connects
 
 - **The decode store** (`src/decode/store.js`, IndexedDB `coding-misk-decodes`, version 2): one record per file fingerprint, and a light index entry next to it (`index` store: name, title, mark, analysis version, where the file came from, last use). The lists, the marks, the order by recent, the cap and the backup's default read only the index. A record is read when its track opens, when Autoplay prepares it, or for the backup. Record and entry are written and deleted in one transaction; the index is rebuilt in the background when the two stores differ.

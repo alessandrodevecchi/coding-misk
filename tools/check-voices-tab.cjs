@@ -15,6 +15,7 @@
 // Usage: PLAYWRIGHT_CORE=... [PORT=5173] node tools/check-voices-tab.cjs [shots-dir] [--grid]
 //   (dev server on PORT, default 5173, with the voice helper: macOS `say` and ffmpeg; samples in public/samples)
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+const { follow } = require('./radio-view.cjs'); // Compose's views (layouts-and-navigation D13)
 const fs = require('node:fs'), path = require('node:path');
 const PORT = process.env.PORT || 5173, URL = `http://localhost:${PORT}/`;
 const shots = process.argv[2] && !process.argv[2].startsWith('--') ? process.argv[2] : null;
@@ -143,6 +144,7 @@ async function gridChecks(page) {
 (async () => {
   const browser = await launch();
   const page = await browser.newPage({ viewport: { width: 1300, height: 900 } });
+  follow(page);
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   if (GRID_ONLY) { await gridChecks(page); check(!errors.length, 'no page errors', errors.slice(0, 3).join(' | ')); await browser.close(); console.log(failed ? `\n${failed} failed` : '\nall passed'); process.exit(failed ? 1 : 0); }

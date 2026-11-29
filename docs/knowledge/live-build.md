@@ -11,6 +11,8 @@ checks: [npm run check:crescendo, npm run check:live-code, npm run check:typing,
 
 A live build is a song that builds itself while it plays. It starts from silence. Each change is typed into the code panel during the bar before it, and sounds on its bar.
 
+In Compose the Live build switch and every growth option (profile, style, growth, duration, shape, code view, generation, comments, names, functions, options) are in the Growth view (layouts-and-navigation D13, [songs.md](songs.md)); the voice blocks went to the Voices view.
+
 The changes are steps: a list of timed actions in the song's `build` field. A step can also carry a short comment, shown on the stage and spoken by the narrator.
 
 ## How it connects

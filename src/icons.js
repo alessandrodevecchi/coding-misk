@@ -195,5 +195,12 @@ export const RADIO_ICONS = {
   program: line20('M3 4.5h10M3 9h10M3 13.5h5M11.5 11.5l5 2.8-5 2.8z', 'ico-radio-program'),
   history: line20('M3.6 10a6.4 6.4 0 1 0 1.9-4.6M3.3 3.4v3.2h3.2M10 6.6V10l2.6 1.8', 'ico-radio-history'),
 };
+// Compose's four views (layouts-and-navigation D13): the timeline's lanes, a growing curve, a voice, the song's page
+export const COMPOSE_ICONS = {
+  arrangement: line20('M3 5h7M12 5h5M3 10h3M8 10h9M3 15h10M15 15h2', 'ico-cp-arrangement'),
+  growth: line20('M3 16.5h14M4 15c3 0 4-3 6-6s4-5 6-5M13 4h3v3', 'ico-cp-growth'),
+  voices: line20('M8 3.5a2 2 0 0 1 4 0v6a2 2 0 0 1-4 0zM5 9a5 5 0 0 0 10 0M10 14v3M7 17h6', 'ico-cp-voices'),
+  song: line20('M5 2.5h7l3 3v12H5zM12 2.5v3h3M8 9.5h4M8 12.5h4M8 15h2.5', 'ico-cp-song'),
+};
 // the phone row's "All" key: the whole list
 export const NAV_ALL = line20('M4 5h12M4 10h12M4 15h12', 'ico-nav-all');

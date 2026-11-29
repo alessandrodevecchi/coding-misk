@@ -7,6 +7,7 @@
 // applying by itself (after a second, or on Enter), «New sound» taking the highest number plus one, Undo of a chip
 // click, the chips after a reload and the cap of 12. Usage: PLAYWRIGHT_CORE=... PORT=5173 node tools/check-sound-dice.cjs [shots-dir]   (dev server on PORT)
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+const { follow } = require('./radio-view.cjs'); // Compose's views (layouts-and-navigation D13)
 const fs = require('node:fs'), path = require('node:path');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const PORT = process.env.PORT || 5173;
@@ -20,6 +21,7 @@ const SAFE = { kick: { decay: [0.15, 0.8], tune: [-3, 2], drive: [0, 0.6], cutof
 (async () => {
   const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--autoplay-policy=no-user-gesture-required'] });
   const page = await (await browser.newContext({ viewport: { width: 1400, height: 1000 } })).newPage();
+  follow(page);
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   page.on('dialog', d => d.accept().catch(() => {}));

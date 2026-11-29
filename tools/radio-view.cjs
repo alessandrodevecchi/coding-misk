@@ -4,6 +4,8 @@
 // $eval, …) open the view that holds the selector's element for the call, then bring back the view the page was on
 // (most checks read the Console inside evaluate()); a selector outside the Radio's views is left alone.
 // radioView(page, id) opens a view by hand (for checks that query the page inside evaluate()).
+// Compose's four views (D13) work the same way: a selector inside a hidden Compose view (Arrangement, Growth, Voices,
+// Song) opens that view for the call, then the view the page was on comes back; composeView(page, id) opens one by hand.
 const METHODS = ['click', 'dblclick', 'tap', 'fill', 'type', 'press', 'check', 'uncheck', 'selectOption', 'hover', 'focus', 'dispatchEvent', 'setInputFiles',
   'isVisible', 'isHidden', 'isEnabled', 'isDisabled', 'isChecked', 'innerText', 'innerHTML', 'textContent', 'inputValue', 'getAttribute',
   '$eval', '$$eval', '$', '$$', 'waitForSelector'];
@@ -15,6 +17,8 @@ function openOf(sel) {
     let el = q(sel);
     if (!el && !sel.includes(',')) { const parts = sel.trim().split(/\s+/); for (let k = parts.length - 1; k > 0 && !el; k--) el = q(parts.slice(0, k).join(' ')); }
     const v = el && el.closest('[data-radio-view]'), r = globalThis.codingMiskRadio;
+    const cv = el && el.closest('[data-cp-view]'), c = globalThis.codingMiskComposeViews;
+    if (cv && cv.hidden && c) { const was = `cp:${c.view}`; c.show(cv.dataset.cpView, { scroll: false }); return was; }
     // a part of the strip's "More" menu (Export, Record) while the menu is closed: opened for the call
     const more = el && el.closest('#radio-more');
     if (more && getComputedStyle(more).display === 'none') { const b = document.getElementById('radio-more-btn'); if (b) b.click(); return 'more'; }
@@ -31,6 +35,12 @@ function openOf(sel) {
   } catch (e) { /* not a CSS selector */ }
   return null;
 }
+// in the page: the view the page was on before openOf, back
+function restore(v) {
+  if (v === 'more') { const m = document.getElementById('radio-more'); if (m && m.classList.contains('open')) document.getElementById('radio-more-btn').click(); }
+  else if (typeof v === 'string' && v.startsWith('cp:')) { if (globalThis.codingMiskComposeViews) globalThis.codingMiskComposeViews.show(v.slice(3), { scroll: false }); }
+  else if (globalThis.codingMiskRadio) globalThis.codingMiskRadio.view(v);
+}
 function follow(page) {
   if (page.__radioViews) return page;
   page.__radioViews = true;
@@ -43,7 +53,7 @@ function follow(page) {
         if (was) {
           await new Promise(r => setTimeout(r, 120));
           // the view the page was on comes back after the call (most checks read the Console with evaluate())
-          try { return await orig.call(page, sel, ...rest); } finally { await page.evaluate(v => { if (v === 'more') { const m = document.getElementById('radio-more'); if (m && m.classList.contains('open')) document.getElementById('radio-more-btn').click(); } else if (globalThis.codingMiskRadio) globalThis.codingMiskRadio.view(v); }, was).catch(() => {}); }
+          try { return await orig.call(page, sel, ...rest); } finally { await page.evaluate(restore, was).catch(() => {}); }
         }
       }
       return orig.call(page, sel, ...rest);
@@ -63,7 +73,7 @@ function follow(page) {
           const was = await page.evaluate(openOf, sel).catch(() => null);
           if (!was) return v.apply(target, args);
           await new Promise(r => setTimeout(r, 120));
-          try { return await v.apply(target, args); } finally { await page.evaluate(w => { if (w === 'more') { const m = document.getElementById('radio-more'); if (m && m.classList.contains('open')) document.getElementById('radio-more-btn').click(); } else if (globalThis.codingMiskRadio) globalThis.codingMiskRadio.view(w); }, was).catch(() => {}); }
+          try { return await v.apply(target, args); } finally { await page.evaluate(restore, was).catch(() => {}); }
         };
       } });
     };
@@ -74,4 +84,8 @@ async function radioView(page, id) {
   await page.evaluate(v => globalThis.codingMiskRadio && globalThis.codingMiskRadio.view(v), id);
   await new Promise(r => setTimeout(r, 150));
 }
-module.exports = { follow, radioView };
+async function composeView(page, id) {
+  await page.evaluate(v => globalThis.codingMiskComposeViews && globalThis.codingMiskComposeViews.show(v, { scroll: false }), id);
+  await new Promise(r => setTimeout(r, 150));
+}
+module.exports = { follow, radioView, composeView };
