@@ -336,6 +336,7 @@
 /* ---------- phase C (theme-alu D11): coloured knobs. The rack's compact row and the radio's four knobs carry
    data-alu-knob on their range and data-kc (1-4, 0 neutral) on their control; src/hardware.js adds the .aknob ---------- */
 :root[data-ui="alu"] [data-kc] { --kcap: #3d3d3a; --kptr: #f0f0ea; --knum: var(--ink); }
+:root[data-ui="alu"][data-alu="dark"] [data-kc="0"] { --kcap: #8f8f89; --kptr: #111110; }
 :root[data-ui="alu"] [data-kc="1"] { --kcap: var(--alu-e1); --kptr: #fff; --knum: var(--s1); }
 :root[data-ui="alu"] [data-kc="2"] { --kcap: var(--alu-e2); --kptr: #fff; --knum: var(--s2); }
 :root[data-ui="alu"] [data-kc="3"] { --kcap: var(--alu-e3); --kptr: #111110; --knum: var(--s3); }
