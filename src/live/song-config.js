@@ -94,3 +94,11 @@ export function setDuration(cfg, v) {
   const { durationTarget: _, ...rest } = c;
   return { ...rest, options: cleanOverrides({ ...rest.options, duration: v }, PROFILES[rest.profile]) };
 }
+// the configuration of a song opened from the radio with the controls it had on air (playlist-open-in-compose,
+// owner decision 5): a Custom profile, or a song 0's Compose controls (resolveProfile's result: { id, ...controls }),
+// as the profile it starts from and the controls that differ from it, the Live build on (the radio builds every song)
+export function configFromControls(C) {
+  if (!C || typeof C !== 'object') return null;
+  const profile = PROFILES[C.id] ? C.id : C.build === 'crescendo' ? (C.growth === 'natural' ? 'switch' : 'crescendo') : 'classic';
+  return compactConfig({ profile, live: true, options: cleanOverrides(C, PROFILES[profile], { live: true }) });
+}

@@ -1,8 +1,15 @@
 // Checks for playlists (#36): store, migration of the old favourites, play queue, export and import, versions of saved
-// sessions with grown songs (radio-profiles D11). No browser.
+// sessions with grown songs (radio-profiles D11), the song a session opens in Compose (written copy, only its growth,
+// Custom controls as configuration). No browser.
 //   npm run check:playlists      exit 1 when any check fails
 import { createPlaylistStore, createQueue, shuffled, exportPlaylist, importPlaylist, freeName, FAV_ID, PLAYLISTS_KEY, OLD_FAV_KEY, isSession, sessionVersions, sessionOutdated } from '../src/library/playlists.js';
 import { stream } from '../src/endless/random.js';
+import { sessionItems, GROWTH_ON_AIR } from '../src/endless/items.js';
+import { validateRecipe, recipeOrder } from '../src/endless/recipe.js';
+import { customControls } from '../src/endless/profile.js';
+import { configFromControls, controlsOf } from '../src/live/song-config.js';
+import { resolveProfile } from '../src/live/profiles.js';
+import { loadStyles } from './styles-dir.mjs';
 
 const assert = (ok, msg) => { if (!ok) throw new Error(msg); };
 const memory = (init = {}) => { const m = { ...init }; return { m, get: (k, d) => (m[k] === undefined || m[k] === null ? d : JSON.parse(JSON.stringify(m[k]))), set: (k, v) => { m[k] = v === null ? undefined : JSON.parse(JSON.stringify(v)); } }; };
@@ -155,6 +162,39 @@ const CHECKS = {
     const clash = importPlaylist(file, id => (id === 'u-1' ? { ...mine, title: 'Other' } : null), id => `${id}-2`);
     assert(clash.add[0].id === 'u-1-2' && clash.songs.join() === 'kellerlicht,u-1-2', 'clash gets a new id');
     assert(importPlaylist({ songs: [] }, () => null, x => x).error, 'wrong format rejected');
+  },
+  // playlist-open-in-compose: a session song opens as the director wrote it (D2), a Custom one with its controls (owner
+  // decision 5)
+  'open in Compose: grown session songs carry the song as written'() {
+    const RECIPES = loadStyles().filter(r => !validateRecipe(r).errors.length).sort((a, b) => recipeOrder(a.id).localeCompare(recipeOrder(b.id)));
+    for (const profile of ['crescendo', 'switch', 'classic']) {
+      const items = sessionItems(RECIPES, { seed: `open-${profile}`, options: { styles: ['berlin-techno'], profile }, changes: [], growth: GROWTH_ON_AIR }, 2);
+      for (const x of items) {
+        if (profile === 'classic') { assert(!x.song.onAir && !x.plain, 'a Classic song has no plain copy'); continue; }
+        assert(x.song.onAir && x.song.onAir.profile === profile, `${profile}: the song grew on air`);
+        assert(x.plain && !x.plain.onAir && x.plain.title === x.song.title, `${profile}: plain is the written song with the same title`);
+        const bars = s => s.sections.reduce((a, y) => a + y.bars, 0);
+        assert(bars(x.plain) <= bars(x.song), `${profile}: the written song is not longer than the grown one`);
+      }
+      const again = sessionItems(RECIPES, { seed: `open-${profile}`, options: { styles: ['berlin-techno'], profile }, changes: [], growth: GROWTH_ON_AIR }, 2);
+      assert(JSON.stringify(again.map(x => x.plain || null)) === JSON.stringify(items.map(x => x.plain || null)), `${profile}: the same session gives the same song to open`);
+      // growing only the song to open gives it exactly as the whole session does (with steering on it too)
+      const steered = { seed: `open-${profile}`, options: { styles: ['berlin-techno'], profile }, changes: [], growth: GROWTH_ON_AIR, steering: [{ song: 1, kind: 'energy-up', at: 16 }, { song: 1, kind: 'mute', track: 'bass', at: 20 }] };
+      const all = sessionItems(RECIPES, steered, 2), one = sessionItems(RECIPES, steered, 2, null, { only: 1 });
+      assert(JSON.stringify(one[1]) === JSON.stringify(all[1]), `${profile}: only the chosen song grown, the same song`);
+      assert(!one[0].song.onAir && !one[0].plain, `${profile}: the songs before it are not grown`);
+    }
+  },
+  'open in Compose: Custom controls become the song configuration'() {
+    const cases = [{ base: 'crescendo', controls: { growth: 'natural' } }, { base: 'switch', controls: {} }, { base: 'classic', controls: {} }, { base: 'switch', controls: { duration: 'free' } }];
+    for (const c of cases) {
+      const C = customControls(c), cfg = configFromControls(C), back = controlsOf(cfg);
+      assert(cfg && cfg.profile === c.base && cfg.live === true, `config profile for ${JSON.stringify(c)}: ${JSON.stringify(cfg)}`);
+      for (const k of ['build', 'growth', 'duration', 'typing', 'view']) assert(back[k] === C[k], `${k} kept for ${JSON.stringify(c)}: ${back[k]} vs ${C[k]}`);
+    }
+    const lead = resolveProfile('switch', { typing: 'off' });
+    assert(configFromControls(lead).profile === 'switch', 'a song 0 keeps its Compose profile');
+    assert(configFromControls(null) === null, 'no controls, no configuration');
   },
   'free names': () => {
     assert(freeName('A', ['A', 'A 2']) === 'A 3' && freeName(' ', []) === 'Playlist', 'free name');
