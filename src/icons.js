@@ -202,5 +202,7 @@ export const COMPOSE_ICONS = {
   voices: line20('M8 3.5a2 2 0 0 1 4 0v6a2 2 0 0 1-4 0zM5 9a5 5 0 0 0 10 0M10 14v3M7 17h6', 'ico-cp-voices'),
   song: line20('M5 2.5h7l3 3v12H5zM12 2.5v3h3M8 9.5h4M8 12.5h4M8 15h2.5', 'ico-cp-song'),
 };
+// the section's help (ui-polish-help-voices-complexity D1): a question mark in a circle, at the end of the navigation
+export const HELP_Q = line20('M10 2.8a7.2 7.2 0 1 1 0 14.4 7.2 7.2 0 0 1 0-14.4zM7.9 7.8a2.2 2.2 0 1 1 3 2c-.6.3-.9.8-.9 1.4v.6M10 14.2v.3', 'ico-help');
 // the phone row's "All" key: the whole list
 export const NAV_ALL = line20('M4 5h12M4 10h12M4 15h12', 'ico-nav-all');

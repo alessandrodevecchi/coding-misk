@@ -35,8 +35,15 @@ const MODES = { ascolta: ['componi', 'brani', 'decode', 'playlist', 'radio'], la
   for (const tab of Object.keys(LAZY)) check(asked(tab) === 0, `no ${tab} chunk at startup`);
   const start = await page.evaluate(() => ({ cards: document.querySelectorAll('#guide .g-card').length, lessons: document.querySelectorAll('#lessons > *').length, refs: document.querySelectorAll('#refs > *').length }));
   check(!start.cards && !start.lessons && !start.refs, 'no Guide card, lesson or reference built at startup', JSON.stringify(start));
-  const helpAtStart = await page.$$eval('.g-help', l => l.length);
-  check(helpAtStart > 0, 'the "?" buttons are there before the Guide loads', `${helpAtStart}`);
+  const helpAtStart = await page.$$eval('.g-help, .snav-help', l => l.length);
+  check(helpAtStart > 0, 'the help buttons are there before the Guide loads', `${helpAtStart}`);
+  // a tab's help (ui-polish-help-voices-complexity D1): the icon at the end of its navigation (Radio, Compose, the
+  // Groove Lab), or the "?" in its intro or strip (Songs, Playlists, Decode)
+  const hasHelp = tab => page.evaluate(id => {
+    const nav = { radio: '#radio-nav', componi: '#cp-nav' }[id] || (document.getElementById('lab-nav').hidden ? null : '#lab-nav');
+    const b = (nav && document.querySelector(`${nav} .snav-help`)) || document.querySelector(`#tab-${id} .g-help`);
+    return !!b && !!b.offsetParent;
+  }, tab);
 
   const filled = tab => page.evaluate(id => {
     const sec = document.getElementById('tab-' + id);
@@ -50,8 +57,7 @@ const MODES = { ascolta: ['componi', 'brani', 'decode', 'playlist', 'radio'], la
       let ok = false;
       while (Date.now() - t0 < 4000) { if (await filled(tab)) { ok = true; break; } await sleep(25); }
       check(ok, `${tab} shows its contents on the first click`, ok ? `${Date.now() - t0} ms` : 'empty after 4 s');
-      const help = await page.$(`#tab-${tab} .g-help`);
-      if (tab !== 'guida') check(!!help, `${tab} has a "?"`);
+      if (tab !== 'guida') check(await hasHelp(tab), `${tab} has its help button`);
       if (LAZY[tab]) check(asked(tab) === 1, `${tab} chunk asked once, on open`, `${asked(tab)}`);
     }
   }
@@ -65,11 +71,12 @@ const MODES = { ascolta: ['componi', 'brani', 'decode', 'playlist', 'radio'], la
     check(asked('impostazioni') === 1, 'Settings chunk asked once, on open', `${asked('impostazioni')}`);
     await page.click('#open-settings'); await sleep(200);
   }
-  // "?" of the Radio opens the Guide on its card
+  // the Radio's help opens its popover, whose "Open in the Guide" opens the Guide on its card
   await page.click('.mode-btn[data-mode="ascolta"]'); await page.click('.tab[data-tab="radio"]'); await sleep(200);
-  await page.click('#tab-radio .g-help'); await sleep(1200);
+  await page.click('#radio-nav .snav-help'); await sleep(900);
+  await page.click('#help-pop [data-hp-guide]'); await sleep(1200);
   const g = await page.evaluate(() => ({ shown: !document.getElementById('tab-guida').hidden, flash: !!document.querySelector('#g-radio.g-flash'), cards: document.querySelectorAll('#guide .g-card').length }));
-  check(g.shown && g.flash && g.cards > 30, '"?" of the Radio opens the Guide on the Radio card', JSON.stringify(g));
+  check(g.shown && g.flash && g.cards > 30, 'the Radio\'s help → Open in the Guide opens the Guide on the Radio card', JSON.stringify(g));
   // a language change rebuilds the Guide already built
   const label = () => page.$eval('#g-radio dt', el => el.textContent);
   await pickLang(page, 'it'); await sleep(400);

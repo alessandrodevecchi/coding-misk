@@ -115,6 +115,8 @@ const SCENES = [
   { id: 'brani', tab: 'brani' },
   { id: 'playlist', tab: 'playlist' },
   { id: 'radio', tab: 'radio' },
+  // the section's help popover (ui-polish-help-voices-complexity D2)
+  { id: 'radio-aiuto', tab: 'radio', go: async p => { await p.click('#radio-nav .snav-help'); await sleep(900); } },
   { id: 'artisti', tab: 'artisti' },
   { id: 'stili', tab: 'stili' },
   { id: 'generi', tab: 'generi' },

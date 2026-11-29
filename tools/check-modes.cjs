@@ -98,12 +98,15 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
   await page.click('#g-radio [data-g-show]'); await sleep(500);
   check((await pressed()) === 'ascolta' && await page.isVisible('#tab-radio') && await page.$eval('#tab-radio .radio-onair', el => el.classList.contains('g-flash')), '"Show me" opens the Radio and flashes its Play this');
   await sleep(2200);
-  const help = await page.$('#tab-radio .g-help');
-  check(!!help, 'the Radio tab has a "?"');
-  if (help) { await help.click(); await sleep(500); check((await pressed()) === 'lab' && await page.isVisible('#tab-guida') && await page.$eval('#g-radio', el => el.classList.contains('g-flash')), '"?" opens the Guide on the Radio card'); }
+  // the help (ui-polish-help-voices-complexity D1, D2): the Radio's icon opens its popover, "Open in the Guide" the
+  // Guide on the Radio card; every tab has its help button (the navigation's icon, or the "?" of its intro or strip)
+  const help = await page.$('#radio-nav .snav-help');
+  check(!!help, 'the Radio has its help icon');
+  if (help) { await help.click(); await sleep(700); await page.click('#help-pop [data-hp-guide]'); await sleep(600); check((await pressed()) === 'lab' && await page.isVisible('#tab-guida') && await page.$eval('#g-radio', el => el.classList.contains('g-flash')), 'the help\'s "Open in the Guide" opens the Guide on the Radio card'); }
   for (const tb of ['componi', 'brani', 'decode', 'playlist', 'artisti', 'stili', 'generi', 'suoni', 'pattern', 'lezioni', 'riferimenti']) {
     await page.click(`[data-mode="${['componi', 'brani', 'decode', 'playlist'].includes(tb) ? 'ascolta' : 'lab'}"]`); await page.click(`[data-tab="${tb}"]`); await sleep(250);
-    if (!(await page.$(`#tab-${tb} .g-help`))) check(false, `the ${tb} tab has a "?"`);
+    const ok = await page.evaluate(id => { const nav = id === 'componi' ? '#cp-nav' : document.getElementById('lab-nav').hidden ? null : '#lab-nav'; const b = (nav && document.querySelector(`${nav} .snav-help`)) || document.querySelector(`#tab-${id} .g-help`); return !!b && !!b.offsetParent; }, tb);
+    if (!ok) check(false, `the ${tb} tab has its help button`);
   }
   // Italian names (the English strings had slipped into the Italian ones)
   await pickLang(page, 'it'); await sleep(400);

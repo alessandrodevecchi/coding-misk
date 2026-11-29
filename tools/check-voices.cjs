@@ -309,6 +309,24 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
   await page.click('[data-rvoice-switch="track"]'); await sleep(400);
   r = await rg();
   check(r.nar === 'true' && r.track === 'true' && r.talk === 0.7 && r.presence === 'always', 'switches on again: the same values');
+  // the collapsible head (ui-polish-help-voices-complexity D3, D4): open the first time, closed with the two switches
+  // in one line, remembered per place after a reload (the console's own head stays open)
+  {
+    const head = () => page.evaluate(() => { const g = document.querySelector('#radio-voices'); return { tag: g.tagName, open: g.open, sum: g.querySelector(':scope > .fg-head .fg-sum').textContent, label: g.getAttribute('aria-labelledby'), name: (document.getElementById(g.getAttribute('aria-labelledby')) || {}).textContent, stored: JSON.parse(localStorage.getItem('coding-misk-voice-folds') || '{}') }; });
+    let h = await head();
+    check(h.tag === 'DETAILS' && h.open && h.name === 'Voices', 'radio Voices group: a collapsible head named Voices, open the first time', JSON.stringify(h));
+    await page.click('[data-rvoice-switch="track"]'); await sleep(400);
+    await page.click('#radio-voices > summary'); await sleep(250);
+    h = await head();
+    check(!h.open && h.sum === 'Narrator on · Track off' && h.stored['radio-voices'] === true, 'closed: «Narrator on · Track off», remembered', JSON.stringify(h));
+    await page.reload(); await sleep(3000); await page.click('[data-mode="ascolta"]'); await page.click('[data-tab="radio"]'); await sleep(800);
+    h = await head();
+    check(!h.open && !h.stored['console-voice'], 'after a reload the Program group is still closed, the console\'s head untouched', JSON.stringify(h));
+    await page.click('#radio-voices > summary'); await sleep(250);
+    await page.click('[data-rvoice-switch="track"]'); await sleep(400);
+    h = await head();
+    check(h.open && !h.stored['radio-voices'], 'opened again', JSON.stringify(h));
+  }
   // the Sound part for the next songs, Fill with
   await openParts('#radio-voices'); await sleep(200);
   await page.selectOption('#radio-voices [data-vsound-style="narrator"]', 'distant'); await sleep(400);
@@ -368,7 +386,7 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
   await page.selectOption('#radio-voice [data-vinst="presence"]', 'always'); await sleep(500);
   if (shots) await shot('#radio-voices', 'radio-voci-sempre-it.png');
   await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(4000);
-  const con = await page.evaluate(() => ({ rows: [...document.querySelectorAll('#radio-steer .sv-row > .lbl')].map(x => x.textContent).join(), group: (document.querySelector('#radio-steer .steer-voice > .lbl') || {}).textContent }));
+  const con = await page.evaluate(() => ({ rows: [...document.querySelectorAll('#radio-steer .sv-row > .lbl')].map(x => x.textContent).join(), group: (document.querySelector('#radio-steer .steer-voice .fg-name') || {}).textContent }));
   check(con.group === 'Voce' && con.rows === 'Voce: narratore,Voce: traccia,Aggiungi frase', 'Italian console: the Voce group with Voce: narratore, Voce: traccia and Aggiungi frase', JSON.stringify(con));
   if (shots) { await page.evaluate(() => document.querySelector('#radio-steer .steer-voice').scrollIntoView({ block: 'center' })); await shot('#radio-steer .steer-voice', 'console-voce-it.png'); }
   await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(800);

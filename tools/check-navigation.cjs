@@ -1,10 +1,15 @@
 // Browser checks for the section navigation (layouts-and-navigation D6, D7, group 2), and its rule without a browser.
-// Usage: PLAYWRIGHT_CORE=... [PORT=5173] node tools/check-navigation.cjs [shots-dir] [--only rule,forms,setting,memory,keys,phone,italian]
+// Usage: PLAYWRIGHT_CORE=... [PORT=5173] node tools/check-navigation.cjs [shots-dir] [--only rule,forms,setting,memory,keys,phone,italian,help]
 // rule: the Automatic rule and the stored values (src/layout/nav.js, no browser); forms: the Groove Lab as an index and as
 // tabs at the widths of D7, the parts (icons, grey counters, roles), tabs that scroll sideways, sticky, the navigation
 // hidden outside the Groove Lab, the Guide's "Show me"; setting: Settings → Appearance and the quick-switch icon, its
 // tooltip, Settings always an index; memory: the last view after a mode switch and a reload, the old remembered tab;
-// keys: arrows, Home and End in both forms; phone: 390 px, one row with "All" first; italian: names and tooltip.
+// keys: arrows, Home and End in both forms; phone: 390 px, one row with "All" first; italian: names and tooltip;
+// help (ui-polish-help-voices-complexity D1, D2): the help icon at the end of the navigation of Radio, Compose, the
+// Groove Lab and Settings, none on the Guide view, the "?" of Songs and Playlists inline in their intro, no "?" left in
+// the strips; the popover (texts, the Guide's module loaded on the first click only, Escape with the focus back, a
+// click outside, the icon again, a section change, "Open in the Guide"), Italian, 390 px inside the window, the Lessons
+// intro in one piece.
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
 const fs = require('fs'), path = require('path');
 const PORT = process.env.PORT || 5173, URL = `http://localhost:${PORT}/`;
@@ -42,12 +47,13 @@ async function open(browser, vp, ls = {}, lang = 'en', extra = {}) {
     for (const [k, v] of Object.entries(ls)) localStorage.setItem(k, JSON.stringify(v));
   }, [ls, lang]);
   const page = await ctx.newPage();
-  const errors = [];
+  const errors = [], reqs = [];
   page.on('pageerror', e => errors.push(e.message));
+  page.on('request', r => reqs.push(r.url()));
   await page.goto(URL);
   await page.waitForFunction(() => document.documentElement.dataset.ready === '1', null, { timeout: 20000 });
   await sleep(500);
-  return { ctx, page, errors };
+  return { ctx, page, errors, reqs };
 }
 const lab = async (page, tab) => { await page.click('[data-mode="lab"]'); await sleep(250); if (tab) { await page.click(`#lab-nav [data-tab="${tab}"]`); await sleep(300); } };
 const navState = page => page.evaluate(() => {
@@ -248,12 +254,110 @@ async function italian(browser) {
   await ctx.close();
 }
 
+// help: the section's help icon and its popover (ui-polish-help-voices-complexity D1, D2)
+const popState = page => page.evaluate(() => {
+  const p = document.getElementById('help-pop'), b = p && p.getBoundingClientRect(), a = document.activeElement;
+  return { open: !!p && !p.hidden, card: p && p.dataset.card, text: p ? p.innerText : '', box: b ? { l: Math.round(b.left), r: Math.round(b.right), t: Math.round(b.top), b: Math.round(b.bottom) } : null,
+    iw: document.documentElement.clientWidth, sx: document.scrollingElement.scrollWidth, focus: a ? (a.className || a.tagName) : '' };
+});
+const helpOf = (page, host) => page.evaluate(h => {
+  const n = document.querySelector(h), b = n && n.querySelector('.snav-help');
+  if (!b || !b.offsetParent) return null;
+  const items = [...n.querySelectorAll('.snav-row > *')].filter(x => x.offsetParent), last = items[items.length - 1];
+  const r = b.getBoundingClientRect(), maxR = Math.max(...[...n.querySelectorAll('.snav-item')].filter(x => x.offsetParent).map(x => x.getBoundingClientRect().right));
+  return { card: b.dataset.gHelp, label: b.getAttribute('aria-label'), ico: !!b.querySelector('svg.ico'), lastInRow: !!last && last.contains(b), form: n.dataset.form, right: r.right >= maxR - 1 || n.dataset.form === 'index', w: Math.round(r.width) };
+}, host);
+async function help(browser) {
+  const { ctx, page, errors, reqs } = await open(browser, { width: 1440, height: 900 }, { 'coding-misk-layout': 'l1' });
+  const guideLoaded = () => reqs.some(u => /\/src\/guide\.js/.test(u));
+  check(!guideLoaded(), 'help: no Guide module at startup');
+  await page.click('.tab[data-tab="radio"]'); await sleep(500);
+  let h = await helpOf(page, '#radio-nav');
+  check(!!h && h.card === 'radio' && h.ico && h.lastInRow && h.right, 'help: Radio has the drawn help icon as the last item of its navigation row', JSON.stringify(h));
+  check(await page.evaluate(() => !document.querySelector('#radio-strip .g-help, #cp-strip .g-help, #tab-componi .g-help')), 'help: no "?" left in the ON AIR strip or in Compose');
+  await page.click('#radio-nav .snav-help'); await sleep(700);
+  let p = await popState(page);
+  check(p.open && p.card === 'radio' && /What it does/i.test(p.text) && /How to use it/i.test(p.text) && /Open in the Guide/.test(p.text), 'help: the Radio popover with What it does, How to use it and Open in the Guide', p.text.slice(0, 80));
+  check(guideLoaded(), 'help: the Guide\'s module loaded on the first click');
+  check(p.box && p.box.l >= 0 && p.box.r <= p.iw, 'help: the popover inside the window', JSON.stringify(p.box));
+  check(await page.evaluate(() => !document.getElementById('tab-radio').hidden && document.querySelector('#radio-nav .snav-help').getAttribute('aria-expanded') === 'true'), 'help: the Radio stays open, the icon says expanded');
+  await page.keyboard.press('Escape'); await sleep(200);
+  p = await popState(page);
+  check(!p.open && /snav-help/.test(p.focus), 'help: Escape closes it and gives the focus back to the icon', p.focus);
+  await page.click('#radio-nav .snav-help'); await sleep(300);
+  await page.mouse.click(700, 880); await sleep(200);
+  check(!(await popState(page)).open, 'help: a click outside closes it');
+  await page.click('#radio-nav .snav-help'); await sleep(300);
+  await page.click('#radio-nav .snav-help'); await sleep(200);
+  check(!(await popState(page)).open, 'help: the icon again closes it');
+  await page.click('#radio-nav .snav-help'); await sleep(300);
+  await page.click('.tab[data-tab="componi"]'); await sleep(400);
+  check(!(await popState(page)).open, 'help: a section change closes it');
+  h = await helpOf(page, '#cp-nav');
+  check(!!h && h.card === 'compose' && h.lastInRow, 'help: Compose has the icon at the end of its navigation', JSON.stringify(h));
+  await page.click('#cp-nav .snav-help'); await sleep(400);
+  await page.click('#help-pop [data-hp-guide]'); await sleep(900);
+  check(await page.evaluate(() => document.getElementById('help-pop').hidden && !document.getElementById('tab-guida').hidden && !!document.getElementById('g-compose')), 'help: Open in the Guide closes it and opens the Guide on the Compose card');
+  // the Groove Lab follows its view; none on the Guide
+  await page.click('#lab-nav [data-tab="stili"]'); await sleep(300);
+  h = await helpOf(page, '#lab-nav');
+  check(!!h && h.card === 'styles', 'help: the Groove Lab\'s icon opens the open view\'s card (Styles)', JSON.stringify(h));
+  await page.click('#lab-nav [data-tab="guida"]'); await sleep(300);
+  check(!(await helpOf(page, '#lab-nav')), 'help: no icon on the Guide view');
+  check(await page.evaluate(() => !document.querySelector('#main > section:not([hidden]) .intro .g-help') && !document.querySelector('#tab-stili .g-help, #tab-artisti .g-help')), 'help: no "?" next to the Groove Lab intros');
+  // Settings: the index with the icon on top
+  await page.click('#open-settings'); await sleep(900);
+  h = await helpOf(page, '#set-nav');
+  check(!!h && h.card === 'settings', 'help: Settings has the icon on its index', JSON.stringify(h));
+  check(await page.evaluate(() => !document.querySelector('#tab-impostazioni .intro .g-help')), 'help: no "?" next to the Settings intro');
+  // sections without views: inline at the end of the intro
+  await page.click('[data-mode="ascolta"]'); await sleep(300);
+  for (const tab of ['brani', 'playlist']) {
+    await page.click(`.tab[data-tab="${tab}"]`); await sleep(500);
+    const q = await page.evaluate(t => { const b = document.querySelector(`#tab-${t} .intro .g-help`), i = b && b.closest('.intro'); return b ? { disp: getComputedStyle(i).display, inP: !!b.closest('p'), card: b.dataset.gHelp } : null; }, tab);
+    check(!!q && q.disp !== 'flex' && q.inP, `help: ${tab} has its "?" inline at the end of the intro`, JSON.stringify(q));
+  }
+  await page.click('.tab[data-tab="brani"]'); await sleep(400);
+  await page.click('#tab-brani .intro .g-help'); await sleep(400);
+  p = await popState(page);
+  check(p.open && p.card === 'songs' && !(await page.evaluate(() => document.getElementById('tab-brani').hidden)), 'help: the Songs "?" opens the popover and stays in Songs');
+  await page.keyboard.press('Escape');
+  if (shots) { await page.click('.tab[data-tab="radio"]'); await sleep(400); await page.click('#radio-nav .snav-help'); await sleep(500); await page.screenshot({ path: path.join(shots, 'help-radio-1440.png') }); await page.keyboard.press('Escape'); }
+  check(!errors.length, 'help: no page error', errors.slice(0, 2).join(' | '));
+  await ctx.close();
+  // Italian: Settings
+  {
+    const { ctx, page, errors } = await open(browser, { width: 1280, height: 800 }, {}, 'it');
+    await page.click('#open-settings'); await sleep(900);
+    await page.click('#set-nav .snav-help'); await sleep(700);
+    const p = await popState(page);
+    check(p.open && /Cosa fa/i.test(p.text) && /Come si usa/i.test(p.text) && /Apri nella Guida/.test(p.text) && /sezione|opzioni/i.test(p.text), 'help: Italian popover in Settings', p.text.slice(0, 80));
+    check(!errors.length, 'help: no page error in Italian', errors.slice(0, 2).join(' | '));
+    await ctx.close();
+  }
+  // phone: inside the window, no sideways scroll; the Lessons intro in one piece
+  {
+    const { ctx, page, errors } = await open(browser, { width: 390, height: 844 }, {}, 'en', { isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+    await lab(page, 'stili');
+    await page.click('#lab-nav .snav-help'); await sleep(700);
+    const p = await popState(page);
+    check(p.open && p.box.l >= 0 && p.box.r <= p.iw && p.sx <= p.iw, 'help: 390 px, the popover inside the window, no sideways scroll', JSON.stringify(p.box));
+    if (shots) await page.screenshot({ path: path.join(shots, 'help-390.png') });
+    await page.keyboard.press('Escape');
+    await page.click('#lab-nav [data-tab="lezioni"]'); await sleep(400);
+    const li = await page.evaluate(() => { const i = document.querySelector('#tab-lezioni .intro'), r = i.getBoundingClientRect(); return { h: Math.round(r.height), w: Math.round(r.width), disp: getComputedStyle(i).display }; });
+    check(li.h <= 110 && li.disp !== 'flex', 'help: 390 px, the Lessons intro in one piece', JSON.stringify(li));
+    check(!errors.length, 'help: no page error at 390 px', errors.slice(0, 2).join(' | '));
+    await ctx.close();
+  }
+}
+
 (async () => {
   if (want('rule')) await rule();
-  const browserParts = ['forms', 'setting', 'memory', 'keys', 'phone', 'italian'].filter(want);
+  const browserParts = ['forms', 'setting', 'memory', 'keys', 'phone', 'italian', 'help'].filter(want);
   if (browserParts.length) {
     const browser = await chromium.launch({ channel: 'chrome' });
-    for (const p of browserParts) await ({ forms, setting, memory, keys, phone, italian })[p](browser);
+    for (const p of browserParts) await ({ forms, setting, memory, keys, phone, italian, help })[p](browser);
     await browser.close();
   }
   console.log(failed ? `\n${failed} failed` : '\nall ok');
