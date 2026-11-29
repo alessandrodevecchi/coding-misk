@@ -86,7 +86,7 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
   check(s.profile === 'switch' && s.marked, 'Live coder tried on kellerlicht: marked in Compose', JSON.stringify(s));
   const tip = await page.getAttribute('#cfg-reset', 'title');
   check(/saved song does not change/.test(tip || ''), 'the ↺ has its tooltip', tip);
-  check(await page.evaluate(() => { const a = document.querySelector('#tr-del'), b = document.querySelector('#cfg-reset'); return a.parentElement === b.parentElement && a.parentElement.classList.contains('actions') && a.nextElementSibling === b && !!a.querySelector('svg.ico-reset') && !!b.querySelector('svg.ico-reset') && /Original song/.test(a.textContent) && /Original configuration/.test(b.textContent); }), 'both ↺ side by side in the song actions, same drawn icon: Original song, Original configuration');
+  check(await page.evaluate(() => { const a = document.querySelector('#tr-del'), b = document.querySelector('#cfg-reset'); return a.parentElement === b.parentElement && a.parentElement.classList.contains('actions') && (a.nextElementSibling === b || (a.nextElementSibling.id === 'tr-revert' && a.nextElementSibling.hidden && a.nextElementSibling.nextElementSibling === b)) && !!a.querySelector('svg.ico-reset') && !!b.querySelector('svg.ico-reset') && /Original song/.test(a.textContent) && /Original configuration/.test(b.textContent); }), 'both ↺ side by side in the song actions, same drawn icon: Original song, Original configuration');
   check(s.reset && !s.orig, 'a configuration trial alone: ↺ Original configuration enabled, ↺ Original song disabled', JSON.stringify(s));
   // the song in Compose grows away, then shows its grown length
   for (let i = 0; i < 40 && timeOf((await state()).total) === '4:50'; i++) await sleep(500);

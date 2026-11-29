@@ -112,7 +112,7 @@ import { createSoulScene } from './soul/scene.js';
 import { createSoulDisplay } from './soul/display.js';
 import { FOLLOW, LOCK, DICE, REVERT, BIN, COMPOSE, RHYTHM, NOTES, LISTEN, KEEP, RESET_CONFIG, GROWING, FLASK, STOP, POWER, PLUS, CHEVRON, EYE_CLOSED, EYE_HALF, EYE_OPEN, KNOB_LIVE } from './icons.js';
 import { playHere } from './player/play-here.js';
-import { ICON_BY_NAME, iconLabel, PLAY, PAUSE, EXPORT, SCISSORS, RADIO, ARROW_UP, ARROW_DOWN, TARGET, RAMP, GEAR, CABLE_OFF } from './icons.js'; // controls-polish (P1)
+import { ICON_BY_NAME, iconLabel, PLAY, PAUSE, NEXT, PREV, ARROW_LEFT, ARROW_RIGHT, EXPORT, SCISSORS, RADIO, ARROW_UP, ARROW_DOWN, TARGET, RAMP, GEAR, CABLE_OFF } from './icons.js'; // controls-polish (P1)
 import { createPreview, previewOrbit } from './player/preview.js';
 import { createPatternsTab } from './library/patterns-tab.js';
 import { patternStore, savedFromTrack, fallbackStyles, addToSong as addPatternToSong, kindOfPreset, forRadio, soundKey, PATTERN_TYPES, KIND_DEFAULTS, KIND_TYPE, loopSong } from './library/patterns.js';
@@ -1513,11 +1513,50 @@ function playHereHtml(tab) {
   if (!o) return '';
   if (o.isSource() && !allStill()) {
     const on = isPlaying() || !!(decodeTab && decodeTab.playing && o.tab === 'decode');
+    if (PH_CTL[tab]) return phControls(tab, o, on);
     return `<div class="ph-on" role="status"><span class="lbl">${esc(t('phInBar'))}</span><b class="ph-name">${esc(o.name)}</b><span class="ph-state${on ? ' on' : ''}">${on ? EQ : ''}${esc(t(on ? 'phPlaying' : 'phPaused'))}</span></div>`;
   }
   const now = !allStill() && !o.isSource() ? pbTitle : '';
   return `<button class="btn primary ph-play" ${o.attr || `id="${o.id}"`} data-ph-play="${tab}" title="${esc(t('phPlayTip', { name: o.name }))}">${iconLabel(PLAY, t('phPlay'))}</button>${now ? `<span class="hint ph-hint">${esc(t('phReplaces', { name: now }))}</span>` : ''}`;
 }
+// the section's own transport (ly: section transport controls): in Compose, Radio and Decode, while what plays in the
+// bar is that section's, small icon keys take the place of «Play this», with the playing mark and no label; each key
+// does what the bar's key does for that source, so the two stay in step (both drawn from the same state)
+const PH_CTL = { componi: ['toggle', 'stop'], radio: ['prev', 'toggle', 'stop', 'next'], decode: ['back', 'toggle', 'stop', 'fwd'] };
+function radioPastFirstBar() {
+  const rs = radio && radio.on ? radio.state : null, it = rs && rs.stream[rs.onAir];
+  if (!it) return false;
+  const cyc = isPlaying() && mode === 'radio' ? sched().now() : rs.paused !== undefined ? rs.paused : it.start;
+  return cyc - it.start >= 1;
+}
+function phControls(tab, o, on) {
+  const key = (k, icon, label, off = false) => `<button class="btn ph-key" data-ph-ctl="${k}" data-ph-tab="${tab}" aria-label="${esc(label)}" title="${esc(label)}"${off ? ' disabled' : ''}>${icon}</button>`;
+  const dec = tab === 'decode' && decodeTab, grid = !!(dec && decodeTab.hasGrid);
+  const keys = PH_CTL[tab].map(k => {
+    if (k === 'toggle') return key(k, on ? PAUSE : PLAY, t(on ? 'phPause' : 'phResume'));
+    if (k === 'stop') return key(k, STOP, t('phStop'));
+    if (k === 'next') return key(k, NEXT, t('phNext'), !!(radio && radio.paused));
+    // the radio has no earlier song to go back to: Previous starts the song on air again, as the bar's does, once it
+    // is past its first bar (hidden before)
+    if (k === 'prev') return radioPastFirstBar() ? key(k, PREV, t('phRestart')) : '';
+    if (k === 'back') return key(k, ARROW_LEFT, t('phBarBack'), !grid);
+    if (k === 'fwd') return key(k, ARROW_RIGHT, t('phBarFwd'), !grid);
+    return '';
+  }).join('');
+  const state = `<span class="ph-state${on ? ' on' : ''}" role="img" aria-label="${esc(t(on ? 'phPlaying' : 'phPaused'))}" title="${esc(t(on ? 'phPlaying' : 'phPaused'))}">${on ? EQ : '<span class="ph-eq ph-eq-still" aria-hidden="true"><i></i><i></i><i></i></span>'}</span>`;
+  return `<div class="ph-ctl" role="group" aria-label="${esc(t('phCtlGroup', { name: o.name }))}">${keys}${state}</div>`;
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('[data-ph-ctl]');
+  if (!b || b.disabled) return;
+  const k = b.dataset.phCtl;
+  if (k === 'toggle') togglePlay();
+  else if (k === 'stop') barStop();
+  else if (k === 'next') goNeighbour(1);
+  else if (k === 'prev') goNeighbour(-1);
+  else if ((k === 'back' || k === 'fwd') && decodeTab) decodeTab.stepBar(k === 'back' ? -1 : 1);
+  refreshPlayHere();
+});
 playHere.html = playHereHtml;
 // on each frame: the visible blocks whose state changed
 function refreshPlayHere() {
@@ -1525,7 +1564,11 @@ function refreshPlayHere() {
     // (an empty slot has no box: skip only a slot inside a hidden tab)
     if (el.closest('[hidden]')) continue;
     const h = playHereHtml(el.dataset.ph);
-    if (el.dataset.h !== h) { const f = document.activeElement && el.contains(document.activeElement); el.innerHTML = h; el.dataset.h = h; if (f) { const b = el.querySelector('button'); if (b) b.focus(); } }
+    if (el.dataset.h !== h) {
+      const a = document.activeElement, f = a && el.contains(a), k = f && a.dataset ? a.dataset.phCtl : null;
+      el.innerHTML = h; el.dataset.h = h;
+      if (f) { const b = (k && el.querySelector(`[data-ph-ctl="${k}"]:not(:disabled)`)) || el.querySelector('button:not(:disabled)'); if (b) b.focus(); }
+    }
   }
 }
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-ph-play]'); if (b) playFrom(b.dataset.phPlay); });
@@ -2734,9 +2777,9 @@ function xCell(tr, i, a, b, kind) {
 }
 const xCells = (P, tr, i, which) => (which === 'grow' ? (P.G ? xCell(tr, i, 0, P.G, 'grow') : '') : P.ending ? xCell(tr, i, P.ending.start, P.ending.start + P.ending.bars, 'ending') : '');
 // ---------- the narrator in the timeline (narrator-ghost-row) ----------
-// the name of the narrator track a first sound edit adds (voice-full-controls D2), and of the ghost row in both
-// languages (Q2), so nothing is renamed when the ghost becomes the track
-const NARRATOR_NAME = 'Narrator';
+// the name of the ghost row and of the narrator track a first sound edit adds (voice-full-controls D2), in the page's
+// language (ly50: Narratore in Italian), so nothing is renamed when the ghost becomes the track
+const narratorName = () => t('narratorName');
 // where the narrator speaks in the build that plays (D2): what is heard, from the schedule the code is written from;
 // kept per compiled build, language and samples manifest (the arranger is drawn often)
 const nmarkMemo = new WeakMap();
@@ -2766,20 +2809,20 @@ const ghostTip = g => [t(g.pending ? 'ghostTipPending' : 'ghostTip', { n: g.mark
 // section: its first line), or to the cell's start without one
 function nCell(marks, a, b, kind, name) {
   const at = marks.filter(x => x.at >= a && x.at < b), w = Math.max(1, b - a), sec = kind === 'sec';
-  const tip = [`${NARRATOR_NAME} · ${name}`, ...at.map(nLine), at.length ? t(sec ? 'ghostReadSec' : 'ghostReadNear') : t('ghostNone')].join('\n');
+  const tip = [`${narratorName()} · ${name}`, ...at.map(nLine), at.length ? t(sec ? 'ghostReadSec' : 'ghostReadNear') : t('ghostNone')].join('\n');
   const body = sec ? (at.length ? `❝ ${at.length}` : '') : at.map(x => `<i class="x-step n-step" style="left:${(x.at - a) / w * 100}%"></i>`).join('');
   return `<button class="trk-cell ncell${sec ? '' : ` xcell x-${kind}`}${at.length ? ' on' : ''}" data-ncell="${kind}" data-a="${a}" data-b="${b}" data-ticks="${at.map(x => x.at).join(',')}" title="${esc(tip)}">${body}</button>`;
 }
 // the round marks of the narrator's lines on a timeline lane of the written bars (from bar g of the played song)
-const nDots = (marks, g, total) => marks.filter(x => x.at >= g && x.at < g + total).map(x => `<button class="n-mark" data-nmark="${x.at}" style="left:${(x.at - g) / total * 100}%" title="${esc(nLine(x))}" aria-label="${esc(`${NARRATOR_NAME} · ${nLine(x)}`)}"></button>`).join('');
+const nDots = (marks, g, total) => marks.filter(x => x.at >= g && x.at < g + total).map(x => `<button class="n-mark" data-nmark="${x.at}" style="left:${(x.at - g) / total * 100}%" title="${esc(nLine(x))}" aria-label="${esc(`${narratorName()} · ${nLine(x)}`)}"></button>`).join('');
 // the ghost row: always the last row, a dashed head with no Mute or Solo, the growth and ending cells aligned (D4)
 function ghostRow(P, cols, view, total, lines = '') {
   const g = ghostInfo(); if (!g) return '';
-  const head = `<div class="trk-head ghost-head"><button class="trk-name ghost-name" data-nghost title="${esc(ghostTip(g))}"><span class="trk-type">${TYPE_ICON.voice}</span><i>${esc(NARRATOR_NAME)}</i></button></div>`;
+  const head = `<div class="trk-head ghost-head"><button class="trk-name ghost-name" data-nghost title="${esc(ghostTip(g))}"><span class="trk-type">${TYPE_ICON.voice}</span><i>${esc(narratorName())}</i></button></div>`;
   const grow = P.G ? nCell(g.marks, 0, P.G, 'grow', growName()) : '', end = P.ending ? nCell(g.marks, P.ending.start, P.ending.start + P.ending.bars, 'ending', P.ending.label || t('endCol')) : '';
   const inW = g.marks.filter(x => x.at >= P.G && x.at < P.G + total);
   const mid = view === 'timeline'
-    ? `<div class="trk-lane n-lane" data-ncell="lane" data-a="${P.G}" data-b="${P.G + total}" data-ticks="${inW.map(x => x.at).join(',')}" style="--bars:${total}" title="${esc([NARRATOR_NAME, ...inW.map(nLine), t('ghostReadNear')].join('\n'))}">${lines}${nDots(g.marks, P.G, total)}</div>`
+    ? `<div class="trk-lane n-lane" data-ncell="lane" data-a="${P.G}" data-b="${P.G + total}" data-ticks="${inW.map(x => x.at).join(',')}" style="--bars:${total}" title="${esc([narratorName(), ...inW.map(nLine), t('ghostReadNear')].join('\n'))}">${lines}${nDots(g.marks, P.G, total)}</div>`
     : T.sections.map((s, j) => nCell(g.marks, secStart(j), secStart(j) + s.bars, 'sec', s.name)).join('');
   return `<div class="trk-row ghost${g.off ? ' silent' : ''}" data-ghost style="grid-template-columns:${cols}">${head}${grow}${mid}${end}</div>`;
 }
@@ -2856,6 +2899,44 @@ function renderTimeline(total) {
         return `<button class="clip${isWhole(c) ? '' : ' free'}" data-clip="${i}:${k}" aria-current="${i === tk && k === selClip}" style="left:${a / total * 100}%;width:${(b - a) / total * 100}%" aria-label="${esc(`${trackLabel(tr)} · ${t('cBars', { from: a + 1, to: b })} · ${t('cPattern', { p: c.pattern })}`)}">${clipLabel(c)}<span class="clip-grip" data-grip aria-hidden="true"></span></button>`;
       }).join('')}</div>${xCells(P, tr, i, 'ending')}</div>`).join('') + ghostRow(P, cols, 'timeline', total, lines) + '<span class="head"></span>';
 }
+// unsaved changes (ly49): the song's own edits (dirty). A configuration trial is not one: it is stored at once and
+// undone by ↺ Original configuration (song-own-settings). The last saved version is the user's stored copy (a
+// built-in song saved over included), else the built-in song as written
+const unsavedNow = () => dirty;
+const lastSavedOf = id => user.tracks.find(u => u.id === id) || builtinOf(id) || null;
+// ↺ Last saved version (a song of the user's, next to Delete song) and the strip's small ↺ next to Save (any song, only
+// while there are unsaved changes); disabled, with its tooltip, when there is nothing to discard or nothing saved
+function renderRevert() {
+  const builtin = isBuiltin(T.id), saved = lastSavedOf(T.id), on = unsavedNow() && !!saved;
+  const b = $('#tr-revert');
+  b.hidden = builtin;
+  if (!builtin) {
+    b.innerHTML = `${RESET_CONFIG}<span>${esc(t('lastSaved'))}</span>`;
+    b.setAttribute('aria-disabled', String(!on));
+    b.title = saved ? t('lastSavedTip') : t('lastSavedNever');
+  }
+  const q = $('#tr-revert-quick');
+  q.hidden = !on;
+  if (!q.querySelector('.ico')) q.innerHTML = RESET_CONFIG;
+  const tip = t(builtin && !user.tracks.some(u => u.id === T.id) ? 'revertQuickOrig' : 'revertQuick');
+  q.title = tip; q.setAttribute('aria-label', tip);
+}
+// back to the last saved version: the song's edits go, the song opens as stored (its trial stays)
+function revertToSaved() {
+  const id = T.id, saved = lastSavedOf(id);
+  if (!saved || !unsavedNow()) return;
+  leaveSong({ ...saved, kind: 'composed' });
+  renderSongs();
+  toast(t('lastSavedDone'));
+}
+function askRevert(trigger, anchor) {
+  const id = T.id, saved = lastSavedOf(id);
+  if (!saved || !unsavedNow()) return;
+  const orig = !user.tracks.some(u => u.id === id);
+  confirmInline({ anchor, trigger, key: 'tr-revert', t, esc,
+    msg: t(orig ? 'restoreAsk' : 'lastSavedAsk'), ok: t(orig ? 'songOrig' : 'lastSaved'),
+    onConfirm: () => { if (T.id === id) revertToSaved(); } });
+}
 function renderSectionPanel(total) {
   const sc = SEC();
   syncSectionFields();
@@ -2874,10 +2955,11 @@ function renderSectionPanel(total) {
   // Disabled (aria-disabled, so the tooltip still shows) when the song itself is as written: a configuration trial
   // alone is undone by ↺ Original configuration
   if (builtin) $('#tr-del').innerHTML = `${RESET_CONFIG}<span>${esc(t('songOrig'))}</span>`; else $('#tr-del').textContent = t('deleteTrack');
-  $('#tr-del').title = builtin ? t('restoreOrigTip') : '';
   $('#tr-del').classList.toggle('cfg-reset', builtin);
   $('#tr-del').disabled = false;
-  $('#tr-del').setAttribute('aria-disabled', String(builtin && !overridden && !dirty));
+  $('#tr-del').setAttribute('aria-disabled', String(builtin && !overridden && !unsavedNow()));
+  $('#tr-del').title = builtin ? t('restoreOrigTip') : '';
+  renderRevert();
   renderTrialMark();
   $('#arr-total').textContent = t('arrTotal', { scenes: T.sections.length, bars: total, time: clock(compiled.meta.seconds) });
   // the number of tracks playing in the chosen section, in view beside Play from section (D13, from P8 b)
@@ -3865,13 +3947,13 @@ function forceVoices() { $$('[data-pl-track]').forEach(b => { const p = b.closes
 for (const host of ['#live-voices', '#track-panel']) for (const type of ['click', 'change']) $(host).addEventListener(type, e => { if (phraseListEvent(e)) e.stopPropagation(); }, true);
 const phrasesSummary = sp => [String((sp.clips || []).length), ...trackVoice(sp).where.map(w => t(`vinstWhere:${w}`))].join(' · ');
 // One value per control (voice-full-controls D1): every place that shows a voice's sound writes its track's settings
-// here. A song without a narrator track gets one, named Narrator, on the first edit (D2), with Undo.
-// (NARRATOR_NAME: the track's name, the ghost row's too, defined with the narrator in the timeline)
+// here. A song without a narrator track gets one, named Narrator (Narratore in Italian), on the first edit (D2), with
+// Undo. (narratorName(): the track's name, the ghost row's too, defined with the narrator in the timeline)
 function newNarratorTrack() {
   const ids = new Set(T.tracks.map(x => x.id));
   let id = 'narrator', k = 2;
   while (ids.has(id)) id = `narrator-${k++}`;
-  return { id, name: NARRATOR_NAME, type: 'voice', settings: { ...VOICE_DEFAULT }, patterns: {}, clips: [] };
+  return { id, name: narratorName(), type: 'voice', settings: { ...VOICE_DEFAULT }, patterns: {}, clips: [] };
 }
 function setVoiceSetting(voice, patch, { undo = false } = {}) {
   let tr = voice === 'narrator' ? voiceOf(T) : songSpoken();
@@ -3987,6 +4069,11 @@ $('#tr-del').addEventListener('click', e => {
       toast(orig ? t('restored') : t('trackDeleted'));
     } });
 });
+$('#tr-revert').addEventListener('click', e => {
+  if (e.currentTarget.getAttribute('aria-disabled') === 'true') return;
+  askRevert(e.currentTarget, e.currentTarget.closest('.actions'));
+});
+$('#tr-revert-quick').addEventListener('click', e => askRevert(e.currentTarget, $('#cp-strip')));
 // a song of the user's (composed, or a hand-coded version) to the trash: it leaves every playlist, Compose moves off it;
 // a song playing keeps playing, the queue skips it
 function trashUserSong(id) {
@@ -6834,13 +6921,14 @@ const soulDisplay = createSoulDisplay({
 });
 globalThis.codingMiskSoulDisplay = soulDisplay;
 // the stage bar's note while the display stands in the stage's place: the cable plug is not available there
-// (the full text with labels, a short one in the bar's icon form and behind "Show controls"; the tooltip and the
-// accessible name always carry the full text)
+// (the full text when the bar has room for it, else a short one, measured by the stage bar (ly22); the tooltip and
+// the accessible name always carry the full text)
 function syncSoulNote() {
   const n = $('#soul-note'), on = soulDisplay.open && soulDisplay.place === 'in';
   if (on && n.dataset.lang !== getLang()) {
     n.dataset.lang = getLang(); n.title = t('soulCableOffTip'); n.setAttribute('aria-label', t('soulCableOff'));
-    n.innerHTML = `${CABLE_OFF}<span class="sn-long" aria-hidden="true">${esc(t('soulCableOff'))}</span><span class="sn-short" aria-hidden="true">${esc(t('soulCableOffShort'))}</span>`;
+    n.innerHTML = `${CABLE_OFF}<span class="sn-long" data-long aria-hidden="true">${esc(t('soulCableOff'))}</span><span class="sn-short" aria-hidden="true">${esc(t('soulCableOffShort'))}</span>`;
+    if (globalThis.codingMiskStageBar) globalThis.codingMiskStageBar.fit();
   }
   n.hidden = !on;
 }

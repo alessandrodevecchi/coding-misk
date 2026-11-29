@@ -2,7 +2,8 @@
 // forms that fits one row, measured on the bar's own width: with labels ('full'), icons only ('ico', each with its
 // tooltip and accessible name), or a "Show controls" button that opens them as a panel under the bar ('more').
 // The measure runs when the bar's width changes and when a control shows or hides, never per frame (the readout's text
-// changes every frame and has a fixed share of the row, so it never decides the form).
+// changes every frame and has a fixed share of the row, so it never decides the form). A note marked data-fit-text
+// shows its long text only when the row has room for it (data-fit long or short).
 export const BAR_FORMS = ['full', 'ico', 'more'];
 
 export function createStageBar({ bar, more, t }) {
@@ -14,9 +15,18 @@ export function createStageBar({ bar, more, t }) {
     // measure each form closed, in order; the first that fits wins
     const was = form;
     bar.removeAttribute('data-open');
+    // a note with a long and a short text (data-fit-text: the cable note, ly22) counts with its short text while the
+    // form is picked, then shows its long text when that fits in the row and in its own box
+    const notes = [...bar.querySelectorAll('[data-fit-text]')].filter(n => !n.hidden);
+    for (const n of notes) n.dataset.fit = 'short';
     let pick = 'more';
     for (const f of ['full', 'ico']) { bar.dataset.form = f; if (fits()) { pick = f; break; } }
     form = pick; bar.dataset.form = form;
+    for (const n of notes) {
+      n.dataset.fit = 'long';
+      const l = n.querySelector('[data-long]');
+      if ((form !== 'more' && !fits()) || (l && l.scrollWidth > l.clientWidth + 1)) n.dataset.fit = 'short';
+    }
     if (form !== 'more') open = false;
     if (open) bar.dataset.open = '';
     syncMore();

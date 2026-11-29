@@ -65,7 +65,7 @@
 <section class="stagewrap" id="stagewrap" data-i18n-aria="stage">
   <div class="hud stagebar" id="stagebar" role="toolbar" data-form="full" data-i18n-aria="stageBar">
     <div class="readout" id="readout"></div>
-    <span class="soul-note" id="soul-note" role="note" hidden></span>
+    <span class="soul-note" id="soul-note" role="note" data-fit-text hidden></span>
     <div class="hud-right">
       <div class="hud-row">
         <button class="chip look-step" data-look-step="-1" data-i18n-aria="lookPrev" data-i18n-title="lookPrev" data-ico="left"></button>
@@ -156,6 +156,7 @@
         <span class="badge cfg-changed" id="cfg-changed" hidden data-i18n="configChanged"></span>
         <div class="ss-acts">
           <button class="btn primary" id="tr-save" data-i18n="save"></button>
+          <button class="btn ico-btn tr-revert-quick" id="tr-revert-quick" hidden data-i18n-aria="revertQuick" data-i18n-title="revertQuick"></button>
           <button class="btn ns-btn" id="tr-new" aria-expanded="false" aria-controls="new-song" data-i18n-title="nsBtnTip"></button>
           <div class="play-here" data-ph="componi" id="sc-here"></div>
         </div>
@@ -248,6 +249,7 @@
         </div>
         <div class="actions">
           <button class="btn danger" id="tr-del"></button>
+          <button class="btn cfg-reset" id="tr-revert" hidden></button>
           <button class="btn cfg-reset" id="cfg-reset" data-i18n-title="configBackTip"></button>
         </div>
       </div>
