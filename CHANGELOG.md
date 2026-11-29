@@ -7,6 +7,7 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 
 ### Added
 
+- GRAFITE / "GRAPHITE" theme, the dark ALU, as its own entry in the ☰ menu and Settings → Appearance.
 - Section help: one help icon at the end of the section navigation (Radio, Compose, Groove Lab, Settings) opens a popover with what the section does, how to use it and a link to the Guide.
 - Radio console and Program: the Voice and Voices groups fold at their head, with a one-line summary and a dot for a waiting voice command.
 - Layouts: L1 (stage on top), L2 (stage and code in a column on the right) and L3 (stage and code in a band on top), chosen in Settings → Appearance or the ☰ menu, with a stacked form under about 920 px.
@@ -182,6 +183,7 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 
 ### Changed
 
+- ALU theme: the stage bar, its frame and the hidden stage strip black and neutral; section tabs lowercase and smaller, numbered by position; panels numbered by position; chips square; the radio's on-air line and the player's middle as black screens, the bar counter in dot-matrix digits.
 - Radio console: «− Simpler» and «+ More complex» sit on their own row under the instruments, with their keys and the track count beside them.
 - The «?» of Songs, Playlists and Decode sits inline at the end of their intro; the other sections' «?» moved to the navigation.
 - Header: one compact row with the logo, the Listen and Groove Lab buttons, Listen's five tabs, the menu and the gear.
@@ -351,6 +353,7 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 
 ### Removed
 
+- **Breaking:** Settings → Appearance: «Segui il sistema» / "Follow the system" and the ALU variant row (Light, Dark, System); a stored choice becomes once the theme the system showed.
 - Decode: the file's Play/Pause and Stop; Radio: Stop, Pause and Skip; Compose: Pause and Stop of the song bar; Patterns: the detail's Stop. The player bar has them.
 - Radio console: the Instrument key of the Sound group and the instrument key of each Mixer row.
 - Decode: the `// vox: …` comment at the end of the decoded code.

@@ -23,8 +23,8 @@
 
 ## 5. Two themes, phases A and B (29 November 2026)
 
-- [ ] 5.1 Spec delta: proposal, design D8-D10, spec.
-- [ ] 5.2 GRAFITE as a theme; Variant row, System and «Follow the system» removed; migration in `src/theme-pick.js` and the no-flash script; Settings, ☰ panel, strings, Guide, `check-settings`, `check-light-theme`.
-- [ ] 5.3 Phase A: the ten points, chips, labels, switches (D9).
-- [ ] 5.4 Phase B: screens, dot digits in the player, numbers on sections and panels (D10).
-- [ ] 5.5 L1, L2, L3, index and tabs, 1440 and 390 px, ALU and GRAFITE; NEON, LIGHT, HW unchanged (style dump and pictures); `check:alu-theme`, `check-light-theme --theme alu|alu-dark`, `check-settings`, `check:guide`, `check:knowledge`; `docs/DESIGN-SYSTEM.md`, DEVLOG.
+- [x] 5.1 Spec delta: proposal, design D8-D10, spec.
+- [x] 5.2 GRAFITE as a theme; Variant row, System and «Follow the system» removed; migration in `src/theme-pick.js` and the no-flash script; Settings, ☰ panel, strings, Guide, `check-settings`, `check-light-theme`.
+- [x] 5.3 Phase A: the ten points, chips, labels, switches (D9).
+- [x] 5.4 Phase B: screens, dot digits in the player, numbers on sections and panels (D10).
+- [x] 5.5 L1, L2, L3, index and tabs, 1440 and 390 px, ALU and GRAFITE; NEON, LIGHT, HW unchanged (style dump and pictures); `check:alu-theme`, `check-light-theme --theme alu|alu-dark`, `check-settings`, `check:guide`, `check:knowledge`; `docs/DESIGN-SYSTEM.md`, DEVLOG.

@@ -3,9 +3,9 @@
 // (dark-only fixed colours left in the light page) and for dark canvases outside the stage. With --theme neon or hw it
 // takes the same pictures in that theme; with --compare <dir> it compares them pixel by pixel with an earlier run
 // (neon and hardware must stay as they were).
-// ALU (theme-alu D7): --theme alu or alu-dark runs the same text probe in ALU's light or dark variant; dark patches
+// ALU (theme-alu D7, D8): --theme alu or alu-dark (also grafite) runs the same text probe in ALU or GRAFITE, the dark ALU; dark patches
 // and dark canvases are looked for only in the light variant, with ALU's ink fills and black screens left out (ALU_DEVICE).
-// Usage: PLAYWRIGHT_CORE=... [PORT=5173] node tools/check-light-theme.cjs [shots-dir] [--theme light|neon|hw|alu|alu-dark]
+// Usage: PLAYWRIGHT_CORE=... [PORT=5173] node tools/check-light-theme.cjs [shots-dir] [--theme light|neon|hw|alu|alu-dark|grafite]
 //        [--lang it|en] [--static] [--compare <dir>] [--only scene,scene] [--widths 1300,400]   (dev server on PORT)
 // --static: only the scenes without playback (the pictures are then deterministic, for --compare).
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
@@ -17,10 +17,12 @@ const args = process.argv.slice(2);
 const opt = (k, d) => (args.includes(k) ? args[args.indexOf(k) + 1] : d);
 const shots = args[0] && !args[0].startsWith('--') ? args[0] : null;
 const theme = opt('--theme', 'light'), lang = opt('--lang', 'it'), compare = opt('--compare', null), only = opt('--only', null);
-const uiOf = th => (th === 'alu-dark' ? 'alu' : th), aluTone = theme === 'alu-dark' ? 'dark' : 'light', probed = ['light', 'alu', 'alu-dark'].includes(theme);
+const uiOf = th => (th === 'alu-dark' ? 'grafite' : th), probed = ['light', 'alu', 'alu-dark', 'grafite'].includes(theme);
 // ALU: pressed keys, segments and chips in ink, the dark main key, lit steps and clips, the slide switches and the black
-// screens (code, LCDs) are part of the design, not dark patches
-const ALU_DEVICE = ['[aria-pressed="true"]', '[aria-selected="true"]', '.btn.primary', '.led', '.clip', '.trk-cell', '.step', '.edhost', 'pre', '#pt-code', '.aw-preview'];
+// screens (code, LCDs, the on-air readout, the player's middle) are part of the design, not dark patches
+const ALU_DEVICE = ['[aria-pressed="true"]', '[aria-selected="true"]', '.btn.primary', '.led', '.clip', '.trk-cell', '.step', '.edhost', 'pre', '#pt-code', '.aw-preview',
+  // the screens of phase B (theme-alu D10): the radio's on-air readout and the player's middle
+  '.pb-now', '.rs-now', '.radio-strip .onair'];
 const widths = opt('--widths', '1300,400').split(',').map(Number), still = args.includes('--static');
 if (shots) fs.mkdirSync(shots, { recursive: true });
 let failed = 0;
@@ -159,7 +161,7 @@ const LAB = new Set(['artisti', 'stili', 'generi', 'suoni', 'voci', 'pattern', '
     const scenes = SCENES.filter(s => (!still || !s.play) && (!only || only.split(',').includes(s.id)));
     for (const s of scenes) {
       await page.goto(`http://localhost:${PORT}/`); await sleep(1200);
-      await page.evaluate(([ui, lang, tone]) => { localStorage.clear(); localStorage.setItem('coding-misk-ui', JSON.stringify(ui)); localStorage.setItem('coding-misk-ui-alu', JSON.stringify(tone)); localStorage.setItem('coding-misk-lang', lang); }, [uiOf(theme), lang, aluTone]);
+      await page.evaluate(([ui, lang]) => { localStorage.clear(); localStorage.setItem('coding-misk-ui', JSON.stringify(ui)); localStorage.setItem('coding-misk-lang', lang); }, [uiOf(theme), lang]);
       await page.reload(); await sleep(3500);
       if (s.settings) await page.click('#open-settings');
       else { await page.click(`[data-mode="${LAB.has(s.tab) ? 'lab' : 'ascolta'}"]`); await page.click(`[data-tab="${s.tab}"]`); }
@@ -168,7 +170,7 @@ const LAB = new Set(['artisti', 'stili', 'generi', 'suoni', 'voci', 'pattern', '
       await page.evaluate(() => { document.activeElement && document.activeElement.blur && document.activeElement.blur(); document.querySelectorAll('.toast').forEach(t => { t.hidden = true; }); window.scrollTo(0, 0); });
       await sleep(300);
       const ui = await page.evaluate(() => document.documentElement.dataset.ui);
-      if (ui !== uiOf(theme)) check(false, `${s.id} @${width}: theme ${theme}`, ui);
+      if (ui !== (uiOf(theme) === 'grafite' ? 'alu' : uiOf(theme))) check(false, `${s.id} @${width}: theme ${theme}`, ui);
       const tag = `${s.id}-${phone ? 'telefono' : 'desktop'}`;
       if (shots) {
         // the stage, the readouts and the top bar (its theme buttons changed with light-theme)
@@ -182,7 +184,7 @@ const LAB = new Set(['artisti', 'stili', 'generi', 'suoni', 'voci', 'pattern', '
       }
       if (probed) {
         const r = await page.evaluate(probe, theme === 'alu' ? [...DEVICE, ...ALU_DEVICE] : DEVICE);
-        if (theme === 'alu-dark') { r.dark = []; r.canvases = []; }
+        if (theme === 'alu-dark' || theme === 'grafite') { r.dark = []; r.canvases = []; }
         totals.bad += r.bad.length; totals.dark += r.dark.length; totals.canvases += r.canvases.length;
         check(!r.bad.length, `${tag}: text contrast (${r.seen} texts, ${r.skipped} over images)`, r.bad.slice(0, 8).map(b => `${b.el} "${b.text}" ${b.ratio}<${b.need} ${b.fg} on ${b.bg}`).join('; '));
         check(!r.dark.length, `${tag}: no dark patches`, r.dark.slice(0, 8).map(d => `${d.el} ${d.bg} ${d.size}`).join('; '));
