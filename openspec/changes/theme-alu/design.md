@@ -114,6 +114,14 @@ All in `src/theme-alu.css` (except the handle's line, which reads a token):
 - **Only ALU and GRAFITE with the Alu code theme** (the analysis: «solo ALU»; the colours are the screen colours of the black code ground). Other themes and other code themes show nothing.
 - **Later sliders**: the marks are generic ranges with a colour index (`setKnobMarks`), so the Live coder's future `slider(...)` can take its knob's colour by giving its range and index; not done now.
 
+### D14. Theme picker as preview tiles (29 November 2026)
+
+- **Why** (owner, 29 November): the theme row of five text keys does not wrap, so GRAFITE is cut at the right edge of the ☰ panel (280 px). The owner chose a grid of preview tiles; the fallback decided with him is a dropdown, not built.
+- **What**: one component, `themeTiles()` in `src/theme-tiles.js`, used by the ☰ "Theme and language" panel and by Settings → Appearance → Theme. A grid of three tiles per row that adds rows as themes are added (12 themes are four rows, never a sideways scroll). Each tile is a button with a small swatch of that theme's own colours (its ground, a panel, its text and its accent) and its name under it.
+- **Swatch colours**: CSS custom properties hold a theme's tokens only while that theme is on `<html>`, so the swatches take fixed values from `THEME_SWATCH` in the same module: the ground, panel and ink of each theme, and its accent (NEON `--a1` of the base tokens, HW the display amber `--lcd-fg`, LIGHT `--a1`, ALU and GRAFITE the orange key `--alu-fill`). `npm run check:alu-theme` compares every value with the token it copies in `src/style.css`, `src/theme-light.css` and `src/theme-alu.css`, so a token change that forgets the swatch fails.
+- **State and access**: the tiles stay `button`s with `aria-pressed` and the same attributes (`data-uitheme` in the panel, `data-set-ui` in Settings) inside a `role="group"` labelled by the row's label, as the keys were. The pressed tile has a 2 px border in the page's ink (1 px otherwise), a check mark on its swatch and a bold name, so it does not rely on colour; the focus ring is the theme's usual `:focus-visible` outline outside the border.
+- **Size**: in the ☰ panel the tiles fill its width (about 80 px each at 280 px, about 110 px at 390 px); in Settings the grid is at most 360 px wide. The ☰ panel grows by about 60 px (two rows of tiles instead of one row of keys); it already scrolls inside when the window is short. Layout and Language rows unchanged.
+
 ### Risks of C, D, E
 
 - A second knob element per coloured range: its rotation is read once a frame only in ALU, on the few ranges that carry it.

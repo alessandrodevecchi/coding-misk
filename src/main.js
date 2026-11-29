@@ -23,6 +23,7 @@ import { TRIALS_KEY, configOf, controlsOf, cleanTrials, setTrial, withConfig, co
 import { OPENINGS, LEAD_OPENINGS, PACES, DEVELOPMENTS, resolveShape, resolveLead, shapeFacts, canPlay, SHAPES_VERSION } from './song/shapes.js';
 import { liveCode } from './live/live-code.js';
 import { UIS, UI_KEY, OLD_KEYS, pickUi, uiAttrs } from './theme-pick.js';
+import { themeTiles } from './theme-tiles.js';
 import { installHelpers, useFns, FUNCTION_PRESETS, FUNCTION_OPTIONS, functionOptions, writeCode, levelsOf, busesOf, functionContext, tail, preludeText } from './song/writer.js';
 import { upgradeLibrary } from './library/code-upgrade.js';
 import { COMMENT_PRESETS } from './song/comments.js';
@@ -5267,6 +5268,8 @@ let hwChecks = store.get('coding-misk-hw-checks', 'keys'); if (!HW_CHECKS.includ
 let hwAmber = store.get('coding-misk-hw-amber', false) === true;
 const setHwChecks = v => { hwChecks = HW_CHECKS.includes(v) ? v : 'keys'; store.set('coding-misk-hw-checks', hwChecks); syncAll(); };
 const setHwAmber = on => { hwAmber = !!on; store.set('coding-misk-hw-amber', hwAmber); syncAll(); };
+// the ☰ panel's theme tiles (theme-alu D14), the same component as Settings → Appearance; the names translate in renderStatic
+$('#ui-menu-tiles').outerHTML = themeTiles({ attr: 'data-uitheme', cur: ui, t, labelledby: 'ui-menu-theme', i18n: true }).replace('class="theme-tiles"', 'class="theme-tiles" id="ui-menu-tiles"');
 $$('[data-uitheme]').forEach(b => b.addEventListener('click', () => setUi(b.dataset.uitheme)));
 // theme and language in a small panel opened from the top bar (header-menu D2); focus starts on the pressed theme
 popPanel({ button: $('#open-menu'), panel: $('#ui-menu'), close: $('#ui-menu-close'), focus: () => $('#ui-menu [data-uitheme][aria-pressed="true"]') || $('#ui-menu [data-uitheme]') });

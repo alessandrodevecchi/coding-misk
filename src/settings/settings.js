@@ -26,6 +26,7 @@ import { SHAPE_CAP, SHAPE_CAP_MIN, SHAPE_CAP_MAX, shapeCapOf, SHAPE_KEEPS, shape
 import { shapeCounts } from '../song/shapes.js';
 import { AIR_CHOOSERS, AIR_CHOOSER, chooserOf, chooserName } from '../endless/waypoints.js';
 import { RENDERS } from '../music.js';
+import { themeTiles } from '../theme-tiles.js';
 import { DENSITIES, DENSITY_KEY, densityOf } from '../visuals/density.js';
 import { CW_KEY, CW_DEFAULTS, CW_INSTRUMENTS, CW_WINDOWS, CW_PARAMS, CW_SIZE_LIMITS, WIDGETS, widgetSettings } from '../live/widgets.js';
 import { CAPTIONS_KEY, captionSettings, WHERES, STEP_FORMS } from '../captions/captions.js';
@@ -117,7 +118,7 @@ export function createSettings({ root, t, tx, esc, store, looks, app, toast, con
     // the cards in the sections' order (D2); a card's section comes from its id
     const cards = [
       `<div class="card set-card" id="set-look"><h3>${esc(t('setLook'))}</h3>
-          ${row(t('setTheme'), seg('data-set-ui', [['neon', 'NEON'], ['hw', 'HW'], ['light', t('uiLight')], ['alu', 'ALU'], ['grafite', t('uiGrafite')]], app.ui()), t('setThemeHint'))}
+          ${row(t('setTheme'), themeTiles({ attr: 'data-set-ui', cur: app.ui(), t, label: t('setTheme') }), t('setThemeHint'))}
           ${app.ui() === 'hw' ? row(t('hwChecks'), seg('data-set-hw-checks', [['keys', t('hwChecksKeys')], ['levers', t('hwChecksLevers')]], app.hwChecks()), t('hwChecksHint')) : ''}
           ${app.ui() === 'hw' ? row(t('hwAmber'), seg('data-set-hw-amber', [['1', t('hwAmberYes')], ['0', t('hwAmberNo')]], app.hwAmber() ? '1' : '0'), t('hwAmberHint')) : ''}
           ${app.layout ? row(t('setLayout'), `<div class="langs lay-pick" role="group">${['l1', 'l2', 'l3'].map(l => `<button data-layout-pick="${l}" aria-pressed="${app.layout() === l}" title="${esc(t(`layoutTip:${l}`))}">${LAYOUT_ICONS[l]}<span>${esc(t(`layoutName:${l}`))}</span></button>`).join('')}</div>`, t('setLayoutHint')) : ''}

@@ -179,6 +179,25 @@
   .ui-menu { position: absolute; z-index: 11; top: calc(100% - 4px); right: 16px; width: min(280px, calc(100vw - 32px)); background: var(--panel); }
   .ui-menu .langs button { min-height: 36px; min-width: 44px; }
   @media (max-width: 640px) { .ui-menu { left: 8px; right: 8px; width: auto; } }
+  /* the theme picker as preview tiles (theme-alu D14), in the ☰ panel and in Settings → Appearance: three per row, rows
+     added as themes are added; the swatch carries the colours of the theme it stands for (src/theme-tiles.js); the
+     pressed tile: a 2 px border in the page's ink, a check mark and a bold name (not colour alone) */
+  .theme-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; width: 100%; }
+  .set-ctrl .theme-tiles { max-width: 360px; }
+  .theme-tile { display: grid; gap: 4px; align-content: start; min-width: 0; min-height: 44px; margin: 0; padding: 4px; border: 1px solid var(--ctl-line, var(--line)); border-radius: var(--r-ctl); background: var(--panel2); color: var(--ink); text-align: center; }
+  .theme-tile:hover { border-color: var(--muted); }
+  .theme-tile[aria-pressed="true"] { padding: 3px; border: 2px solid var(--ink); }
+  .tt-sw { position: relative; display: block; height: 30px; border-radius: 3px; overflow: hidden; background: var(--tt-bg); box-shadow: inset 0 0 0 1px rgba(128, 128, 128, .45); }
+  .tt-sw i { position: absolute; display: block; }
+  .tt-sw::before { content: ""; position: absolute; left: 5px; right: 5px; top: 5px; bottom: 5px; border-radius: 2px; background: var(--tt-panel); }
+  .tt-dot { left: 10px; top: 50%; width: 9px; height: 9px; margin-top: -4.5px; border-radius: 50%; background: var(--tt-accent); }
+  .tt-l1, .tt-l2 { left: 24px; height: 3px; border-radius: 2px; background: var(--tt-ink); }
+  .tt-l1 { right: 22px; top: 10px; }
+  .tt-l2 { right: 40%; bottom: 10px; opacity: .6; }
+  .tt-check { position: absolute; right: 2px; top: 2px; width: 14px; height: 14px; padding: 1px; border-radius: 50%; background: var(--ink); color: var(--panel); display: none; }
+  .theme-tile[aria-pressed="true"] .tt-check { display: block; }
+  .tt-name { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 11px/1.3 var(--ui); letter-spacing: .04em; color: var(--muted); }
+  .theme-tile[aria-pressed="true"] .tt-name { color: var(--ink); font-weight: 700; }
   .osc-panel .osc-param select { font-size: 12px; }
   /* on a phone the toolbar wraps onto a second row instead of running past the stage's edge (Fullscreen was cut off) */
   @media (max-width: 640px) { .hud-right { max-width: 100%; min-width: 0; } .hud-row { flex-wrap: wrap; justify-content: flex-end; row-gap: 6px; } }

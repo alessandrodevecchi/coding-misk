@@ -36,3 +36,11 @@
 - [x] 6.3 Phase D: letters on the console keys in every theme, square keys in ALU and GRAFITE (D12).
 - [x] 6.4 Phase E: knob numbers and `.knob(n)` sliders in the knobs' colours (D13).
 - [x] 6.5 ALU and GRAFITE in L1, L2, L3, index and tabs, 1440 and 390 px; NEON, LIGHT, HW unchanged but the letters (style dump, console rows); `check:alu-theme`, `check-light-theme --theme alu|grafite`, `test-hardware-theme`, `check-steering`, `check-code-themes`, `check:guide`, `check:knowledge`, build; Guide, strings, `docs/DESIGN-SYSTEM.md`, DEVLOG.
+
+## 7. Theme picker as preview tiles (29 November 2026)
+
+- [x] 7.1 Spec delta: design D14, spec requirement.
+- [x] 7.2 `src/theme-tiles.js` (tiles and swatch values), the ☰ panel and Settings → Appearance, styles in every theme.
+- [x] 7.3 `check:alu-theme` compares the swatches with the tokens; `check-settings` checks the tiles (grid, rows, pressed mark, fit at 390 px).
+- [x] 7.4 Pictures in the five themes at 1440 and 390 px; Guide, `docs/DESIGN-SYSTEM.md`, DEVLOG.
+
