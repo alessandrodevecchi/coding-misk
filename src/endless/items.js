@@ -51,10 +51,12 @@ export const directorOptions = (recipes, recipe, n, o = recipeOptionsAt(recipe, 
 // songs); a recipe saved before has none and replays every song in blocks, as it was heard
 // (steering a grown song, D9: its commands are waypoints of the growth, past steps kept, waypoints.js; a recipe of
 // growth version 1 grows the steered song again, as the radio played it then)
-// → [{ song, entry, plan, opts }] (song 0 of a lead has only song and entry)
+// → [{ song, entry, plan, opts, plain? }] (song 0 of a lead has only song and entry; plain: a grown song as written)
 // the styles a session recipe embeds (invented-styles D10): trial styles the songs used, so a replay needs no store
 export const extraStylesOf = recipe => (recipe && Array.isArray(recipe.extraStyles) ? recipe.extraStyles.filter(r => r && r.id) : []);
-export function sessionItems(recipes, recipe, count, until = null, { grow = growsOnAir(recipe), styles = null } = {}) {
+// only (playlist-open-in-compose): grow only song `only`; the songs before it stay as the director wrote them (opening one
+// song of a session in Compose: its growth does not depend on theirs)
+export function sessionItems(recipes, recipe, count, until = null, { grow = growsOnAir(recipe), styles = null, only = null } = {}) {
   // (invented-styles D10: the styles a session embeds, a trial style, join it as extra styles)
   const extra = extraStylesOf(recipe), all = extra.length ? [...recipes, ...extra.filter(x => !recipes.some(r => r.id === x.id))] : recipes;
   const shapes = grow ? (styles && !extra.length ? styles : { ...(styles || {}), ...Object.fromEntries(all.map(r => [r.id, r])) }) : null;
@@ -71,13 +73,16 @@ export function sessionItems(recipes, recipe, count, until = null, { grow = grow
     // air; its commands steer the growth it had)
     const search = searchOf(recipe), wide = !!search && playedOf(recipe, n) !== 'default';
     const ctx = { profile: g.entry.profile, artist: g.opts.artist || null, into: before && before.transition ? before.transition.kind : null, styles: shapes, phrase: g.plan.phrase, controls: custom ? customControls(custom) : null, ...(search ? { search, wide } : {}), ...(g.opts.length && g.opts.length !== 'style' ? { fitted: true } : {}) };
-    let song;
-    if (grow && g.entry.profile && (!cmds.length || waypointsOnAir(recipe))) song = steerOnAir({ song: g.song, plan: g.plan, opts: g.opts, commands: cmds, seed: recipe.seed, n, ctx, chooser: airChooserOf(recipe) }).song;
+    // (plain: the song as the director wrote it, steered, before its growth: what Open in Compose opens,
+    // playlist-open-in-compose D2)
+    let song, plain;
+    const grows = grow && (only === null || n === only);
+    if (grows && g.entry.profile && (!cmds.length || waypointsOnAir(recipe))) ({ song, plain } = steerOnAir({ song: g.song, plan: g.plan, opts: g.opts, commands: cmds, seed: recipe.seed, n, ctx, chooser: airChooserOf(recipe) }));
     else {
-      song = cmds.length ? steerSong({ song: g.song, plan: g.plan, opts: g.opts, commands: cmds, seed: recipe.seed, n }).song : g.song;
-      if (grow && g.entry.profile) song = growOnAir(song, ctx);
+      song = plain = cmds.length ? steerSong({ song: g.song, plan: g.plan, opts: g.opts, commands: cmds, seed: recipe.seed, n }).song : g.song;
+      if (grows && g.entry.profile) song = growOnAir(song, ctx);
     }
-    out.push({ song, entry: g.entry, plan: g.plan, opts: g.opts });
+    out.push({ song, entry: g.entry, plan: g.plan, opts: g.opts, ...(song && song.onAir && plain && plain !== song ? { plain } : {}) });
   }
   return out;
 }

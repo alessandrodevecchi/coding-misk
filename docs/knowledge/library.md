@@ -40,6 +40,8 @@ Nothing leaves the browser unless the user exports it. A backup file holds it al
 
 **Session versions (D11).** A session item records `version` (the director) and, when it holds a grown song, `shapes` and `growth`. It shows "may sound different" with Freeze when any recorded version differs from the app's; a frozen session never warns. Freeze stores grown songs as heard, marked `grown`.
 
+**Open in Compose from a playlist (playlist-open-in-compose).** A saved composed song opens as the Songs tab opens it (`openCard`); a code song has no button. A session shows a menu of its songs (a one-song session opens at once); the song picked is rebuilt up to it with only its own growth (`radio.rebuild(recipe, i + 1, null, { plain: true, only: i })`) and opens as the director wrote it (`plain` from `sessionItems`) with the profile it played with, through the radio's `composeCopy` and `player.openSong`. A Custom profile becomes the song's `config` (`configFromControls`). A frozen session opens the written song when the rebuild still gives the stored grown song, else the stored song as heard, in Classic. It is a copy: the playlist and the session never change.
+
 **Versions.** Code written by hand can be saved as a new version of a song. Old hand code is upgraded once (`upgradeCode`, `CODE_VERSION`).
 
 **Backup.** Export writes one file. Import merges it: items are joined by id, nothing is lost.

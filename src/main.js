@@ -5643,6 +5643,46 @@ function mixParts(id) {
   }));
   return sessionSongs.get(id);
 }
+// ---------- a playlist's song in Compose (playlist-open-in-compose) ----------
+// the songs of a session for its menu (D2): [{ title, artist, seconds | null }]; stored when frozen, else the songs the
+// mix rebuilt, else a quick rebuild without the growth (the same titles and artists, no length)
+const songSecs = sg => (sg.sections || []).reduce((a, x) => a + x.bars * 240 / (((x.bpm || 120) + (x.bpmEnd ?? x.bpm ?? 120)) / 2), 0);
+function sessionList(id) {
+  const s = playlists.session(id); if (!s || !radio) return [];
+  if (s.frozen) return s.frozen.map(x => ({ title: x.song.title, artist: x.artist || '', seconds: songSecs(x.song) }));
+  const heard = sessionSongs.get(id);
+  return radio.rebuild({ ...s.recipe, growth: undefined }, s.count).map((x, i) => ({ title: x.song.title, artist: x.artist || '', seconds: heard && heard[i] ? songSecs(heard[i]) : null }));
+}
+// a saved song opens as the Songs tab opens it (D1); one song of a session as the Radio's Open in Compose opens the song
+// on air (D2): the song as the director wrote it, with the profile it played with, a copy. What plays stops (D4); the
+// playlist and the session never change
+async function openFromPlaylist(id, index = 0) {
+  if (!isSession(id)) { const i = libraryCards().findIndex(c => c.tr.id === id); if (i < 0) return; await stop(); openCard(i); return; }
+  const s = playlists.session(id); if (!s || !radio) return;
+  const i = Math.max(0, Math.min(s.count - 1, index | 0));
+  // (only up to the chosen song; a frozen session keeps its stored song: a grown one opens as the director wrote it when
+  // the rebuild still gives the same grown song, else as heard, written out in Classic)
+  // (a Live coder song takes a second or two to grow: the toast says so first, painted before the work)
+  const upTo = async () => { toast(t('plOpening')); await new Promise(r => requestAnimationFrame(() => setTimeout(r, 0))); return radio.rebuild(s.recipe, i + 1, null, { plain: true, only: i })[i]; };
+  let item;
+  if (s.frozen) {
+    const f = s.frozen[i]; if (!f) return;
+    if (f.song.onAir) {
+      const fresh = await upTo();
+      if (!fresh || !fresh.plain || JSON.stringify(fresh.song) !== JSON.stringify(f.song)) {
+        const { onAir, ...sg } = clone(f.song);
+        await radio.openInCompose({ ...sg, config: { profile: 'classic', live: false } });
+        toast(t('plOpenedHeard', { title: sg.title })); return;
+      }
+      item = { ...f, plain: fresh.plain };
+    } else item = f;
+  } else item = await upTo();
+  if (!item) return;
+  const sg = radio.composeCopy(item); if (!sg) return;
+  await radio.openInCompose(sg);
+  if (T.id !== sg.id) return;
+  toast(t(!s.frozen && sessionOutdated(s, APP_VERSIONS) ? 'plOpenedOld' : 'plOpened', { title: sg.title }));
+}
 const mixActive = () => !!(mixS && song && song === mixS.p);
 // the song after the last one of the window, from the queue, mixed in when it is a saved song
 function extendMix() {
@@ -5716,6 +5756,8 @@ playlistsTab = createPlaylistsTab({ root: $('#tab-playlist'), t, esc, clock, pla
   video: id => exportSession(id),
   freeze: id => { const s = playlists.session(id); if (!s || !radio) return; playlists.freeze(id, radio.rebuild(s.recipe, s.count)); sessionSongs.delete(id); toast(t('plFrozen')); },
   sessionOf: id => playlists.session(id),
+  canOpen: id => (isSession(id) ? !!playlists.session(id) : libraryCards().some(c => c.tr.id === id && c.tr.kind === 'composed')),
+  sessionList: id => sessionList(id), openInCompose: (id, index) => openFromPlaylist(id, index),
   play: (listId, ids, startId) => playQueue(listId, ids, startId),
   userSong: id => user.tracks.find(u => u.id === id) || null,
   newSongId: () => { let id; do id = 'u-' + Date.now().toString(36) + Math.floor(Math.random() * 1e4); while (user.tracks.some(u => u.id === id)); return id; },
@@ -5794,6 +5836,14 @@ function startCard(i, bar) {
   if (!(song && song.id === tr.id)) songLook(tr.look);
   playSong(p, bar, 'free');
 }
+// the Songs tab's Open in Compose, also the Playlists tab's for a saved song (playlist-open-in-compose D1)
+function openCard(i) {
+  const { tr } = cards[i];
+  if (!loadTrack(tr)) return false;
+  songLook(tr.look);
+  if (mode !== 'track') backToTrack(); else if (ed && !isPlaying()) ed.setCode(compiled.code);
+  showTab('componi'); if (composeViews) composeViews.show('arrangement', { scroll: false }); return true;
+}
 $('#songs').addEventListener('click', e => {
   const card = e.target.closest('[data-song-card]'); if (!card) return;
   const i = +card.dataset.songCard, { tr, p } = cards[i];
@@ -5842,12 +5892,7 @@ $('#songs').addEventListener('click', e => {
       if (tr.kind === 'composed') { if (!rec && !fastJob && !loadTrack(tr)) return; return exportTrack(rec || fastJob ? null : compiled, 'track', v); }
       return exportTrack(p, 'free', v);
     }
-    if (a === 'open') {
-      if (!loadTrack(tr)) return;
-      songLook(tr.look);
-      if (mode !== 'track') backToTrack(); else if (ed && !isPlaying()) ed.setCode(compiled.code);
-      showTab('componi'); if (composeViews) composeViews.show('arrangement', { scroll: false }); return;
-    }
+    if (a === 'open') return openCard(i);
     if (a === 'code') { if (ed) ed.stop(); paused = null; song = p; mode = 'free'; source = { kind: 'song', name: tr.title, id: tr.id }; renderSource(); if (ed) ed.setCode(p.code); updateShare(); return; }
     // every song goes to the trash after a confirmation in the card (#68): the user's songs and versions with a copy,
     // a built-in song is hidden (D3b)

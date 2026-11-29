@@ -1001,6 +1001,11 @@ button.tag-chip:hover { border-color: var(--ink); color: var(--ink); }
 .pl-n, .pl-len { font: 12px var(--mono); color: var(--muted); }
 .pl-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pl-acts { display: flex; gap: 4px; }
+/* the songs of a session to open in Compose (playlist-open-in-compose D2): under the row, one press opens one */
+.pl-songs-menu { grid-column: 1 / -1; display: grid; gap: 2px; padding: 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); }
+.pl-song-pick { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto auto; gap: 8px; align-items: center; text-align: left; font: inherit; color: var(--ink); background: none; border: 1px solid transparent; border-radius: 4px; padding: 4px 6px; cursor: pointer; }
+.pl-song-pick:hover, .pl-song-pick:focus-visible { border-color: var(--a1); background: var(--panel2); }
+.pl-song-pick .muted { font-size: 12px; }
 /* a narrow open playlist (the code panel beside it, a radio session row with seven buttons): the buttons take their own line, so the title stays readable */
 @media (min-width: 701px) {
   @container (max-width: 640px) {

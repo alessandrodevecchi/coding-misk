@@ -17,6 +17,7 @@ import { steerOnAir, airBoundaries, airOffset, directorView, AIR_CHOOSER, choose
 import { PROFILE_CHOICES, RADIO_CHOICES, RADIO_PROFILES, CUSTOM_DEFAULT, customControls, profileOptions, savedSongProfile } from '../endless/profile.js';
 import { growOnAir, airControls, leadOnAir, shapeSearchSetting, searchOf, playedOf } from '../endless/growth.js';
 import { resolveProfile, CONTROLS, displayOf, withDisplay } from '../live/profiles.js';
+import { configFromControls } from '../live/song-config.js';
 import { COMMENT_PRESETS } from '../song/comments.js';
 import { FUNCTION_PRESETS, FUNCTION_OPTIONS } from '../song/writer.js';
 import { OPENINGS, PACES, DEVELOPMENTS, SHAPES_VERSION } from '../song/shapes.js';
@@ -271,6 +272,17 @@ export function createRadio({ liveBus = null, root, t, tx, esc, store, options, 
   // the song to save or open in Compose: a grown song as the director wrote it (steered), with the profile it played
   // with, so Compose grows it with its own controls (D1)
   const songOut = item => (item && item.song && item.song.onAir ? { ...(item.plain || item.song), profile: item.song.onAir.profile } : item && item.song);
+  // a song of a saved session opened in Compose (playlist-open-in-compose D2): songOut, the onAir mark left out, and the
+  // controls a Custom profile (or a song 0 from Compose) had on air as the song's own configuration (owner decision 5)
+  // (merged with the knob moves, #95: wrap the result in knobMovesToPaths as the Radio's own Open in Compose does)
+  function composeCopy(item) {
+    const out = songOut(item); if (!out) return null;
+    const sg = clone(knobMovesToPaths(out));
+    delete sg.onAir;
+    const g = item.grown || {}, cu = g.custom || item.custom, cfg = configFromControls(g.controls || (cu ? customControls(cu) : null));
+    if (cfg) sg.config = cfg;
+    return sg;
+  }
   // the window and its songs, each with its own controls (radio-profiles D7, D8): the song on air in its profile's view,
   // the next one shown (Classic, as before) or hidden (a grown song) as the incoming option says
   // over: { item, song } the window with that song on that item, without changing it (a typed line tried first, #82)
@@ -370,8 +382,10 @@ export function createRadio({ liveBus = null, root, t, tx, esc, store, options, 
   // a song from Compose or a song card goes on in the radio, in the styles closest to it
   // the songs of a session as heard (#38), rebuilt without playing: song 0, then each song with its steering
   // until(out): optional, stops early once true (the radio export by length, #8)
-  function rebuild(recipe, count, until = null) {
-    const out = sessionItems(recipes, recipe, count, until);
+  // plain: a grown song also gives the song as the director wrote it (`plain`, Open in Compose from a playlist,
+  // playlist-open-in-compose D2); left out of what Freeze stores. only: grow only that song (the one to open)
+  function rebuild(recipe, count, until = null, { plain = false, only = null } = {}) {
+    const out = sessionItems(recipes, recipe, count, until, only === null ? {} : { only });
     // a grown song is marked as grown, with what its controls need (Freeze, radio-profiles D11): never grown again
     const grownOf = (x, i) => {
       const a = x.song && x.song.onAir; if (!a) return null;
@@ -381,7 +395,7 @@ export function createRadio({ liveBus = null, root, t, tx, esc, store, options, 
     };
     // (a song in blocks of a Custom session keeps the Custom controls its code was shown with)
     const customOf = (x, i) => (x.entry && x.entry.lead ? null : recipeOptionsAt(recipe, i).custom || null);
-    return out.map((x, i) => { const g = grownOf(x, i), c = g ? null : customOf(x, i); return { song: x.song, transition: x.entry.transition || null, artist: x.entry.artist ? x.entry.artist.name : '', ...(g ? { grown: g } : {}), ...(c ? { custom: clone(c) } : {}) }; });
+    return out.map((x, i) => { const g = grownOf(x, i), c = g ? null : customOf(x, i); return { song: x.song, transition: x.entry.transition || null, artist: x.entry.artist ? x.entry.artist.name : '', ...(g ? { grown: g } : {}), ...(c ? { custom: clone(c) } : {}), ...(plain && g && x.plain ? { plain: x.plain } : {}) }; });
   }
   // the songs of rebuilt items as the radio plays them (radio-profiles D12, the exports): the profile, the controls and
   // whether a song not on air is shown, as windowPlayable gives them
@@ -2962,6 +2976,8 @@ export function createRadio({ liveBus = null, root, t, tx, esc, store, options, 
 
   return {
     render, tick, stop, start, skip, pause, resume, afterHand, restart, seek, command, cancel, pend, cancelPend, info, captions, needs, samplesArrived, setPrep, soulSource, continueSong, playSession, rebuild, exportItems, airSongs,
+    // a playlist's session song opened as the Radio's Open in Compose opens the song on air (playlist-open-in-compose D2, D4)
+    composeCopy, openInCompose: sg => { stop(); return player.openSong(sg); },
     // the session on air as a playlist item (#38)
     get sessionNow() { return S && !S.limit ? sessionItem(S.recipe, S.onAir + 1, S.stream[0].song.title) : null; },
     get steering() { if (!S) return null; const it = S.stream[S.onAir]; if (!it.plan) return { n: it.n, lead: true, commands: [], plan: null, song: it.song, recipe: clone(S.recipe) }; return { n: it.n, commands: it.commands.map(c => ({ ...c })), plan: { bars: it.plan.bars, phrase: it.plan.phrase, targets: it.plan.plan.map(d => d.target), curves: it.plan.plan.map(d => d.curves || {}), roles: it.plan.plan.map(d => d.role), locked: it.plan.locked || [], lockedParts: it.plan.lockedParts || [], added: clone(it.plan.added || []), risers: clone(it.plan.risers || []), usualHigh: it.plan.usualHigh, hardMax: it.plan.hardMax, gestures: clone(it.plan.gestures || []) }, song: it.song, recipe: clone(S.recipe) }; },
