@@ -132,6 +132,8 @@ function knobSlider(id, n, els, onSlide, sliderOf) {
   el.dataset.n = String(n);
   const info = sliderOf ? sliderOf(n) : null, input = el.querySelector('input');
   el.querySelector('.cm-knob-n').textContent = info && info.label ? info.label : `knob ${n}`;
+  // (the knob's colour in ALU, theme-alu D13: its device's on the open track, else none)
+  el.dataset.kc = info && info.c ? String(info.c) : '';
   input.setAttribute('aria-label', info && info.label ? info.label : `knob ${n}`);
   if (info && Number.isFinite(info.u) && document.activeElement !== input) input.value = String(info.u);
   return el;

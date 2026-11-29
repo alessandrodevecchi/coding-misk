@@ -67,6 +67,31 @@ export const DEVICES = {
 // devices with no values (rev, jux) have none
 export const MAIN_ARG = { echo: 'count', off: 'semitones', ply: 'times', degrade: 'amount', seg: 'steps', delay: 'amount', reverb: 'amount', distort: 'amount', shape: 'amount', crush: 'bits', coarse: 'amount', phaser: 'depth', tremolo: 'depth', vowel: 'vowel', hpf: 'cutoff', lpf: 'cutoff', fm: 'index', fold: 'amount', ring: 'amount', pan: 'position', adsr: 'sustain' };
 export const mainArg = name => (DEVICES[name] ? DEVICES[name].knob || MAIN_ARG[name] || null : null);
+// the knobs' colours of a rack (theme-alu D11): the main value of a row drawn as a knob (a number, not a choice), the
+// first four knobs in rack order take the colours 1 to 4 (blue, green, white, orange), the others 0 (neutral); one
+// entry per device, 0 for a row with no knob
+export function knobColours(rack) {
+  let n = 0;
+  return (rack || []).map(d => {
+    const spec = d && DEVICES[d.device], m = spec && mainArg(d.device), x = m && spec.args.find(a => a[0] === m);
+    if (!x || x[1] !== 'num') return 0;
+    n++;
+    return n <= 4 ? n : 0;
+  });
+}
+// where a device's main value sits in the code the rack writes for it (theme-alu D13): { code, at, len } with `code` the
+// device's code as written, or null when the value is not written as a plain number there (a choice, a movement
+// device, a Pan in motion, an FM rise). Found by writing the code again with a marker value
+const MARK = 777.777;
+export function knobNumber(d, type) {
+  const spec = d && DEVICES[d.device], m = spec && mainArg(d.device);
+  if (!spec || !m || spec.kind === 'move' || !spec.args.some(a => a[0] === m && a[1] === 'num')) return null;
+  const a = deviceArgs(d), code = spec.code(a, type), marked = spec.code({ ...a, [m]: MARK }, type);
+  const at = marked.indexOf(f(MARK));
+  if (at < 0 || marked.slice(0, at) !== code.slice(0, at)) return null;
+  const num = /^-?\d+(?:\.\d+)?/.exec(code.slice(at));
+  return num && Number(num[0]) === Number(f(a[m])) ? { code, at, len: num[0].length } : null;
+}
 // the controls a device writes as a base value later on the line (sound-modulation D2): #94's variation leaves them out
 // (src/song/writes.js, also read by the variation without importing the rack)
 export { deviceWrites, WRITES } from './writes.js';

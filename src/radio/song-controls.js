@@ -68,10 +68,11 @@ export function genreChips({ state, recipes, t, esc }) {
   return `<div class="chips genre-chips" role="group">${genresOf(recipes).map(g => { const ids = recipes.filter(r => r.genre === g).map(r => r.id), on = ids.length && ids.every(id => state.styles.includes(id)); return `<button class="chip small" data-genre-pick="${esc(g)}" aria-pressed="${!!on}" title="${esc(t('nsGenreTip'))}">${esc(t(`g:${g}`))}</button>`; }).join('')}</div>`;
 }
 // a knob (chaos, energy, complexity, talk) with its die; value and mark: the radio's compilation shows the song on air's
-// value and the lock of a knob held by hand; fader: the hardware theme draws it as a fader (D10)
-export function knobSlider({ t, esc, lastDice, prefix }, k, label, help, { value, mark = '', fromComp = false, fader = false } = {}) {
+// value and the lock of a knob held by hand; fader: the hardware theme draws it as a fader (D10); kc: the knob's colour
+// in ALU and GRAFITE (1-4, theme-alu D11), drawn as a coloured knob there
+export function knobSlider({ t, esc, lastDice, prefix }, k, label, help, { value, mark = '', fromComp = false, fader = false, kc = null } = {}) {
   const tip = key => `title="${esc(t(key))}"`, id = idOf(prefix, k);
-  return `<div class="ctrl${fromComp ? ' from-comp' : ''}" ${tip(help)}><div class="row"><label class="lbl" for="${id}">${esc(t(label))}</label>${mark}${dieHtml({ t, esc, lastDice }, 'knob', 'diceKnob', '', k)}<output>${fmt(value)}</output></div><input id="${id}" type="range" min="0" max="1" step="0.05" value="${value}" data-opt="${k}"${fader ? ' data-fader="h"' : ''} ${tip(help)}></div>`;
+  return `<div class="ctrl${fromComp ? ' from-comp' : ''}"${kc ? ` data-kc="${kc}"` : ''} ${tip(help)}><div class="row"><label class="lbl" for="${id}">${esc(t(label))}</label>${mark}${dieHtml({ t, esc, lastDice }, 'knob', 'diceKnob', '', k)}<output>${fmt(value)}</output></div><input id="${id}" type="range" min="0" max="1" step="0.05" value="${value}" data-opt="${k}"${fader ? ' data-fader="h"' : ''}${kc ? ' data-alu-knob' : ''} ${tip(help)}></div>`;
 }
 // the dice of the knobs with the range switch, and the sounds die with its seed
 export function diceRow({ state, t, esc, lastDice }) {

@@ -35,7 +35,7 @@ const stamp = (o, fresh = false) => { if (fresh || !o.created) o.created = today
 import { validateSong } from './song/validate.js';
 import { cropCode } from './song/crop.js';
 import { FORMAT, VERSION, SETTING_FIELDS, SOUND_FIELDS, SECTION_DEFAULTS, VISUALS, VOICE_DEFAULT, VOICE_STYLES, styleOf, fromScenes, clipState } from './song/format.js';
-import { DEVICES, deviceArgs, newDevice, choiceLabel, deviceFits, mainArg } from './song/rack.js';
+import { DEVICES, deviceArgs, newDevice, choiceLabel, deviceFits, mainArg, knobColours, knobNumber } from './song/rack.js';
 import { renderDeviceGraph, tickGraphs, gateStepAt, gateToggled, rackMapHtml, INFO_ICON } from './widgets/device-graphs.js';
 import { MOVE_TYPES, MOVE_MAX, SWEEP_DEFAULTS, PATH_PRESETS, pathPreset, pathPoints, pathAt, setLiveKnobs, liveKnobs, liveMap, hasLive, knobOf, moveKey, sweepOffsetAt, gesturePoints, recordedPath, pathBuses, PATH_MAX_SONG, MOVE_DEVICES, setKnob } from './song/movement.js';
 import { createLiveBus, installKnob, showKnob } from './sounds/live-bus.js';
@@ -831,6 +831,7 @@ const ready = new Promise(res => { const iv = setInterval(() => { if (el.editor)
 // is there (song-functions)
 ready.then(() => {
   codeThemes.attach(ed);
+  codeThemes.setKnobMarks(knobMarks);
   const plain = ed.evaluate.bind(ed);
   ed.evaluate = async (autostart = true) => {
     // the code shown when evaluated: what a takeover restores when it cannot complete an edit (takeover-pending-edit tk1)
@@ -4239,16 +4240,17 @@ function showRackOpen(tr, rack) {
 }
 // one value of a device as a control: a slider for a number, a menu for a choice; main: the row's control (no label
 // shown, the name in aria-label; a movement device's knob keeps its drawn mark)
-function devArgHtml(d, i, spec, a, x, main = false) {
+// (kc: the main control's knob colour in ALU and GRAFITE, theme-alu D11, from knobColours: 1-4, 0 neutral)
+function devArgHtml(d, i, spec, a, x, main = false, kc = 0) {
   const [name, kind, , lo, hi, step] = x, id = `dev-${i}-${name}`, label = t(name === 'amount' && d.device === 'path' ? 'arg_pathAmount' : 'arg_' + name);
   const knob = spec.knob === name;
   const tip = knob ? ` title="${esc(t(hasLive(d) ? 'moveKnobLiveTip' : 'moveKnobTip'))}"` : name === 'phase' ? ` title="${esc(t(d.device === 'pump' ? 'phaseTipPump' : d.device === 'gate' ? 'phaseTipGate' : 'phaseTip'))}"` : '';
   const aria = main ? ` aria-label="${esc(t('devMain', { name: tx(spec.label), arg: label }))}"` : '';
   const input = kind === 'choice'
     ? `<select id="${id}" data-dev-arg="${i}:${name}"${aria}>${lo.map(v => `<option value="${v}"${v === a[name] ? ' selected' : ''}>${esc(x[4] ? choiceLabel(x, v, getLang()) : devValue(name, v))}</option>`).join('')}</select>`
-    : `<input type="range" id="${id}" data-dev-arg="${i}:${name}" min="${lo}" max="${hi}" step="${step}" value="${a[name]}"${aria} data-fader="h">`;
+    : `<input type="range" id="${id}" data-dev-arg="${i}:${name}" min="${lo}" max="${hi}" step="${step}" value="${a[name]}"${aria} data-fader="h"${main ? ' data-alu-knob' : ''}>`;
   const out = kind === 'choice' ? '' : `<output data-dev-out="${i}:${name}"></output>`;
-  if (main) return `<div class="ctrl dev-main${knob ? ' dev-knob' : ''}${kind === 'choice' ? ' dev-main-choice' : ''}"${tip}>${knob ? `<span class="dev-mark">${KNOB_LIVE}</span>` : ''}${input}${out}</div>`;
+  if (main) return `<div class="ctrl dev-main${knob ? ' dev-knob' : ''}${kind === 'choice' ? ' dev-main-choice' : ''}"${kind === 'choice' ? '' : ` data-kc="${kc}"`}${tip}>${knob ? `<span class="dev-mark">${KNOB_LIVE}</span>` : ''}${input}${out}</div>`;
   if (kind === 'choice') return `<div class="ctrl"${tip}><label class="lbl" for="${id}">${esc(label)}</label>${input}</div>`;
   return `<div class="ctrl"${tip}><div class="row"><label class="lbl" for="${id}">${esc(label)}</label>${out}</div>${input}</div>`;
 }
@@ -4270,7 +4272,7 @@ function deviceHtml(d, i, tr, open = false) {
     <div class="dev-row"><button class="led" data-dev-on="${i}" aria-pressed="${d.on !== false}" aria-label="${esc(t('onoff', { name: label }))}"></button>
       <b class="dev-name" title="${esc(label)}">${esc(label)}</b>
       <div class="dgraph dgraph-mini dev-mini" data-dev-mini="${i}" data-dg-size="mini" aria-hidden="true"></div>
-      ${mainX ? devArgHtml(d, i, spec, a, mainX, true) : `<span class="dev-none">${esc(t('devNoValues'))}</span>`}
+      ${mainX ? devArgHtml(d, i, spec, a, mainX, true, knobColours(tr.rack)[i]) : `<span class="dev-none">${esc(t('devNoValues'))}</span>`}
       <span class="dev-tools">${recDotHtml(d, i, tr)}<button class="mini dev-ico dev-up" data-dev-move="${i}:-1" ${i === 0 ? 'disabled' : ''} aria-label="${esc(t('moveUp'))}" title="${esc(t('moveUp'))}">${DEV_ICO.up}</button><button class="mini dev-ico dev-down" data-dev-move="${i}:1" ${i === n - 1 ? 'disabled' : ''} aria-label="${esc(t('moveDown'))}" title="${esc(t('moveDown'))}">${DEV_ICO.down}</button><button class="mini dev-ico dev-det" data-dev-open="${i}" aria-expanded="${open}" aria-controls="devb-${i}" aria-label="${esc(t('devDetails', { name: label }))}" title="${esc(t('devDetailsTip'))}">${DEV_ICO.det}</button><button class="mini dev-ico dev-x" data-dev-del="${i}" aria-label="${esc(t('remove'))}" title="${esc(t('remove'))}">${DEV_ICO.x}</button></span></div>
     <div class="dev-body" id="devb-${i}"${open ? '' : ' hidden'}>
       ${graph}${knobRecHtml(d, i, tr)}${body}
@@ -4305,6 +4307,7 @@ function syncRack(tr, host = document) {
     renderDeviceGraph(host.querySelector(`[data-dev-mini="${i}"]`), d, graphCtx(tr));
     if (d.path && d.device !== 'path') renderDeviceGraph(host.querySelector(`[data-dev-gesture="${i}"]`), gestureGraph(d), graphCtx(tr));
   });
+  knobMarksChanged();
 }
 // selezionando una traccia, il suo blocco nel codice viene evidenziato e portato in vista
 function highlightTrack() {
@@ -4389,6 +4392,37 @@ function renderTrackPanel() {
     ? list.map(i => `<div class="tp-host${panelView === 'full' ? ' tp-full' : ''}" data-ptrk="${i}" aria-current="${i === tk}">${panelHtml(i)}</div>`).join('')
     : `<p class="note">${t('nothingPlays')}</p>`);
   $$('#track-panel [data-ptrk]').forEach(fillPanel);
+  knobMarksChanged();
+}
+// ---------- code numbers in the knobs' colours (theme-alu D13) ----------
+// In the open track's block of the code (its "// ===== name · type =====" header to the next one), each coloured knob's
+// device code as the rack writes it, and in it the knob's number: ranges with the knob's colour for the code panel's
+// marks (src/code-themes/install.js; drawn only in ALU and GRAFITE on the Alu code theme). A block written another way
+// (functions, the hidden mixer) finds nothing. The same ranges can come later from the Live coder's slider(...).
+function knobMarks(doc) {
+  const tr = mode === 'track' ? curTrack() : null;
+  if (!tr || !(tr.rack || []).length) return [];
+  const cols = knobColours(tr.rack);
+  if (!cols.some(Boolean)) return [];
+  const head = `// ========== ${[...new Set([tr.name || tr.id, tr.type])].join(' · ')} ==========`, from = doc.indexOf(head);
+  if (from < 0) return [];
+  const next = doc.indexOf('\n// ========== ', from + head.length), block = doc.slice(from, next < 0 ? doc.length : next), out = [];
+  tr.rack.forEach((d, i) => {
+    const m = cols[i] && d.on !== false ? knobNumber(d, tr.type) : null;
+    if (!m) return;
+    for (let at = block.indexOf(m.code); at >= 0; at = block.indexOf(m.code, at + m.code.length)) out.push({ from: from + at + m.at, to: from + at + m.at + m.len, c: cols[i] });
+  });
+  return out.sort((x, y) => x.from - y.from);
+}
+// the open track or its rack changed: the marks and the editor's .knob(n) sliders take the new colours
+function knobMarksChanged() {
+  try { codeThemes.marksChanged(); } catch (e) {}
+  for (const el of (globalThis.miskKnobSliders || new Map()).values()) { const c = knobSliderColour(+el.dataset.n); if ((el.dataset.kc || '') !== (c ? String(c) : '')) el.dataset.kc = c ? String(c) : ''; }
+}
+// the colour of knob n's slider in the editor: its device's knob colour when the device is on the open track
+function knobSliderColour(n) {
+  const e = mode === 'track' ? liveKnobs(T.tracks).find(x => x.n === n) : null;
+  return e && e.track === tk ? knobColours(T.tracks[tk].rack)[e.device] || 0 : 0;
 }
 // Compose a part (material-generator, D11): a new pattern from the song's key, chords, meter and style; the seed is
 // <song id>:<track id>:<number>, so the same number gives the same part. With a preset: keep its rhythm or its notes.
@@ -4990,7 +5024,7 @@ function editorKnob(n, u, released) {
 function editorKnobInfo(n) {
   const e = liveKnobs(T.tracks).find(x => x.n === n), tr = e && T.tracks[e.track], d = tr && tr.rack[e.device];
   if (!d) return null;
-  return { label: `${tr.name || t(tr.type)} · ${tx(MOVE_DEVICES[d.device].label)}`, u: knobHold && knobHold.n === n ? (knobHold.value - knobOf(d).value) / ((knobOf(d).max - knobOf(d).min) || 1) : 0 };
+  return { label: `${tr.name || t(tr.type)} · ${tx(MOVE_DEVICES[d.device].label)}`, c: knobSliderColour(n), u: knobHold && knobHold.n === n ? (knobHold.value - knobOf(d).value) / ((knobOf(d).max - knobOf(d).min) || 1) : 0 };
 }
 // the record dot of a device's knob (K3): one small button, the first of the card's tools; only on a device whose knob
 // moves a held note

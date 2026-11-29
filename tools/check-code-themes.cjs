@@ -211,7 +211,7 @@ const rgb = h => { const m = /^#?([0-9a-f]{6})$/i.exec(h); if (!m) return h; con
   await setTheme({ theme: 'auto' });
   await page.click('#open-settings'); await sleep(600); await page.click('[data-set-nav="code"]'); await sleep(200);
   const card = await CT(() => { const sel = document.querySelector('#set-code-theme'); if (!sel) return null; const row = sel.closest('.set-row'); return { value: sel.value, groups: sel.querySelectorAll('optgroup').length, options: sel.options.length, hint: row.querySelector('.hint') ? row.querySelector('.hint').textContent : '' }; });
-  check(card && card.value === 'auto' && card.groups === 2 && card.options === 11, 'Settings → Code: Code theme with Automatic, the app\'s themes and Strudel\'s', JSON.stringify(card));
+  check(card && card.value === 'auto' && card.groups === 2 && card.options === 12, 'Settings → Code: Code theme with Automatic, the app\'s themes and Strudel\'s', JSON.stringify(card));
   check(card && /Neon/.test(card.hint), 'the line under the menu names the theme Automatic uses', card && card.hint);
   await page.selectOption('#set-code-theme', 'terminal'); await sleep(400);
   s = await state(); check(s.installed === 'terminal' && s.S.theme === 'terminal', 'choosing Terminal in Settings installs it and saves it', `${s.installed} ${JSON.stringify(s.S)}`);

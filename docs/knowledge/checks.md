@@ -36,7 +36,7 @@ Node checks need nothing but `npm install`. Browser checks need the dev server (
 | The assistant, the command registry, a console command's entry (`src/ai/`, `docs/AGENT-API.md`) | `check:agent-api` (the registry and the generated document; `npm run agent-api` writes it), `check:ai` (prompt, schema, guards, validator), `check:guide` | `check-ai.cjs` (fake built-in model) |
 | Code themes, the code panel's look, `drawCode` (`src/code-themes/`) | `check:code-themes`, `check:video`, `check:guide` | `check-code-themes.cjs`, `check-settings.cjs`, `check-video.cjs` |
 | Light app theme (`src/theme-light.css`, the theme switch) | `check:light-theme`, `check:guide` | `check-light-theme.cjs`, `check-settings.cjs` |
-| ALU app theme (`src/theme-alu.css`, its variant) | `check:alu-theme`, `check:light-theme`, `check:code-themes`, `check:guide` | `check-light-theme.cjs --theme alu` and `alu-dark`, `check-settings.cjs` |
+| ALU and GRAFITE app themes (`src/theme-alu.css`; coloured knobs in `src/hardware.js`, code marks in `src/code-themes/install.js`) | `check:alu-theme`, `check:light-theme`, `check:code-themes`, `check:guide` | `check-light-theme.cjs --theme alu` and `grafite`, `check-settings.cjs`, `test-hardware-theme.cjs` (the HW knobs unchanged), `check-steering.cjs` (console keys) |
 | The Compose arranger, ruler and seeking (`playMap`, the growth and ending columns, the ghost narrator row) | `check:guide` | `check-timeline.cjs`, `check-preview.cjs`, `check-player.cjs`, `check-hand.cjs` |
 | Anything a note or a recipe describes | `check:knowledge` | |
 | Strudel version, sounds | `catalog:strudel`, `check:strudel`, `check:sound-guard` | `check-sounds.cjs`, `check-style-sounds.cjs` |
