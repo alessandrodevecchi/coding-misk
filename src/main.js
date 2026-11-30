@@ -112,7 +112,7 @@ import { createLiveLink } from './live/link.js';
 import { tempoClock } from './render/tempo.js';
 import { createSoulScene } from './soul/scene.js';
 import { createSoulDisplay } from './soul/display.js';
-import { FOLLOW, LOCK, DICE, REVERT, BIN, COMPOSE, RHYTHM, NOTES, LISTEN, KEEP, RESET_CONFIG, GROWING, FLASK, STOP, POWER, PLUS, CHEVRON, EYE_CLOSED, EYE_HALF, EYE_OPEN, KNOB_LIVE } from './icons.js';
+import { FOLLOW, LOCK, DICE, REVERT, BIN, COMPOSE, RHYTHM, NOTES, LISTEN, KEEP, RESET_CONFIG, VIEW_FREE, VIEW_SECTIONS, GROWING, FLASK, STOP, POWER, PLUS, CHEVRON, EYE_CLOSED, EYE_HALF, EYE_OPEN, KNOB_LIVE } from './icons.js';
 import { playHere } from './player/play-here.js';
 import { ICON_BY_NAME, iconLabel, PLAY, PAUSE, NEXT, PREV, ARROW_LEFT, ARROW_RIGHT, EXPORT, SCISSORS, RADIO, ARROW_UP, ARROW_DOWN, TARGET, RAMP, GEAR, CABLE_OFF } from './icons.js'; // controls-polish (P1)
 import { createPreview, previewOrbit } from './player/preview.js';
@@ -1540,8 +1540,8 @@ function phControls(tab, o, on) {
     if (k === 'stop') return key(k, STOP, t('phStop'));
     if (k === 'next') return key(k, NEXT, t('phNext'), !!(radio && radio.paused));
     // the radio has no earlier song to go back to: Previous starts the song on air again, as the bar's does, once it
-    // is past its first bar (hidden before)
-    if (k === 'prev') return radioPastFirstBar() ? key(k, PREV, t('phRestart')) : '';
+    // is past its first bar (always there, disabled before, so the strip keeps its width: fix-30)
+    if (k === 'prev') return key(k, PREV, t('phRestart'), !radioPastFirstBar());
     if (k === 'back') return key(k, ARROW_LEFT, t('phBarBack'), !grid);
     if (k === 'fwd') return key(k, ARROW_RIGHT, t('phBarFwd'), !grid);
     return '';
@@ -2638,7 +2638,10 @@ function renderTrackPick() {
 function renderArranger() {
   const total = T.sections.reduce((a, s) => a + s.bars, 0);
   $('#arranger').classList.toggle('tl-mode', arrMode === 'timeline');
-  $$('[data-arr-mode]').forEach(b => b.setAttribute('aria-pressed', b.dataset.arrMode === arrMode));
+  // one key for the view (fix-30, A1): the icon and name of the view in use; pressed, the other view
+  { const b = $('#arr-mode-btn'), tl = arrMode === 'timeline', go = t('arrSwitchTo', { view: t(tl ? 'viewSections' : 'viewTimeline') });
+    b.dataset.mode = arrMode; b.title = go; b.setAttribute('aria-label', go);
+    const h = `${tl ? VIEW_FREE : VIEW_SECTIONS}<span>${esc(t(tl ? 'viewTimeline' : 'viewSections'))}</span>`; if (b.dataset.h !== h) { b.innerHTML = h; b.dataset.h = h; } }
   $('#arr-mode-hint').textContent = arrMode === 'timeline' ? t('timelineHint') : '';
   const own = hasBuild(T), lt = $('#live-toggle'), lv = liveOf(T), crescendo = lv.on && lv.style === 'crescendo';
   lt.setAttribute('aria-pressed', own || lv.on); lt.disabled = own && !crescendo; lt.title = own && !crescendo ? t('liveOwn') : t('liveHint');
@@ -2920,6 +2923,7 @@ function renderRevert() {
   }
   const q = $('#tr-revert-quick');
   q.hidden = !on;
+  $('#dirty-mark').hidden = !dirty;
   if (!q.querySelector('.ico')) q.innerHTML = RESET_CONFIG;
   const tip = t(builtin && !user.tracks.some(u => u.id === T.id) ? 'revertQuickOrig' : 'revertQuick');
   q.title = tip; q.setAttribute('aria-label', tip);
@@ -3141,6 +3145,8 @@ function resetTrial(id) {
 // ↺ Original configuration sits in the song actions next to ↺ Original song (outside the live build panel: the original
 // configuration may be the Live build off, with the panel closed); disabled, with its tooltip, when there is no trial
 $('#cfg-reset').addEventListener('click', () => { if ($('#cfg-reset').getAttribute('aria-disabled') !== 'true') resetTrial(T.id); });
+// the small ↺ beside the "configuration changed" mark in the strip (fix-30): the same action, no confirmation (as ↺ Original configuration)
+$('#cfg-reset-quick').addEventListener('click', () => resetTrial(T.id));
 // the "configuration changed" mark and the ↺ in the song actions of Compose
 // the Compose navigation's extras (D6): the tracks of the song (grey counter) and its length on Arrangement, the
 // profile on Growth, a dot on Voices while the narrator speaks
@@ -3154,7 +3160,8 @@ function composeViewInfo(id) {
 }
 function renderTrialMark() {
   const on = !!trialOf(T);
-  $('#cfg-changed').hidden = !on;
+  $('#cfg-changed').hidden = !on; $('#cfg-mark').hidden = !on;
+  const q = $('#cfg-reset-quick'); if (!q.querySelector('.ico')) q.innerHTML = RESET_CONFIG;
   $('#cfg-reset').innerHTML = `${RESET_CONFIG}<span>${esc(t('configBackLbl'))}</span>`;
   $('#cfg-reset').setAttribute('aria-disabled', String(!on));
 }
@@ -3199,10 +3206,10 @@ $('#live-toggle').addEventListener('click', () => {
   renderArranger(); if (!$('#tab-brani').hidden) renderSongs();
   wakeGrowWait();
 });
-$$('[data-arr-mode]').forEach(b => b.addEventListener('click', () => {
-  arrMode = b.dataset.arrMode === 'timeline' ? 'timeline' : 'sections'; store.set('coding-misk-arr-mode', arrMode);
+$('#arr-mode-btn').addEventListener('click', () => {
+  arrMode = arrMode === 'timeline' ? 'sections' : 'timeline'; store.set('coding-misk-arr-mode', arrMode);
   selClip = null; renderArranger(); renderTrackPanel();
-}));
+});
 
 // ---------- barra di riproduzione: tempo continuo, clic o trascinamento per spostarsi ----------
 // la posizione si calcola sui blocchi delle sezioni, così funziona in entrambe le viste
@@ -5616,17 +5623,22 @@ $('#guide').addEventListener('click', e => {
   const sh = e.target.closest('[data-g-show]'); if (sh) showFeature(sh.dataset.gShow);
 });
 // the section's help (ui-polish-help-voices-complexity D1, D2): Radio, Compose, the Groove Lab and Settings have the
-// icon at the end of their navigation; Songs, Playlists and Decode (no views) keep a "?" at the end of their intro line
-// (Decode with a file: in its strip, data-own). Every one opens the help popover; the Guide's texts load on first use.
+// icon at the end of their navigation; Songs, Playlists and Decode have no navigation row, so the same icon (same look,
+// .snav-help) stands at the top right of the section's head row (fix-30, un1): the intro's row, or Decode's strip with
+// a file (data-own, drawn by src/decode/tab.js). Every one opens the help popover; the Guide's texts load on first use.
 const helpCard = tab => GUIDE_HELP[tab];
 const HELP_INLINE = ['brani', 'playlist', 'decode'];
+const helpBtn = (id, own = false) => `<button type="button" class="snav-help btn icon sec-help" data-g-help="${id}"${own ? ' data-own' : ''} aria-haspopup="dialog" aria-expanded="false" title="${esc(t('helpSection'))}" aria-label="${esc(t('helpSection'))}">${HELP_Q}</button>`;
+globalThis.codingMiskHelpBtn = helpBtn;
 function ensureHelp(tab) {
   const sec = $('#tab-' + tab), id = helpCard(tab);
-  if (!sec || !id || sec.querySelector('.intro .g-help, .g-help[data-own]')) return;
-  const intro = sec.querySelector(':scope > .intro'); if (!intro) return;
-  // (inline at the end of the text: the intro stays one paragraph, D1)
-  const p = intro.matches('p') ? intro : intro.querySelector('p') || intro;
-  p.insertAdjacentHTML('beforeend', ` <button class="g-help" data-g-help="${id}" aria-haspopup="dialog" aria-expanded="false" title="${esc(t('helpSection'))}" aria-label="${esc(t('helpSection'))}">?</button>`);
+  if (!sec || !id) return;
+  const own = sec.querySelector('.sec-help[data-own]'), head = sec.querySelector(':scope > .sec-help:not([data-own])');
+  // (Decode's strip has its own; the head's icon then goes)
+  if (own) { if (head) head.remove(); sec.classList.remove('has-sec-help'); return; }
+  if (head || !sec.querySelector(':scope > .intro')) return;
+  sec.classList.add('has-sec-help');
+  sec.insertAdjacentHTML('afterbegin', helpBtn(id));
 }
 for (const tab of HELP_INLINE) { const sec = $('#tab-' + tab); if (sec) { new MutationObserver(() => ensureHelp(tab)).observe(sec, { childList: true, subtree: true }); ensureHelp(tab); } }
 const helpPop = globalThis.codingMiskHelpPop = createHelpPop({ t, tx, load: loadGuide, openGuide, linkIcon: TARGET, closeIcon: CROSS });
@@ -6946,20 +6958,27 @@ const soulDisplay = createSoulDisplay({
   // L2 and L3: the display takes the stage's place, the stage goes to size zero and the cable is off (D5)
   inPlace: () => ['l2', 'l3'].includes(document.documentElement.dataset.layoutNow),
   onOpen: () => syncSoulNote(),
+  onNoCable: () => flashSoulNote(),
   onStage: () => { if (stageVideo) stageVideo.tick(); },
 });
 globalThis.codingMiskSoulDisplay = soulDisplay;
 // the stage bar's note while the display stands in the stage's place: the cable plug is not available there
 // (the full text when the bar has room for it, else a short one, measured by the stage bar (ly22); the tooltip and
 // the accessible name always carry the full text)
+// (fix-30, dp6: the bar keeps the song's readout; the short note flashes over it for about 2 s only when the person
+// tries to plug the cable, the display's override key, and never changes the bar's form)
+let soulNoteTimer = 0;
+function flashSoulNote() {
+  const n = $('#soul-note');
+  n.title = t('soulCableOffTip'); n.setAttribute('aria-label', t('soulCableOff'));
+  n.innerHTML = `${CABLE_OFF}<span>${esc(t('soulCableOffShort'))}</span>`;
+  n.hidden = false;
+  clearTimeout(soulNoteTimer);
+  soulNoteTimer = setTimeout(() => { n.hidden = true; }, 2000);
+}
 function syncSoulNote() {
-  const n = $('#soul-note'), on = soulDisplay.open && soulDisplay.place === 'in';
-  if (on && n.dataset.lang !== getLang()) {
-    n.dataset.lang = getLang(); n.title = t('soulCableOffTip'); n.setAttribute('aria-label', t('soulCableOff'));
-    n.innerHTML = `${CABLE_OFF}<span class="sn-long" data-long aria-hidden="true">${esc(t('soulCableOff'))}</span><span class="sn-short" aria-hidden="true">${esc(t('soulCableOffShort'))}</span>`;
-    if (globalThis.codingMiskStageBar) globalThis.codingMiskStageBar.fit();
-  }
-  n.hidden = !on;
+  if (soulDisplay.open && soulDisplay.place === 'in') return;
+  clearTimeout(soulNoteTimer); $('#soul-note').hidden = true;
 }
 document.addEventListener('misk-layout', () => { soulDisplay.relayout(); syncSoulNote(); });
 function syncSoul() {

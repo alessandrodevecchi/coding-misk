@@ -15,8 +15,8 @@ export function createStageBar({ bar, more, t }) {
     // measure each form closed, in order; the first that fits wins
     const was = form;
     bar.removeAttribute('data-open');
-    // a note with a long and a short text (data-fit-text: the cable note, ly22) counts with its short text while the
-    // form is picked, then shows its long text when that fits in the row and in its own box
+    // a note with a long and a short text (data-fit-text, ly22; none today: the cable note flashes over the readout
+    // since fix-30) counts with its short text while the form is picked, then shows its long text when that fits
     const notes = [...bar.querySelectorAll('[data-fit-text]')].filter(n => !n.hidden);
     for (const n of notes) n.dataset.fit = 'short';
     let pick = 'more';

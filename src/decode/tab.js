@@ -921,16 +921,16 @@ export function createDecodeTab({ root, app }) {
       panel.mount(root.querySelector('#dc-lib-slot'), false);
       return;
     }
-    // the strip (layouts-and-navigation D8, D14): the file and "Another file", the tempo, the Guide's "?", "Play this"
-    // with the time and "Open in Compose"; it sticks under the header while the tab scrolls. The library panel opens
+    // the strip (layouts-and-navigation D8, D14): the file and "Another file", the tempo, "Play this" with the time and
+    // "Open in Compose", the help icon last (fix-30); it sticks under the header while the tab scrolls. The library panel opens
     // under it (its slot is the strip's last row). The tab's intro shows only while no file is open.
     const strip = (tempo, compose) => `<div class="sec-strip dc-strip" id="dc-strip"><h2 class="dc-h sr-only">${esc(t('dcHeading'))}</h2>
         <span class="dc-fname" title="${esc(cur.name)}">${ICON.file} <span>${esc(cur.name)} · ${esc(clock(cur.duration))}</span></span>
         <button class="btn" id="dc-another" aria-expanded="${panelOpen}">${esc(t('dcAnother'))}</button>
         ${tempo ? `<span class="dc-strip-tempo" id="dc-tempo-box" role="group" aria-label="${esc(t('dcTempo'))}">${tempoHtml()}</span>` : ''}
-        <button class="g-help" data-g-help="decode" data-own aria-haspopup="dialog" aria-expanded="false" title="${esc(t('helpSection'))}" aria-label="${esc(t('helpSection'))}">?</button>
         <div class="dc-acts ss-acts">${phSlot('decode')}<span class="dc-time" id="dc-time"></span>${compose ? `
           <button class="btn" id="dc-compose" title="${esc(t(modelB ? 'dcComposeTip' : 'dcComposeRunTip'))}">${full && full.then === 'compose' ? '<span class="growing-mark dc-grow" aria-hidden="true"></span>' : ICON.open} ${esc(t('dcOpenCompose'))}</button>` : ''}</div>
+        ${globalThis.codingMiskHelpBtn ? globalThis.codingMiskHelpBtn('decode', true) : ''}
         <div class="dc-lib-slot" id="dc-lib-slot"></div>
       </div>`;
     if (cur.videoOnly) {

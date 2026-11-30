@@ -36,7 +36,7 @@ const MONO = { neon: 'grayscale(1) sepia(1) hue-rotate(62deg) saturate(3.2) brig
 // getCyc(): cycle now; isPlaying(); onOverride(on): the stage must show the soul (or not); inPlace(): the layout in use
 // puts the display in the stage's place (L2, L3); onOpen(on): the display opens or has closed; onStage(): the stage went
 // to size zero or came back
-export function createSoulDisplay({ stagewrap, row, scene, store, isHw, getCyc, isPlaying, onOverride, inPlace = () => false, onOpen = () => {}, onStage = () => {} }) {
+export function createSoulDisplay({ stagewrap, row, scene, store, isHw, getCyc, isPlaying, onOverride, inPlace = () => false, onOpen = () => {}, onStage = () => {}, onNoCable = () => {} }) {
   ensureDefs();
   // ---------- markup ----------
   const screw = document.createElement('button');
@@ -237,7 +237,7 @@ export function createSoulDisplay({ stagewrap, row, scene, store, isHw, getCyc, 
   function setOverride(on, quiet = false) {
     if (on === override) return;
     // L2 and L3: the cable does not plug in (the stage bar says so)
-    if (on && place === 'in') { osd = { txt: 'NO CABLE IN THIS LAYOUT', at: t() }; return; }
+    if (on && place === 'in') { osd = { txt: 'NO CABLE IN THIS LAYOUT', at: t() }; if (!quiet) onNoCable(); return; }
     override = on;
     osd = { txt: on ? 'INPUT  ▸  STAGE' : 'INPUT  ▸  DISPLAY', at: t() };
     if (on && !phone()) cable.plugIn(() => { onOverride(true); scene.recalibrate(); });

@@ -58,3 +58,35 @@ Every place that opens a Compose part (the Guide's "Show me", the voice track's 
 
 - **WHEN** the person presses "Show me" on the growth shapes card
 - **THEN** Compose opens on the Growth view with the shape controls in sight
+
+### Requirement: State marks in the Compose strip
+
+The Compose strip SHALL show «Unsaved changes» and «configuration changed» as the same kind of mark in every theme: a badge with a dot, followed by its own small ↺ key. The ↺ beside «Unsaved changes» SHALL discard the changes after the inline confirmation; the ↺ beside «configuration changed» SHALL do what ↺ Original configuration does.
+
+#### Scenario: Both marks
+
+- **WHEN** the person tries another profile on «Luci Rosse» and then changes its title
+- **THEN** the strip shows «configuration changed» and «Unsaved changes» as two badges of the same shape, each with a dot and a small ↺ beside it
+
+#### Scenario: Back to the song's configuration from the strip
+
+- **WHEN** the person presses the ↺ beside «configuration changed»
+- **THEN** the trial goes, the mark and its ↺ disappear, and «Unsaved changes» stays if the song had unsaved changes
+
+### Requirement: Trials and the ↺ icon
+
+A configuration trial SHALL stay stored at once and SHALL NOT block a song change. The circular arrow of every ↺ key SHALL run anticlockwise with its head pointing the way the arc moves at its end.
+
+#### Scenario: Another song with a trial
+
+- **WHEN** the song has a configuration trial and the person picks another song
+- **THEN** the other song opens with no question, and the trial is still there when the first song opens again
+
+### Requirement: One key for the Arrangement's view
+
+The Arrangement SHALL switch between the free timeline and the sections with one key at the right end of the row of its hint, in every theme. The key SHALL show the icon and the name of the view in use (staggered lines for «Free timeline», three columns for «Sections»); pressed, it SHALL open the other view. Its tooltip and accessible name SHALL read «Switch to: <other view>». The hint SHALL stay on the left and take the free space.
+
+#### Scenario: From the timeline to the sections
+
+- **WHEN** the Arrangement shows the free timeline and the person presses the key «Free timeline»
+- **THEN** the sections view opens and the key reads «Sections», with the tooltip «Switch to: Free timeline»

@@ -35,13 +35,13 @@ const MODES = { ascolta: ['componi', 'brani', 'decode', 'playlist', 'radio'], la
   for (const tab of Object.keys(LAZY)) check(asked(tab) === 0, `no ${tab} chunk at startup`);
   const start = await page.evaluate(() => ({ cards: document.querySelectorAll('#guide .g-card').length, lessons: document.querySelectorAll('#lessons > *').length, refs: document.querySelectorAll('#refs > *').length }));
   check(!start.cards && !start.lessons && !start.refs, 'no Guide card, lesson or reference built at startup', JSON.stringify(start));
-  const helpAtStart = await page.$$eval('.g-help, .snav-help', l => l.length);
+  const helpAtStart = await page.$$eval('.sec-help, .snav-help', l => l.length);
   check(helpAtStart > 0, 'the help buttons are there before the Guide loads', `${helpAtStart}`);
   // a tab's help (ui-polish-help-voices-complexity D1): the icon at the end of its navigation (Radio, Compose, the
   // Groove Lab), or the "?" in its intro or strip (Songs, Playlists, Decode)
   const hasHelp = tab => page.evaluate(id => {
     const nav = { radio: '#radio-nav', componi: '#cp-nav' }[id] || (document.getElementById('lab-nav').hidden ? null : '#lab-nav');
-    const b = (nav && document.querySelector(`${nav} .snav-help`)) || document.querySelector(`#tab-${id} .g-help`);
+    const b = (nav && document.querySelector(`${nav} .snav-help`)) || document.querySelector(`#tab-${id} .sec-help`);
     return !!b && !!b.offsetParent;
   }, tab);
 

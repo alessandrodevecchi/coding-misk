@@ -92,3 +92,24 @@ The pressed theme tile SHALL be marked by more than colour, with a thicker borde
 - **WHEN** the listener tabs to the GRAFITE tile in ALU and presses Enter
 - **THEN** the focus ring shows around the tile, GRAFITE applies, and its tile alone has the thick border and the check mark
 
+
+### Requirement: Square corners everywhere in ALU
+In ALU and GRAFITE, chips, keys, key groups and containers outside the stage SHALL take the theme's corners (chips and small keys 4 px, keys 6 px, fields 5 px, cards and strips 8 px): no visible element SHALL be rounder than the theme allows for its size (4 px up to 32 px tall, 6 px up to 48 px, 8 px above). Knobs, LEDs, dots and what is round by nature SHALL stay round. The other themes SHALL NOT change.
+
+#### Scenario: Compilation and export groups
+- **WHEN** the listener opens the Radio's Program view in ALU
+- **THEN** the compilation key with its lamps, the export and record group and the instrument boxes of the Arrangement have corners no rounder than the chips beside them
+
+### Requirement: Free clips in the clips' colour
+In ALU and GRAFITE a clip of the free timeline SHALL have the same full colour as a clip that fills its section (the dark key: black in ALU, warm white in GRAFITE, with its ink). The selected track's clips SHALL stay orange, and the growth's stripes SHALL stay visible over the clips in both variants. «Play from this section» SHALL have the same colour as the clips.
+
+#### Scenario: A song made of free clips
+- **WHEN** the listener opens a song made of free clips in Compose in ALU
+- **THEN** its clips are black like Luci Rosse's, and «Play from this section» is the same black
+
+### Requirement: No neon leftovers in ALU's small parts
+In ALU and GRAFITE the rack's module switch on a phone SHALL show only ALU's slot, without neon's round frame behind it, and the pattern legend's «in the song» mark SHALL be lowercase like the theme's other labels.
+
+#### Scenario: Rack on a phone
+- **WHEN** the listener opens a track's rack at 390 px in ALU
+- **THEN** each module's switch is the dark slot with its square slider and no orange ring under it

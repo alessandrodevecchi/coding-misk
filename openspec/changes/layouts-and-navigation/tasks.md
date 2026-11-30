@@ -83,3 +83,18 @@ Starting estimate: 45-60 agent hours. Each group ends in a usable state and gets
 ## 8. Close (counted in the groups)
 
 - [x] 8.1 `npm run knowledge`, `npm run check:knowledge`, `npm run check:guide`, `npm run build`; pictures after (`notes/layouts/foto/dopo/`); DEVLOG entry in Italian per group; the owner's checklist updated by topic.
+
+## 9. Fixes after the tests, round 30 (2026-11-30)
+
+- [x] 9.1 The ↺ icon drawn again: an anticlockwise arc with its head pointing the way the arc moves (`RESET_CONFIG`).
+- [x] 9.2 The Compose strip's two state marks as one badge with a dot, each with its small ↺ (`#dirty-mark`, `#cfg-mark`, `#cfg-reset-quick`).
+- [x] 9.3 The stage bar keeps the song's readout with the Soul display in place; «No cable here» flashes for about 2 s only on a try at the cable (dp6).
+- [x] 9.4 No hover and no pressed state on a disabled key (`disabled` or `aria-disabled`), in every theme (dp1).
+- [x] 9.5 «Song on air from the start» always in the Radio strip, disabled before the first bar (dp10).
+- [x] 9.6 The help icon of Songs, Playlists and Decode like the navigation's, top right of the head row (un1; spec in `ui-polish-help-voices-complexity`).
+- [x] 9.7 The Console arrangement's two instrument groups named, a line between them when they wrap (ui8, option B).
+- [x] 9.8 A card knob or a Mixer fader turned with the keys keeps the focus through the console's rebuild (found while checking pl5).
+- **Checks:** `check-settings`, `check-song-config`, `check-timeline`, `check-light-theme --theme alu|grafite`, `check:alu-theme`, `check:guide`, `check:knowledge`, `check-soul-display`, `check-navigation --only help`, `check-steering`, build.
+- [x] 9.9 One key for the Arrangement's view, with the icon and name of the view in use (A1).
+- [x] 9.10 The Radio knob row: every part inside its column and section (ALU: die and number stacked, as many columns as fit); a browser check of the boxes.
+- [x] 9.11 The screw hidden with the stage.

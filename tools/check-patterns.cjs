@@ -105,7 +105,7 @@ const shot = (page, name) => (shots ? page.screenshot({ path: path.join(shots, n
     await page.click(id('pt-del')); await sleep(300);
     check(!(await draft()).T.tracks[ti].patterns.E, 'Delete removes E');
     // Free timeline: no clip chosen, then a clip
-    await page.click('[data-arr-mode="timeline"]'); await sleep(500);
+    await page.evaluate(m => { const b = document.querySelector('#arr-mode-btn'); if (b.dataset.mode !== m) b.click(); }, 'timeline'); await sleep(500);
     await page.evaluate(ti => { const n = document.querySelector(`.trk-name[data-trk="${ti}"]`); if (n) n.click(); }, ti); await sleep(400);
     m = await marks(); r = await row();
     check(!Object.values(m).some(x => x.song) && Object.values(m).some(x => x.used) && /Click a clip in the timeline/.test(r.txt), 'Free timeline with no clip: no badge, the row says how to choose one, circles where patterns are used', r.status);

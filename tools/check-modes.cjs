@@ -105,7 +105,7 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
   if (help) { await help.click(); await sleep(700); await page.click('#help-pop [data-hp-guide]'); await sleep(600); check((await pressed()) === 'lab' && await page.isVisible('#tab-guida') && await page.$eval('#g-radio', el => el.classList.contains('g-flash')), 'the help\'s "Open in the Guide" opens the Guide on the Radio card'); }
   for (const tb of ['componi', 'brani', 'decode', 'playlist', 'artisti', 'stili', 'generi', 'suoni', 'pattern', 'lezioni', 'riferimenti']) {
     await page.click(`[data-mode="${['componi', 'brani', 'decode', 'playlist'].includes(tb) ? 'ascolta' : 'lab'}"]`); await page.click(`[data-tab="${tb}"]`); await sleep(250);
-    const ok = await page.evaluate(id => { const nav = id === 'componi' ? '#cp-nav' : document.getElementById('lab-nav').hidden ? null : '#lab-nav'; const b = (nav && document.querySelector(`${nav} .snav-help`)) || document.querySelector(`#tab-${id} .g-help`); return !!b && !!b.offsetParent; }, tb);
+    const ok = await page.evaluate(id => { const nav = id === 'componi' ? '#cp-nav' : document.getElementById('lab-nav').hidden ? null : '#lab-nav'; const b = (nav && document.querySelector(`${nav} .snav-help`)) || document.querySelector(`#tab-${id} .sec-help`); return !!b && !!b.offsetParent; }, tb);
     if (!ok) check(false, `the ${tb} tab has its help button`);
   }
   // Italian names (the English strings had slipped into the Italian ones)

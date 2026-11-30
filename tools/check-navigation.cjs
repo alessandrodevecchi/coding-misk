@@ -310,15 +310,23 @@ async function help(browser) {
   h = await helpOf(page, '#set-nav');
   check(!!h && h.card === 'settings', 'help: Settings has the icon on its index', JSON.stringify(h));
   check(await page.evaluate(() => !document.querySelector('#tab-impostazioni .intro .g-help')), 'help: no "?" next to the Settings intro');
-  // sections without views: inline at the end of the intro
+  // sections without views (fix-30, un1): the same icon as the navigation's, at the top right of the head row, never in
+  // the intro's text
   await page.click('[data-mode="ascolta"]'); await sleep(300);
-  for (const tab of ['brani', 'playlist']) {
-    await page.click(`.tab[data-tab="${tab}"]`); await sleep(500);
-    const q = await page.evaluate(t => { const b = document.querySelector(`#tab-${t} .intro .g-help`), i = b && b.closest('.intro'); return b ? { disp: getComputedStyle(i).display, inP: !!b.closest('p'), card: b.dataset.gHelp } : null; }, tab);
-    check(!!q && q.disp !== 'flex' && q.inP, `help: ${tab} has its "?" inline at the end of the intro`, JSON.stringify(q));
+  await page.click('.tab[data-tab="radio"]'); await sleep(400);
+  const radioIco = await page.evaluate(() => { const b = document.querySelector('#radio-nav .snav-help'); if (!b) return null; const cs = getComputedStyle(b); return { w: Math.round(b.getBoundingClientRect().width), h: Math.round(b.getBoundingClientRect().height), r: cs.borderTopLeftRadius, bd: cs.borderTopColor }; });
+  for (const tab of ['brani', 'playlist', 'decode']) {
+    await page.click(`.tab[data-tab="${tab}"]`); await sleep(tab === 'decode' ? 1500 : 500);
+    const q = await page.evaluate(t => {
+      const s = document.getElementById(`tab-${t}`), b = s.querySelector('.sec-help'); if (!b || !b.offsetParent) return null;
+      const r = b.getBoundingClientRect(), sr = s.getBoundingClientRect(), i = s.querySelector(':scope > .intro'), ir = i && i.getBoundingClientRect(), cs = getComputedStyle(b);
+      return { card: b.dataset.gHelp, ico: !!b.querySelector('svg.ico'), cls: b.classList.contains('snav-help'), inIntro: !!b.closest('.intro'), oldQ: !!s.querySelector('.g-help'), right: Math.abs(r.right - sr.right) <= 1, top: Math.abs(r.top - sr.top) <= 1, clear: !ir || r.left >= ir.left + ir.width - parseFloat(getComputedStyle(i).paddingRight) - 1, w: Math.round(r.width), h: Math.round(r.height), rad: cs.borderTopLeftRadius, bd: cs.borderTopColor };
+    }, tab);
+    check(!!q && q.ico && q.cls && !q.inIntro && !q.oldQ && q.right && q.top && q.clear, `help: ${tab} has the navigation's help icon at the top right of its head row, outside the intro's text`, JSON.stringify(q));
+    check(!!q && !!radioIco && q.w === radioIco.w && q.h === radioIco.h && q.rad === radioIco.r && q.bd === radioIco.bd, `help: ${tab}'s icon looks like the Radio's`, JSON.stringify({ q, radioIco }));
   }
   await page.click('.tab[data-tab="brani"]'); await sleep(400);
-  await page.click('#tab-brani .intro .g-help'); await sleep(400);
+  await page.click('#tab-brani .sec-help'); await sleep(400);
   p = await popState(page);
   check(p.open && p.card === 'songs' && !(await page.evaluate(() => document.getElementById('tab-brani').hidden)), 'help: the Songs "?" opens the popover and stays in Songs');
   await page.keyboard.press('Escape');

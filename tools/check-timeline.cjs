@@ -198,7 +198,7 @@ async function shot(page, name) {
     check((await compose(page)).T.tracks.length === n0 && !!(await ghost(page)), 'Undo: no narrator track, the ghost row is back');
     await page.evaluate(() => { const d = document.querySelector('#live-narrator-parts details.vs-part'); d.open = false; }); await sleep(200);
     // the timeline view: marks on the lane, aligned, a mark seeks, the lane adds nothing
-    await page.click('[data-arr-mode="timeline"]'); await sleep(900);
+    await page.evaluate(m => { const b = document.querySelector('#arr-mode-btn'); if (b.dataset.mode !== m) b.click(); }, 'timeline'); await sleep(900);
     g = await ghost(page);
     b = await boxes(page);
     check(g && g.last && JSON.stringify(g.dots) === JSON.stringify(written) && g.growSteps === inG.length && aligned(b), 'timeline view: the ghost row last, a mark per line of the written part, the growth ticks, aligned', `${g && g.dots.join(',')}`);
@@ -210,7 +210,7 @@ async function shot(page, name) {
     await page.mouse.click(lane.x, lane.y); await sleep(500);
     check(JSON.stringify((await compose(page)).T.tracks) === before && written.includes((await bars(page)).cue), 'timeline view: a click on the ghost lane adds no clip and goes to the nearest line', `bar ${(await bars(page)).cue}`);
     await shot(page, 'fatto-narratore-timeline-neon.png');
-    await page.click('[data-arr-mode="sections"]'); await sleep(800);
+    await page.evaluate(m => { const b = document.querySelector('#arr-mode-btn'); if (b.dataset.mode !== m) b.click(); }, 'sections'); await sleep(800);
   }
 
   // seek mapping, stopped
@@ -334,7 +334,7 @@ async function shot(page, name) {
   }
 
   // timeline view: same columns
-  await page.click('[data-arr-mode="timeline"]'); await sleep(800);
+  await page.evaluate(m => { const b = document.querySelector('#arr-mode-btn'); if (b.dataset.mode !== m) b.click(); }, 'timeline'); await sleep(800);
   b = await boxes(page);
   check(aligned(b, 1), 'timeline view: growth column and lanes aligned with the strip', JSON.stringify([b.grow, b.firstCells[0]]));
   await clickRuler(page, '#arr-strip .arr-xcol.x-grow', 0.5);
@@ -356,7 +356,7 @@ async function shot(page, name) {
   check(aligned(await boxes(page)), 'hardware theme: growth column aligned');
   { const g = await ghost(page); check(g && g.last && g.growSteps > 0 && aligned(await boxes(page)), 'hardware theme: the ghost row with its ticks, aligned'); }
   await shot(page, 'fatto-narratore-hw.png');
-  await page.click('[data-arr-mode="timeline"]'); await sleep(800); await shot(page, 'fatto-narratore-timeline-hw.png'); await page.click('[data-arr-mode="sections"]'); await sleep(800);
+  await page.evaluate(m => { const b = document.querySelector('#arr-mode-btn'); if (b.dataset.mode !== m) b.click(); }, 'timeline'); await sleep(800); await shot(page, 'fatto-narratore-timeline-hw.png'); await page.evaluate(m => { const b = document.querySelector('#arr-mode-btn'); if (b.dataset.mode !== m) b.click(); }, 'sections'); await sleep(800);
   await shot(page, 'fatto-5-compatta-hw.png');
   await page.click('.grow-eye'); await sleep(600); await shot(page, 'fatto-6-intera-hw.png');
   await page.click('.grow-eye'); await sleep(600); await shot(page, 'fatto-7-nascosta-hw.png');

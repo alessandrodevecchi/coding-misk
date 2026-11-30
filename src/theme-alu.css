@@ -53,7 +53,7 @@
 /* ---------- type (D3) ---------- */
 :root[data-ui="alu"] body { font: 14px/1.45 var(--ui); -webkit-font-smoothing: antialiased; }
 :root[data-ui="alu"] h2, :root[data-ui="alu"] h3 { font-weight: 500; letter-spacing: -.005em; }
-:root[data-ui="alu"] .lbl, :root[data-ui="alu"] .tag { font: 400 11px/1.3 var(--mono); letter-spacing: .02em; text-transform: lowercase; }
+:root[data-ui="alu"] .lbl, :root[data-ui="alu"] .tag, :root[data-ui="alu"] .arr-grp-lbl { font: 400 11px/1.3 var(--mono); letter-spacing: .02em; text-transform: lowercase; }
 :root[data-ui="alu"] :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 :root[data-ui="alu"] a { color: var(--a2); }
 
@@ -84,20 +84,20 @@
 }
 :root[data-ui="alu"] :is(.btn, .play) { text-transform: lowercase; font-size: 12px; }
 :root[data-ui="alu"] .btn.small { font-size: 11px; }
-:root[data-ui="alu"] :is(.btn, .pb-btn, .mode-btn, .play, .bpm button):hover:not(:disabled) { border-color: var(--ink); color: var(--ink); }
-:root[data-ui="alu"] :is(.btn, .pb-btn, .mode-btn, .play, .bpm button):is(:active, [aria-pressed="true"]):not(:disabled) {
+:root[data-ui="alu"] :is(.btn, .pb-btn, .mode-btn, .play, .bpm button):hover:not(:disabled, [aria-disabled="true"]) { border-color: var(--ink); color: var(--ink); }
+:root[data-ui="alu"] :is(.btn, .pb-btn, .mode-btn, .play, .bpm button):is(:active, [aria-pressed="true"]):not(:disabled, [aria-disabled="true"]) {
   transform: translateY(2px); box-shadow: 0 0 0 var(--alu-keyg) !important; background: var(--panel2);
 }
 :root[data-ui="alu"] :is(.btn, .pb-btn):disabled { box-shadow: none !important; border-style: dashed; background: transparent; }
 /* the main action of a panel: the dark key */
 :root[data-ui="alu"] .btn.primary { background: var(--alu-keyd); border-color: var(--alu-keyd); color: var(--alu-keydi); }
-:root[data-ui="alu"] .btn.primary:hover:not(:disabled) { border-color: var(--ink); color: var(--alu-keydi); }
-:root[data-ui="alu"] .btn.primary:is(:active, [aria-pressed="true"]):not(:disabled) { background: var(--alu-keyd); color: var(--alu-keydi); }
+:root[data-ui="alu"] .btn.primary:hover:not(:disabled, [aria-disabled="true"]) { border-color: var(--ink); color: var(--alu-keydi); }
+:root[data-ui="alu"] .btn.primary:is(:active, [aria-pressed="true"]):not(:disabled, [aria-disabled="true"]) { background: var(--alu-keyd); color: var(--alu-keydi); }
 /* the orange key: what plays (Play, the radio's On air), one per screen */
 :root[data-ui="alu"] :is(.play, .pbar .play, .btn.radio-start) { background: var(--alu-fill); border-color: var(--alu-fill-edge); color: var(--alu-fill-ink); box-shadow: 0 2px 0 var(--alu-fill-edge) !important; }
-:root[data-ui="alu"] :is(.play, .btn.radio-start):hover:not(:disabled) { border-color: var(--alu-fill-ink); color: var(--alu-fill-ink); }
-/* (:not(:disabled) so it outranks the pressed key above, which gave a pressed Play the grey key under the dark ink) */
-:root[data-ui="alu"] :is(.play, .btn.radio-start):is(:active, [aria-pressed="true"]):not(:disabled) { background: var(--alu-fill); color: var(--alu-fill-ink); border-color: var(--alu-fill-edge); }
+:root[data-ui="alu"] :is(.play, .btn.radio-start):hover:not(:disabled, [aria-disabled="true"]) { border-color: var(--alu-fill-ink); color: var(--alu-fill-ink); }
+/* (:not(:disabled, [aria-disabled="true"]) so it outranks the pressed key above, which gave a pressed Play the grey key under the dark ink) */
+:root[data-ui="alu"] :is(.play, .btn.radio-start):is(:active, [aria-pressed="true"]):not(:disabled, [aria-disabled="true"]) { background: var(--alu-fill); color: var(--alu-fill-ink); border-color: var(--alu-fill-edge); }
 :root[data-ui="alu"] .btn.danger { color: var(--danger); border-color: var(--ctl-line); }
 :root[data-ui="alu"] .btn.rec { color: var(--ink); border-color: var(--ctl-line); }
 :root[data-ui="alu"] .btn.rec::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--rec); flex: none; }
@@ -127,7 +127,7 @@
 :root[data-ui="alu"] .theme-tile[aria-pressed="true"] .tt-name { font-weight: 500; }
 :root[data-ui="alu"] .chip { background: var(--chip-bg); border: 1px solid var(--chip-line); color: var(--ink); font: 400 11px/1.4 var(--mono); letter-spacing: .01em; text-transform: lowercase; }
 :root[data-ui="alu"] .chip[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--panel); }
-:root[data-ui="alu"] .chip:hover:not(:disabled) { border-color: var(--ink); }
+:root[data-ui="alu"] .chip:hover:not(:disabled, [aria-disabled="true"]) { border-color: var(--ink); }
 
 /* ---------- fields and menus ---------- */
 :root[data-ui="alu"] :is(select, input[type=text], input[type=number], input[type=search], textarea) { background: var(--alu-key); border: 1px solid var(--ctl-line); border-radius: 5px; color: var(--ink); font-family: var(--mono); font-size: 12px; }
@@ -146,7 +146,7 @@
 :root[data-ui="alu"] input[type=radio]::after { opacity: 1; width: 8px; height: 8px; background: transparent; }
 :root[data-ui="alu"] input[type=radio]:checked { border-color: var(--ink); background: var(--alu-key); }
 :root[data-ui="alu"] input[type=radio]:checked::after { background: var(--alu-fill); }
-:root[data-ui="alu"] :is(input[type=checkbox], input[type=radio]):hover:not(:disabled) { border-color: var(--ink); }
+:root[data-ui="alu"] :is(input[type=checkbox], input[type=radio]):hover:not(:disabled, [aria-disabled="true"]) { border-color: var(--ink); }
 :root[data-ui="alu"] .rx-group::before { background: var(--panel2); border: 1px solid var(--line); }
 
 /* ---------- sliders: a thin slot with a rectangular cap ---------- */
@@ -209,7 +209,7 @@
 
 /* ---------- the free timeline's clips: dark blocks, the selected track's in orange (the study's arranger) ---------- */
 :root[data-ui="alu"] .clip { background: var(--alu-keyd); border-color: var(--alu-keyd); color: var(--alu-keydi); border-radius: 2px; font-family: var(--mono); font-weight: 400; }
-:root[data-ui="alu"] .clip.free { background: color-mix(in srgb, var(--alu-keyd) 70%, var(--panel2)); }
+:root[data-ui="alu"] .clip.free { background: var(--alu-keyd); } /* the same full colour as the other clips (fix-30) */
 :root[data-ui="alu"] .trk-row[aria-current="true"] .clip { background: var(--alu-fill); border-color: var(--alu-fill-edge); color: var(--alu-fill-ink); }
 :root[data-ui="alu"] .trk-row[aria-current="true"] .trk-name { border-color: var(--ink); background: var(--panel2); }
 :root[data-ui="alu"] .chip[aria-pressed="true"] small { color: var(--panel2); }
@@ -227,10 +227,10 @@
 }
 :root[data-ui="alu"] .stagebar .readout { color: var(--alu-scr-ink); font-family: var(--mono); }
 :root[data-ui="alu"] .stagebar :is(.chip, .look-pick, .btn) { color: var(--alu-scr-ink); border-color: #77776f; }
-:root[data-ui="alu"] .stagebar :is(.chip, .btn):hover:not(:disabled) { border-color: var(--alu-scr-ink); color: var(--alu-scr-ink); }
+:root[data-ui="alu"] .stagebar :is(.chip, .btn):hover:not(:disabled, [aria-disabled="true"]) { border-color: var(--alu-scr-ink); color: var(--alu-scr-ink); }
 :root[data-ui="alu"] .stagebar .btn { background: var(--alu-scr); box-shadow: none !important; }
 :root[data-ui="alu"] .stagebar :is(.chip, .btn)[aria-pressed="true"] { background: var(--alu-scr-ink); color: var(--alu-scr); border-color: var(--alu-scr-ink); }
-:root[data-ui="alu"] .stagebar .soul-note { color: var(--alu-scr-dim); border-color: #55554f; }
+:root[data-ui="alu"] .stagebar .soul-note { color: var(--alu-scr-ink); border-color: #77776f; background: var(--alu-scr); }
 :root[data-ui="alu"][data-stage-hidden] .stage-strip { color: var(--alu-scr-ink); }
 :root[data-ui="alu"][data-stage-hidden] .stage-strip .ss-title { font-weight: 500; text-transform: lowercase; }
 :root[data-ui="alu"][data-stage-hidden] .stage-strip :is(.ss-time, .ss-bar) { color: var(--alu-scr-dim); }
@@ -260,7 +260,7 @@
 :root[data-ui="alu"] .snav-item:focus-visible, :root[data-ui="alu"] .snav-all:focus-visible { outline-color: var(--ink); }
 
 /* ---------- states that showed only with the accent: the navigation switch off Automatic, an open help or «⋯» ---------- */
-:root[data-ui="alu"] :is(.snav-switch:not([data-nav-setting="auto"]), .snav-help[aria-expanded="true"], .code-more[aria-expanded="true"]):not(:disabled) {
+:root[data-ui="alu"] :is(.snav-switch:not([data-nav-setting="auto"]), .snav-help[aria-expanded="true"], .code-more[aria-expanded="true"]):not(:disabled, [aria-disabled="true"]) {
   color: var(--ink); border-color: var(--ink); background: var(--panel2); transform: translateY(2px); box-shadow: 0 0 0 var(--alu-keyg) !important;
 }
 
@@ -364,6 +364,14 @@
   :root[data-ui="alu"] .ctrl:not(.dev-main):has(> .aknob) > .aknob { grid-column: 1; grid-row: 1; width: 40px; height: 40px; margin: 6px; }
   :root[data-ui="alu"] .ctrl:not(.dev-main):has(> .aknob) > .aknob::after { top: 5px; height: 11px; }
   :root[data-ui="alu"] .ctrl:not(.dev-main):has(> .aknob) > :not(.row):not(.aknob):not(input) { grid-column: 1 / -1; }
+  /* (fix-30, ac5) the name beside the knob, the die and the number stacked on its right, so a knob group is narrow;
+     the three radio knobs take as many columns as fit (a group needs about 172 px), never past the section's edge */
+  :root[data-ui="alu"] .ctrls.three { grid-template-columns: repeat(auto-fit, minmax(172px, 1fr)); }
+  :root[data-ui="alu"] .ctrl:not(.dev-main):has(> .aknob) > .row { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; row-gap: 2px; align-items: center; }
+  :root[data-ui="alu"] .ctrl:not(.dev-main):has(> .aknob) > .row > * { grid-column: 1; }
+  :root[data-ui="alu"] .ctrl:not(.dev-main):has(> .aknob) > .row > .lbl { grid-row: 1 / span 2; align-self: center; min-width: 0; overflow-wrap: anywhere; }
+  :root[data-ui="alu"] .ctrl:not(.dev-main):has(> .aknob) > .row > .dice { grid-column: 2; grid-row: 1; justify-self: end; margin: 0; }
+  :root[data-ui="alu"] .ctrl:not(.dev-main):has(> .aknob) > .row > output { grid-column: 2; grid-row: 2; justify-self: end; }
 }
 .aknob { display: none; }
 /* phone: the slider stays, its cap in the knob's colour with a dark rim */
@@ -392,3 +400,22 @@
 :root[data-ui="alu"] #edhost[data-code-theme="alu"] .cm-knob input[type=range]::-webkit-slider-runnable-track { background: #55554f; }
 :root[data-ui="alu"] #edhost[data-code-theme="alu"] .cm-knob input[type=range]::-webkit-slider-thumb { background: var(--ckc, #f0f0ea); border-color: rgba(0, 0, 0, .6); box-shadow: none !important; }
 :root[data-ui="alu"] #edhost[data-code-theme="alu"] .cm-knob input[type=range]::-moz-range-thumb { background: var(--ckc, #f0f0ea); border-color: rgba(0, 0, 0, .6); }
+
+/* ---------- corners (fix-30): no element rounder than the theme allows for its size. Cards and strips 8, rows of keys 6
+   (the neon tokens --r-card 14 and --r-row 8 gave the combos, the instrument boxes, the drop zone and the growth
+   panel round corners), chips, small keys and anything up to 32 px tall 4, fields 5. Round by nature stays round:
+   knobs, LEDs, dots. Checked by an audit of every main view in L1-L3 at 1440 and 390 px ---------- */
+:root[data-ui="alu"] { --r-card: 8px; --r-row: 6px; }
+:root[data-ui="alu"] :is(.btn.small, .arr-pm, .dice-combo, .hand-last, .bpm button, .pb-now, .stagebar .chip, .mode-btn) { border-radius: 4px; }
+:root[data-ui="alu"] .out-combo { border-radius: 6px; }
+:root[data-ui="alu"] .radio-strip .onair { border-radius: 4px 0 0 4px; }
+:root[data-ui="alu"] .radio-strip .rs-now { border-radius: 0 4px 4px 0; }
+@media (max-width: 640px) {
+  :root[data-ui="alu"] :is(.pb-btn, .pbar .play, .pbar .stopbtn, .mode-btn, .bar .btn.icon) { border-radius: 4px; }
+}
+
+/* ---------- small fixes from the owner's tests (fix-30) ---------- */
+/* the legend's «in the song» mark is a label like the others: lowercase (the letters on the chips keep their case) */
+:root[data-ui="alu"] .pat-leg .pat-badge { text-transform: lowercase; letter-spacing: .02em; font-weight: 500; }
+/* phone: the rack switch keeps ALU's slot; neon's round frame behind it (the pill drawn by ::before) goes */
+@media (max-width: 560px) { :root[data-ui="alu"] .dev-row .led::before { display: none; } }
