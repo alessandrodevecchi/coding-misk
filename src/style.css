@@ -1190,7 +1190,7 @@ button.tag-chip:hover { border-color: var(--ink); color: var(--ink); }
 /* the two instrument groups named (ui8 option B): a small muted label above each; a 1 px line between them when they wrap */
 .arr-grp { display: grid; gap: 5px; min-width: 0; }
 .arr-grp-lbl { font: 600 10px/1.2 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
-.arr-rows[data-wrapped] .arr-grp + .arr-grp { border-top: 1px solid var(--line); padding-top: 8px; }
+.arr-rows[data-wrapped] .arr-grp + .arr-grp:not(.arr-grp-build) { border-top: 1px solid var(--line); padding-top: 8px; }
 .arr-inst { display: inline-flex; align-items: center; gap: 4px; padding: 2px 4px; border: 1px solid var(--line); border-radius: var(--r-row); background: color-mix(in srgb, var(--panel2) 60%, transparent); }
 .arr-inst.over { border-color: var(--s2); }
 .arr-inst .arr-pm { padding: 3px 10px; font: 700 14px/1 var(--mono); min-width: 30px; }
@@ -2725,6 +2725,10 @@ summary .vt-cs-dot { margin-left: 0; }
 /* the Compose strip's two state marks (fix-30): «Unsaved changes» and «configuration changed» as one kind of badge with
    a dot, each followed by its small ↺ (discard the changes, back to the song's own configuration) */
 .cp-mark { display: inline-flex; align-items: center; gap: 4px; flex: none; }
+/* their own row under the strip (fix-30b): it takes the whole width, so Save and New song stay on the first row, and it
+   shows only while one of the marks does */
+.cp-marks { flex: 1 0 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; }
+.cp-marks:not(:has(> .cp-mark:not([hidden]))) { display: none; }
 .cp-mark[hidden] { display: none; }
 .state-badge { display: inline-flex; align-items: center; gap: 5px; min-height: 0; white-space: nowrap; border-color: var(--a2, var(--a1)); color: var(--a2, var(--a1)); }
 .state-badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex: none; }

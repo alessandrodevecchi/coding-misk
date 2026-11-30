@@ -152,13 +152,16 @@
       <div class="sec-strip cp-strip" id="cp-strip">
         <div class="ctrl"><label class="lbl" for="track-pick" data-i18n="trackPick"></label><select id="track-pick"></select></div>
         <div class="ctrl grow"><label class="lbl" for="track-title" data-i18n="trackTitle"></label><input id="track-title" type="text" maxlength="40" autocomplete="off"></div>
-        <!-- the two state marks (fix-30): the same badge with a dot, each with its small ↺ -->
-        <span class="cp-mark" id="dirty-mark" hidden><span class="badge state-badge dirty" id="dirty" aria-live="polite"></span><button class="btn ico-btn mark-reset tr-revert-quick" id="tr-revert-quick" hidden data-i18n-aria="revertQuick" data-i18n-title="revertQuick"></button></span>
-        <span class="cp-mark" id="cfg-mark" hidden><span class="badge state-badge cfg-changed" id="cfg-changed" hidden data-i18n="configChanged"></span><button class="btn ico-btn mark-reset" id="cfg-reset-quick" data-i18n-aria="configBackLbl" data-i18n-title="configBackTip"></button></span>
         <div class="ss-acts">
           <button class="btn primary" id="tr-save" data-i18n="save"></button>
           <button class="btn ns-btn" id="tr-new" aria-expanded="false" aria-controls="new-song" data-i18n-title="nsBtnTip"></button>
           <div class="play-here" data-ph="componi" id="sc-here"></div>
+        </div>
+        <!-- the two state marks (fix-30): the same badge with a dot, each with its small ↺; their own row under the strip
+             (fix-30b), shown only while one of them is, so Save and New song never move -->
+        <div class="cp-marks" id="cp-marks">
+          <span class="cp-mark" id="dirty-mark" hidden><span class="badge state-badge dirty" id="dirty" aria-live="polite"></span><button class="btn ico-btn mark-reset tr-revert-quick" id="tr-revert-quick" hidden data-i18n-aria="revertQuick" data-i18n-title="revertQuick"></button></span>
+          <span class="cp-mark" id="cfg-mark" hidden><span class="badge state-badge cfg-changed" id="cfg-changed" hidden data-i18n="configChanged"></span><button class="btn ico-btn mark-reset" id="cfg-reset-quick" data-i18n-aria="configBackLbl" data-i18n-title="configBackTip"></button></span>
         </div>
       </div>
       <div class="cp-nav" id="cp-nav"></div>

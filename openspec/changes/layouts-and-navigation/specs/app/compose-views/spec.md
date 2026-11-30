@@ -61,7 +61,7 @@ Every place that opens a Compose part (the Guide's "Show me", the voice track's 
 
 ### Requirement: State marks in the Compose strip
 
-The Compose strip SHALL show «Unsaved changes» and «configuration changed» as the same kind of mark in every theme: a badge with a dot, followed by its own small ↺ key. The ↺ beside «Unsaved changes» SHALL discard the changes after the inline confirmation; the ↺ beside «configuration changed» SHALL do what ↺ Original configuration does.
+The Compose strip SHALL show «Unsaved changes» and «configuration changed» as the same kind of mark in every theme: a badge with a dot, followed by its own small ↺ key. The ↺ beside «Unsaved changes» SHALL discard the changes after the inline confirmation; the ↺ beside «configuration changed» SHALL do what ↺ Original configuration does. The marks SHALL stand on their own row under the strip's first row, shown only while at least one of them shows, so Save, New song and «Play this» never move when a mark comes or goes. Every ↺ in the app SHALL be the same icon: an anticlockwise arc with a filled triangular head, centred on the end of the arc.
 
 #### Scenario: Both marks
 

@@ -4362,3 +4362,12 @@ Ramo `feat/96-fixes-30` da `chore/95-integration` (`3584420`). Spec: `layouts-an
 - **pl5 e un errore trovato.** Passi verificati nel browser (seme `knob-check`): Radio → Console → Mixer → nome di una traccia melodica → scheda (Suono, Movimento, Pattern) → se manca Movimento, «Nuovo suono» finché un suono in arrivo porta un modulo di movimento (entra alla frase dopo) → manopola della riga Movimento. Girandola con le frecce, dopo la prima la console si ricostruiva, la manopola perdeva il fuoco e le frecce seguenti diventavano «Più energia». Ora una manopola della scheda o un fader del Mixer tengono il fuoco nella ricostruzione (`renderSteer`).
 - **Controlli.** `check-settings` 126 ok, `check-light-theme --theme alu` e `--theme grafite` 194 ok ciascuno, `check-soul-display` 56 ok (aggiornato per la nota del cavo), `check-navigation --only help` 31 ok (nuove verifiche sul tasto di Brani, Playlist e Decodifica), `check-radio-knobs` tutto ok, `check:alu-theme`, `check:guide`, `check:knowledge`, build. Vedi il resoconto per gli altri.
 - **Foto** in `notes/layouts/foto/fix-30/` (`prima/` e `dopo/`, numerate per punto, `pl5/`); prove per il proprietario in `notes/layouts/prove-fix-30.json` (`fx30-1`…`fx30-16`, `pl5`).
+
+## 2026-11-30 sera: giro 30b, freccia ↺, riga dei segni in Componi, «Crescita» nell'arrangiamento
+
+Note del proprietario sul giro 30, mockup scelti (freccia R2a, badge B1, titoletto A «Crescita»).
+
+- **Freccia ↺.** La punta di prima aveva il braccio interno lungo l'arco, e si attaccava al corpo. Ora c'è una sola icona per tutti i ↺ (`REVERT` e `RESET_CONFIG`): arco antiorario con punta triangolare piena, il cui asse è calcolato sull'ultimo tratto dell'arco, così il corpo entra a metà della base. La punta piena regge meglio a misure diverse.
+- **Segni di Componi.** «Modifiche non salvate» e «Configurazione cambiata» stanno in una riga loro sotto la barra (`#cp-marks`), che compare solo quando uno dei due è acceso. Salva, Nuovo brano e «Suona questo» non si spostano più: misurato a 1440, 900 e 390 px, spostamento 0.
+- **Arrangiamento della Console.** Un terzo titoletto, «Crescita» («Build»), sopra la riga della complessità e quella del riser, che valgono per tutto il brano e prima sembravano parte di «Melodia». Nessuna linea prima di questo gruppo. `check-steering` aggiornato.
+- **Foto** in `notes/layouts/foto/fix-30b/`.

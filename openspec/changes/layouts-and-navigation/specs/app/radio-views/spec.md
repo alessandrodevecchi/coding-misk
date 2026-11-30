@@ -83,12 +83,12 @@ While the Radio strip shows the Radio's own keys, «Song on air from the start»
 
 ### Requirement: Named instrument groups in the Console arrangement
 
-The Console's Arrangement SHALL keep its two instrument groups (rhythm and low end: kick, beat, bass, texture; melodic: arp, melody, guitar, pad) and SHALL show a small label above each: «Rhythm and low end» and «Melodic» («Ritmo e bassi», «Melodia»), monospaced, small capitals, muted, with letter spacing, at every width. A group with no instrument SHALL show no label.
+The Console's Arrangement SHALL keep its two instrument groups (rhythm and low end: kick, beat, bass, texture; melodic: arp, melody, guitar, pad) and SHALL show a small label above each: «Rhythm and low end» and «Melodic» («Ritmo e bassi», «Melodia»), monospaced, small capitals, muted, with letter spacing, at every width. A group with no instrument SHALL show no label. Below the instruments, the complexity row and the riser row SHALL stand under a third label of the same look, «Build» («Crescita»), since they act on the whole song; no line SHALL separate this group.
 
 #### Scenario: Phone
 
 - **WHEN** the Console is open at 390 px on a song with kick, beat, bass, arp, melody and pad
-- **THEN** «Rhythm and low end» stands above kick, beat and bass, a thin line follows, and «Melodic» stands above arp, melody and pad
+- **THEN** «Rhythm and low end» stands above kick, beat and bass, a thin line follows, and «Melodic» stands above arp, melody and pad, then «Build» above «− Simpler», «+ More complex» and the riser row, with no line before it
 
 #### Scenario: Wide
 

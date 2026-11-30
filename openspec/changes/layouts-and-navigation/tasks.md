@@ -98,3 +98,9 @@ Starting estimate: 45-60 agent hours. Each group ends in a usable state and gets
 - [x] 9.9 One key for the Arrangement's view, with the icon and name of the view in use (A1).
 - [x] 9.10 The Radio knob row: every part inside its column and section (ALU: die and number stacked, as many columns as fit); a browser check of the boxes.
 - [x] 9.11 The screw hidden with the stage.
+
+## 10. Fixes after the tests, round 30b (2026-11-30)
+
+- [x] 10.1 One ↺ for every revert (`REVERT`, `RESET_CONFIG`): anticlockwise arc, filled head centred on the end of the arc (R2a).
+- [x] 10.2 The Compose state marks on their own row under the strip, shown only while one shows (B1).
+- [x] 10.3 A third label in the Console arrangement, «Build» («Crescita»), over the complexity and riser rows.
