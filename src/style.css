@@ -3163,6 +3163,10 @@ body.lay-drag-y, body.lay-drag-y * { cursor: row-resize !important; }
 .snav[data-form="tabs"] .snav-item { flex: none; padding: 8px 12px; border-bottom: 2px solid transparent; font-weight: 600; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; }
 .snav[data-form="tabs"] .snav-item[aria-selected="true"] { border-bottom-color: var(--a1); }
 .snav[data-form="tabs"] .snav-status { display: none; }
+/* (fix-30c: the switch and help keys are smaller than the tabs, so they keep air above the row's line in every theme,
+   ALU's 2px key shadow included; the row's height stays the tabs') */
+.snav[data-form="tabs"] .snav-tools { padding-bottom: 3px; }
+.snav[data-form="tabs"] .snav-tools .btn { min-width: 28px; width: 28px; min-height: 28px; height: 28px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
 /* index: a list, the chosen entry with a line on its left; the switch heads the list on the right */
 .snav[data-form="index"] .snav-row { flex-direction: column; gap: 6px; }
 .snav[data-form="index"] .snav-tools { order: -1; align-self: flex-end; }
