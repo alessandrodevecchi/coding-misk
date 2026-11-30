@@ -3011,6 +3011,9 @@ body.lay-drag-y, body.lay-drag-y * { cursor: row-resize !important; }
 :root[data-stage-hidden] .stagein { display: none; }
 :root[data-stage-hidden] .stagebar > :is(.readout, .hud-right, .stagebar-more, .soul-note) { display: none !important; }
 :root[data-stage-hidden] .stagebar { border-bottom: 0; }
+/* the strip alone keeps a gap under it (fix-30b, fx30-16): the stage's own box gave it, and without the stage what
+   follows (the Compose strip in L1, «Live code» in L2 and L3) touched it; the phone stack already has its gap */
+:root[data-stage-hidden]:not([data-layout-now="stack"]) .stagewrap:not(:fullscreen) { margin-bottom: 12px; }
 :root[data-stage-hidden] .stage-strip { display: flex; flex: 1 1 0; min-width: 0; align-items: baseline; gap: 6px 16px; flex-wrap: wrap; font: 12px var(--mono); color: var(--ink); }
 :root[data-stage-hidden] .stage-strip .ss-title { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
 :root[data-stage-hidden] .stage-strip :is(.ss-time, .ss-bar) { color: var(--muted); white-space: nowrap; }
@@ -3021,6 +3024,9 @@ body.lay-drag-y, body.lay-drag-y * { cursor: row-resize !important; }
 @media (min-width: 920px) {
   /* L3 with the stage hidden: the strip on top of the band, the code under it at the band's width */
   :root[data-layout="l3"][data-stage-hidden] .rig { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  /* (fix-30b, fx30-16: the strip and its gap stand above the code, so the band grows by them and the code keeps the
+     band's height, its buttons in view as with the stage shown) */
+  :root[data-layout="l3"][data-stage-hidden]:not([data-code-hidden]) .rig { height: auto; grid-template-rows: auto var(--band); }
   :root[data-layout="l3"][data-stage-hidden] .stagerow, :root[data-layout="l3"][data-stage-hidden] .stagewrap:not(:fullscreen) { height: auto; }
   :root[data-layout="l3"][data-stage-hidden] .codecol:not(.full) { grid-area: 2 / 1; }
   :root[data-layout="l3"][data-stage-hidden] .lay-handle.split-x { display: none; }
