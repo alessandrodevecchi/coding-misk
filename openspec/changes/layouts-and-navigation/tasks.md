@@ -104,3 +104,4 @@ Starting estimate: 45-60 agent hours. Each group ends in a usable state and gets
 - [x] 10.1 One ↺ for every revert (`REVERT`, `RESET_CONFIG`): anticlockwise arc, filled head centred on the end of the arc (R2a).
 - [x] 10.2 The Compose state marks on their own row under the strip, shown only while one shows (B1).
 - [x] 10.3 A third label in the Console arrangement, «Build» («Crescita»), over the complexity and riser rows.
+- [x] 10.4 A hidden stage's strip keeps a 12 px gap under it in L1, L2 and L3; in L3 the band grows by the strip so the code keeps the band's height (fx30-16).
