@@ -2097,8 +2097,9 @@ export function createRadio({ liveBus = null, root, t, tx, esc, store, options, 
     // them, and the track count beside them (under them on a phone), between the instruments and the Riser
     const cxRow = `<div class="arr-cx">${btn({ kind: 'less-complex' }, null, { kbd: '−', keys: '-' })}${btn({ kind: 'more-complex' }, null, { kbd: '+', keys: 'Plus' })}<p class="arr-info muted">${esc(t('arrCount', { n: total, usual: item.plan.usualHigh, cap: TRACK_CAP }))}</p></div>`;
     // (the two groups named, ui8 option B: a small label above each, none for an empty group; a thin line between them
-    // when they wrap, set by markArrWrap after the rebuild)
-    const types = `<div class="arr-rows">${shown.map((row, i) => row.length ? `<div class="arr-grp" data-grp="${i}"><span class="arr-grp-lbl" id="arr-grp-${i}">${esc(t(`arrGroup${i}`))}</span><div class="arr-row" role="group" aria-labelledby="arr-grp-${i}">${row.map(instBox).join('')}</div></div>` : '').join('')}${cxRow}${riserRow}
+    // when they wrap, set by markArrWrap after the rebuild; fix-30b: a third label, «Build», over the complexity and riser
+    // rows, which act on the whole song and no longer look part of «Melodic»)
+    const types = `<div class="arr-rows">${shown.map((row, i) => row.length ? `<div class="arr-grp" data-grp="${i}"><span class="arr-grp-lbl" id="arr-grp-${i}">${esc(t(`arrGroup${i}`))}</span><div class="arr-row" role="group" aria-labelledby="arr-grp-${i}">${row.map(instBox).join('')}</div></div>` : '').join('')}<div class="arr-grp arr-grp-build" data-grp="2"><span class="arr-grp-lbl" id="arr-grp-2">${esc(t('arrGroup2'))}</span>${cxRow}${riserRow}</div>
       ${over.length ? `<p class="arr-warn">${esc(over.map(p => t('arrWarn', { part: instName(p), n: countOf(p), rec: RECOMMENDED[p] })).join(' · '))}. ${esc(t('arrRec'))}</p>` : ''}</div>`;
     // (a group with a hint: the harmony, which changes every part with notes, owner's tests #76)
     const group = (name, html) => `<div class="steer-group${name === 'arrangement' ? ' arr' : ''}"><span class="lbl"${name === 'harmony' ? ` title="${esc(t(`steerGroupTip:${name}`))}"` : ''}>${esc(t(`steerGroup:${name}`))}</span><div class="steer-btns">${html}</div></div>`;
