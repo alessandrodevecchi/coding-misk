@@ -652,6 +652,9 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
     const shownParts = await page.$$eval('#radio-steer .arr-inst', xs => xs.map(x => x.dataset.arr));
     check(shownParts.length >= 5 && shownParts.every(p => ['kick', 'beat', 'bass', 'texture', 'arp', 'hook', 'guitar', 'pad'].includes(p)) && !shownParts.includes('guitar'), 'one − and + per instrument of the style, no guitar in berlin-techno', shownParts.join());
     check((await page.$$('#radio-steer .arr-row')).length === 2 && await page.isVisible('#radio-steer .arr-riser [data-cmd="riser"]'), 'two rows of instruments and the riser row');
+    // (ui8 option B: each group named; the line between them only when they wrap)
+    const grp = await page.evaluate(() => { const r = document.querySelector('#radio-steer .arr-rows'), g = [...r.querySelectorAll('.arr-grp')]; return { lbls: g.map(x => x.querySelector('.arr-grp-lbl').textContent), wrapped: r.hasAttribute('data-wrapped'), line: g[1] ? getComputedStyle(g[1]).borderTopWidth : null, first: g[0] ? getComputedStyle(g[0]).borderTopWidth : null }; });
+    check(grp.lbls.join('|') === 'Rhythm and low end|Melodic' && grp.first === '0px' && (grp.wrapped ? grp.line === '1px' : grp.line === '0px'), 'the two instrument groups named, a line between them only when they wrap', JSON.stringify(grp));
     check(!(await page.$('#radio-steer [data-cmd="add"]')) && !(await page.$('#radio-steer [data-cmd="remove"]')), 'the coarse drums and lead buttons are gone');
     check((await page.$$('#radio-steer .arr-lock svg')).length === shownParts.length + 1 && !(await page.innerText('#radio-steer')).match(/🔒|🔓/), 'drawn lock icons, no emoji');
     // + pad twice: two pads more, the queue names the tracks; − takes the last one added

@@ -152,3 +152,30 @@ At the largest stage the limits allow in each layout, the stage's renders SHALL 
 
 - **WHEN** the window is 3440 px wide in L1 with the stage at its largest and the LED render
 - **THEN** the render's frame time stays within its budget or its light form is on, and a 1080p video export is identical to one made in the default layout
+
+### Requirement: Cable note on demand
+
+While the Soul display stands in the stage's place (L2 and L3), the stage bar SHALL keep showing the song's readout (tempo, bar, title, section). The short note «No cable here» («Qui non c'è il cavo») SHALL show only when the person tries to plug the cable (the display's override key) and SHALL go away by itself after about 2 seconds, without changing the bar's form or width.
+
+#### Scenario: Trying the cable in L2
+
+- **WHEN** the Soul display is open in L2 and the person presses its override key
+- **THEN** the bar shows «No cable here» over the readout for about 2 seconds, then the readout again; the bar keeps its form
+
+### Requirement: Disabled keys stay still
+
+A key that is disabled (`disabled` or `aria-disabled="true"`) SHALL show no hover and no pressed state in any theme: its colours, border, shadow and position SHALL stay the same under the pointer and while pressed. Its tooltip SHALL still show.
+
+#### Scenario: Original configuration off in ALU
+
+- **WHEN** a built-in song has no trial and the person hovers and presses ↺ Original configuration in ALU, GRAFITE or HW
+- **THEN** the key does not change its border, colour or shadow and does not move down
+
+### Requirement: Hidden stage without the screw
+
+While the stage is hidden, the Soul display's screw SHALL be hidden with it, so nothing lies over «Show the stage».
+
+#### Scenario: Hiding the stage
+
+- **WHEN** the person hides the stage
+- **THEN** the strip shows «Show the stage» with no dot over its corner, and the screw comes back with the stage

@@ -2096,7 +2096,9 @@ export function createRadio({ liveBus = null, root, t, tx, esc, store, options, 
     // the complexity row (ui-polish-help-voices-complexity D5): «− Simpler» then «+ More complex», their keys drawn on
     // them, and the track count beside them (under them on a phone), between the instruments and the Riser
     const cxRow = `<div class="arr-cx">${btn({ kind: 'less-complex' }, null, { kbd: '−', keys: '-' })}${btn({ kind: 'more-complex' }, null, { kbd: '+', keys: 'Plus' })}<p class="arr-info muted">${esc(t('arrCount', { n: total, usual: item.plan.usualHigh, cap: TRACK_CAP }))}</p></div>`;
-    const types = `<div class="arr-rows">${shown.map(row => `<div class="arr-row">${row.map(instBox).join('')}</div>`).join('')}${cxRow}${riserRow}
+    // (the two groups named, ui8 option B: a small label above each, none for an empty group; a thin line between them
+    // when they wrap, set by markArrWrap after the rebuild)
+    const types = `<div class="arr-rows">${shown.map((row, i) => row.length ? `<div class="arr-grp" data-grp="${i}"><span class="arr-grp-lbl" id="arr-grp-${i}">${esc(t(`arrGroup${i}`))}</span><div class="arr-row" role="group" aria-labelledby="arr-grp-${i}">${row.map(instBox).join('')}</div></div>` : '').join('')}${cxRow}${riserRow}
       ${over.length ? `<p class="arr-warn">${esc(over.map(p => t('arrWarn', { part: instName(p), n: countOf(p), rec: RECOMMENDED[p] })).join(' · '))}. ${esc(t('arrRec'))}</p>` : ''}</div>`;
     // (a group with a hint: the harmony, which changes every part with notes, owner's tests #76)
     const group = (name, html) => `<div class="steer-group${name === 'arrangement' ? ' arr' : ''}"><span class="lbl"${name === 'harmony' ? ` title="${esc(t(`steerGroupTip:${name}`))}"` : ''}>${esc(t(`steerGroup:${name}`))}</span><div class="steer-btns">${html}</div></div>`;
@@ -2104,6 +2106,10 @@ export function createRadio({ liveBus = null, root, t, tx, esc, store, options, 
     // takes the drawings already made; then its scroll, the focus and the search's caret come back
     const spOld = box.querySelector('.sp'), spFocus = spFocusOf(spOld), askFocus = askRow ? askRow.focusState() : null;
     mixCtx = { item, list: [...on, ...st.tracks.filter(x => x.mute && lk.includes(x.id))], lk, whyOf, songNow };
+    // (a card knob or a Mixer fader turned with the keys keeps the focus through the rebuild, so the next arrow turns it
+    // again instead of reaching the console's shortcuts: fix-30, pl5)
+    const af = document.activeElement, keep = af && box.contains(af) && af.matches && af.matches('[data-card-knob], [data-mix-vol]')
+      ? (af.dataset.cardKnob ? `[data-card-knob="${CSS.escape(af.dataset.cardKnob)}"][data-dev="${CSS.escape(af.dataset.dev || '')}"]` : `[data-mix-vol="${CSS.escape(af.dataset.mixVol)}"]`) : null;
     box.innerHTML = `<div class="steer-head"><div class="lbl">${esc(t('steerTitle'))}</div>
         <span class="hand-from steer-scope" ${tip('steerScopeTip')}><button class="led" id="steer-scope" aria-pressed="${opts.scope === 'session'}" aria-labelledby="steer-scope-lbl"></button><span id="steer-scope-lbl">${esc(t(opts.scope === 'session' ? 'steerScopeSession' : 'steerScopeSong'))}</span></span></div>
       <div class="ask-slot"></div>
@@ -2126,6 +2132,19 @@ export function createRadio({ liveBus = null, root, t, tx, esc, store, options, 
     // (the locks waiting for their boundary keep their ring after a rebuild, D8)
     paintPending();
     paintExtend();
+    markArrWrap(box);
+    if (keep) { const f = box.querySelector(keep); if (f) { try { f.focus({ preventScroll: true }); } catch (e) { f.focus(); } } }
+  }
+  // the instrument groups wrapped (a group on more than one row, or below 640 px): a line between them (ui8 option B);
+  // measured after a rebuild and when the console's width changes (on the next frame, out of the observer's loop),
+  // never per frame
+  let arrRO = null;
+  function markArrWrap(box) {
+    const rows = box.querySelector('.arr-rows'); if (!rows) return;
+    const narrow = window.matchMedia('(max-width: 640px)').matches;
+    const multi = [...rows.querySelectorAll('.arr-row')].some(r => { const k = [...r.children]; return k.length > 1 && k[k.length - 1].offsetTop > k[0].offsetTop + 2; });
+    rows.toggleAttribute('data-wrapped', narrow || multi);
+    if (!arrRO && window.ResizeObserver) { let w = 0; arrRO = new ResizeObserver(() => { if (box.clientWidth !== w) { w = box.clientWidth; requestAnimationFrame(() => markArrWrap(box)); } }); arrRO.observe(box); }
   }
 
   // ---------- the Mixer's views (mixer-views) ----------

@@ -619,7 +619,7 @@ const ff = args => execFileSync('ffmpeg', ['-v', 'error', '-y', ...args]);
   await pickLang(page, 'en'); await sleep(300);
   await page.reload(); await sleep(3000);
   check(await page.isVisible('#tab-decode'), 'the tab is remembered after a reload');
-  check(!!(await page.$('#tab-decode .g-help')), 'the tab has a "?" to its Guide card');
+  check(!!(await page.$('#tab-decode .sec-help.snav-help')), 'the tab has the help icon to its Guide card');
 
   // ---------- 1.2 files ----------
   let s = await open(F('long.wav'));

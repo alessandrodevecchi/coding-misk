@@ -2,7 +2,7 @@
 
 ### Requirement: One help icon per section
 
-Radio, Compose, the Groove Lab and Settings SHALL show one drawn help icon at the end of their section navigation row, after the quick-switch icon when there is one, in both navigation forms and on a phone. Songs and Playlists SHALL show it at the end of their intro line, and Decode in its strip (with a file) or at the end of its intro (without one). No other "?" button SHALL remain in these sections. The Guide view SHALL have none.
+Radio, Compose, the Groove Lab and Settings SHALL show one drawn help icon at the end of their section navigation row, after the quick-switch icon when there is one, in both navigation forms and on a phone. No other "?" button SHALL remain in these sections. The Guide view SHALL have none.
 
 #### Scenario: The same place in Radio and Compose
 
@@ -13,6 +13,15 @@ Radio, Compose, the Groove Lab and Settings SHALL show one drawn help icon at th
 
 - **WHEN** the person opens the Groove Lab on Styles and then on the Guide
 - **THEN** the icon opens the Styles card's help, and on the Guide view there is no icon
+
+### Requirement: Help icon where there is no navigation row
+
+Songs, Playlists and Decode have no navigation row: they SHALL show the same icon, with the same look, as the last item at the top right of the section's head row (Decode: its strip with a file, the intro's head row without one), never inside the intro text.
+
+#### Scenario: Songs, Playlists and Decode like the others
+
+- **WHEN** the person opens Songs, Playlists and Decode at 1440 × 900 in L1
+- **THEN** each shows the same drawn help icon as Radio and Compose at the top right of its head row, and no "?" inside the intro text
 
 ### Requirement: Help popover
 
@@ -54,3 +63,4 @@ The Lessons intro SHALL be one paragraph with its drawn keys inline at every wid
 
 - **WHEN** the window is 390 px wide and the person opens Lessons
 - **THEN** the intro is at most about 100 px tall and its text runs across the width
+

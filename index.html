@@ -65,7 +65,7 @@
 <section class="stagewrap" id="stagewrap" data-i18n-aria="stage">
   <div class="hud stagebar" id="stagebar" role="toolbar" data-form="full" data-i18n-aria="stageBar">
     <div class="readout" id="readout"></div>
-    <span class="soul-note" id="soul-note" role="note" data-fit-text hidden></span>
+    <span class="soul-note" id="soul-note" role="status" aria-live="polite" hidden></span>
     <div class="hud-right">
       <div class="hud-row">
         <button class="chip look-step" data-look-step="-1" data-i18n-aria="lookPrev" data-i18n-title="lookPrev" data-ico="left"></button>
@@ -152,11 +152,11 @@
       <div class="sec-strip cp-strip" id="cp-strip">
         <div class="ctrl"><label class="lbl" for="track-pick" data-i18n="trackPick"></label><select id="track-pick"></select></div>
         <div class="ctrl grow"><label class="lbl" for="track-title" data-i18n="trackTitle"></label><input id="track-title" type="text" maxlength="40" autocomplete="off"></div>
-        <span class="dirty" id="dirty" aria-live="polite"></span>
-        <span class="badge cfg-changed" id="cfg-changed" hidden data-i18n="configChanged"></span>
+        <!-- the two state marks (fix-30): the same badge with a dot, each with its small ↺ -->
+        <span class="cp-mark" id="dirty-mark" hidden><span class="badge state-badge dirty" id="dirty" aria-live="polite"></span><button class="btn ico-btn mark-reset tr-revert-quick" id="tr-revert-quick" hidden data-i18n-aria="revertQuick" data-i18n-title="revertQuick"></button></span>
+        <span class="cp-mark" id="cfg-mark" hidden><span class="badge state-badge cfg-changed" id="cfg-changed" hidden data-i18n="configChanged"></span><button class="btn ico-btn mark-reset" id="cfg-reset-quick" data-i18n-aria="configBackLbl" data-i18n-title="configBackTip"></button></span>
         <div class="ss-acts">
           <button class="btn primary" id="tr-save" data-i18n="save"></button>
-          <button class="btn ico-btn tr-revert-quick" id="tr-revert-quick" hidden data-i18n-aria="revertQuick" data-i18n-title="revertQuick"></button>
           <button class="btn ns-btn" id="tr-new" aria-expanded="false" aria-controls="new-song" data-i18n-title="nsBtnTip"></button>
           <div class="play-here" data-ph="componi" id="sc-here"></div>
         </div>
@@ -170,7 +170,7 @@
       </div>
       <!-- the panels (D9): src/layout/compose-views.js moves each into the view the placement names -->
       <div class="card arranger cpanel" id="arranger" data-panel="compose.timeline">
-        <div class="arr-mode"><div class="chips" role="group" data-i18n-aria="arrView"><button class="chip" data-arr-mode="timeline" data-i18n="viewTimeline"></button><button class="chip" data-arr-mode="sections" data-i18n="viewSections"></button></div><span class="hint" id="arr-mode-hint"></span></div>
+        <div class="arr-mode"><span class="hint" id="arr-mode-hint"></span><button type="button" class="chip arr-mode-btn" id="arr-mode-btn"></button></div>
         <div class="arr-scroll">
           <div class="arr-ruler"><span class="ruler-time" id="ruler-time">0:00 / 0:00</span>
             <div class="ruler-track" id="ruler-track" tabindex="0" role="slider" aria-valuemin="1" data-i18n-aria="rulerAria"><span class="ruler-ticks" id="ruler-ticks"></span><span class="ruler-fill" id="ruler-fill"></span><span class="ruler-knob" id="ruler-knob"></span></div></div>

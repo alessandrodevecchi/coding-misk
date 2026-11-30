@@ -44,3 +44,11 @@
 - [x] 7.3 `check:alu-theme` compares the swatches with the tokens; `check-settings` checks the tiles (grid, rows, pressed mark, fit at 390 px).
 - [x] 7.4 Pictures in the five themes at 1440 and 390 px; Guide, `docs/DESIGN-SYSTEM.md`, DEVLOG.
 
+
+## 8. Corners (30 November 2026)
+
+- [x] 8.1 Spec requirement «Square corners everywhere in ALU».
+- [x] 8.2 An audit of every visible element's corners in the main views (L1-L3, 1440 and 390 px, ALU and GRAFITE); the neon tokens `--r-card` and `--r-row` set to 8 and 6 in ALU, small keys, combos and strips up to 32 px to 4.
+- [x] 8.3 The other themes' computed corners compared before and after: unchanged.
+- [x] 8.4 Free clips in the clips' full colour (`--alu-keyd`); «Play from this section» measured: already `--alu-keyd`.
+- [x] 8.5 Phone rack switch without neon's ring; the pattern legend's «in the song» lowercase.
