@@ -15,7 +15,7 @@
 // Usage: PLAYWRIGHT_CORE=... [PORT=5173] node tools/check-voices-tab.cjs [shots-dir] [--grid]
 //   (dev server on PORT, default 5173, with the voice helper: macOS `say` and ffmpeg; samples in public/samples)
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
-const { follow } = require('./radio-view.cjs'); // Compose's views (layouts-and-navigation D13)
+const { follow, composeView } = require('./radio-view.cjs'); // Compose's views (layouts-and-navigation D13)
 const fs = require('node:fs'), path = require('node:path');
 const PORT = process.env.PORT || 5173, URL = `http://localhost:${PORT}/`;
 const shots = process.argv[2] && !process.argv[2].startsWith('--') ? process.argv[2] : null;
@@ -196,6 +196,8 @@ async function gridChecks(page) {
   await fresh(page);
   await tap(page, '[data-tab="componi"]'); await sleep(300);
   await page.selectOption('#track-pick', 'prova-voce-notte'); await sleep(1500);
+  // the phrase list lives in Compose's Voices view, kept open for the whole block (follow() opens it for one call only)
+  await composeView(page, 'voices'); await sleep(300);
   await page.evaluate(() => document.querySelectorAll('#live-voices details[data-vfold="compose-spoken-phrases"]').forEach(d => { d.open = true; }));
   await sleep(300);
   const input = await page.$('#live-vinst [data-pl-text]');
