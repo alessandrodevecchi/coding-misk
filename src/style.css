@@ -2055,6 +2055,8 @@ details.fold-group { display: block; }
 .fold-group > .fg-head > .fg-name { flex: none; }
 .fold-group > .fg-head > .fg-sum { flex: 0 1 auto; min-width: 0; color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fold-group[open] > .fg-head > .fg-sum { display: none; }
+/* (the Voices group of Compose: the link to the Voci tab sits in the head, open or closed) */
+.fold-group > .fg-head > .vt-link { flex: none; font-size: 12px; }
 .fold-group > .fg-head > .fg-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--a1); box-shadow: 0 0 6px var(--a1); }
 .fold-group[open] > .fg-head > .fg-dot { display: none; }
 .fold-group > .fg-body { display: grid; gap: 6px; margin-top: 6px; }
