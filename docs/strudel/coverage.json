@@ -179,7 +179,7 @@
     "delayfeedback": {
       "songs": 3,
       "live": 5,
-      "radio": 14,
+      "radio": 13,
       "prelude": 0,
       "as": [
         "delayfeedback"
@@ -188,7 +188,7 @@
     "delaysync": {
       "songs": 3,
       "live": 5,
-      "radio": 14,
+      "radio": 13,
       "prelude": 0,
       "as": [
         "delaysync"

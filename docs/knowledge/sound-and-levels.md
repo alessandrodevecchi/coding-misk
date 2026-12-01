@@ -112,18 +112,18 @@ Measured with `tools/check-modulation.cjs` (fast export, 2026-11-24): filter LFO
 <!-- /generated -->
 
 <!-- generated:levels -->
-Peak levels per instrument in `tests/snapshots/levels.json` (46 built-in songs, every section): how many sections, median and highest peak. A line above 1.0 is a warning (above its style's `headroom`); the master output and exported files above 1.0 clip and fail the checks.
+Peak levels per instrument in `tests/snapshots/levels.json` (51 built-in songs, every section): how many sections, median and highest peak. A line above 1.0 is a warning (above its style's `headroom`); the master output and exported files above 1.0 clip and fail the checks.
 
 | Instrument | Sections | Median peak | Highest peak |
 | --- | --- | --- | --- |
-| `arp` | 97 | 0.16 | 0.69 |
-| `bass` | 187 | 0.36 | 0.94 |
+| `arp` | 103 | 0.16 | 0.69 |
+| `bass` | 192 | 0.36 | 0.94 |
 | `fx` | 113 | 0.13 | 0.62 |
 | `guitar` | 39 | 0.46 | 0.85 |
-| `hats` | 196 | 0.3 | 1.24 |
-| `hook` | 103 | 0.12 | 0.68 |
-| `kick` | 198 | 0.48 | 0.9 |
-| `pad` | 138 | 0.18 | 0.44 |
+| `hats` | 201 | 0.31 | 1.24 |
+| `hook` | 105 | 0.12 | 0.68 |
+| `kick` | 203 | 0.48 | 0.9 |
+| `pad` | 148 | 0.18 | 0.44 |
 | `riser` | 23 | 0.06 | 0.13 |
 | `snare` | 157 | 0.42 | 0.76 |
 

@@ -160,9 +160,9 @@ Line labels the REPL handles (`@strudel/core` repl.mjs). They are not functions.
 | [`degradeByWith`](#fn-degradeByWith) (undocumented) |  | core | never |  |
 | [`degree`](#fn-degree) (undocumented) |  | core | never |  |
 | [`delay`](#fn-delay) |  | core | songs 45, live 45, radio 51, prelude 1 |  |
-| [`delayfeedback`](#fn-delayfeedback) | `delayfb`, `dfb` | core | songs 3, live 5, radio 14 |  |
+| [`delayfeedback`](#fn-delayfeedback) | `delayfb`, `dfb` | core | songs 3, live 5, radio 13 |  |
 | [`delayspeed`](#fn-delayspeed) | `delayt`, `dt` | core | never |  |
-| [`delaysync`](#fn-delaysync) |  | core | songs 3, live 5, radio 14 |  |
+| [`delaysync`](#fn-delaysync) |  | core | songs 3, live 5, radio 13 |  |
 | [`delaytime`](#fn-delaytime) (undocumented) |  | core | never |  |
 | [`deltaSlide`](#fn-deltaSlide) (undocumented) |  | core | never |  |
 | [`density`](#fn-density) |  | core | never |  |

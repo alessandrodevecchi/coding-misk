@@ -1,5 +1,5 @@
 {
   "note": "Written by npm run catalog:strudel: a hash of the inputs of the catalog and coverage. npm run check:knowledge fails when the code changed since.",
-  "hash": "8068596e16952d5714bc2de10a8a1efe5939063033c9b2982357eec78b1222d0",
-  "files": 187
+  "hash": "e23acc81e76a893dde292d4614d6ff5eeb9fe8b683aef94304d81792d2544a18",
+  "files": 190
 }
