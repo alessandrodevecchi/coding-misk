@@ -4971,9 +4971,19 @@ function knobMove(ti, di, value) {
   knobHold.value = value;
   liveBus.set(e.n, handOffset(tr, d, value, nowBar()));
   knobSample();
-  clearTimeout(knobHold.timer); knobHold.timer = setTimeout(knobRelease, 400);
+  clearTimeout(knobHold.timer); knobHold.timer = setTimeout(knobIdle, 400);
   return true;
 }
+// (#96, kn1/kn2: a hand that holds still on the knob has not let go: the release re-draws the card, and a drag going on
+// would lose its knob. With a pointer down on a device's knob the release waits for the pointer to go up.)
+let knobPointer = false;
+const knobIdle = () => { if (!knobPointer) knobRelease(); };
+$('#track-panel').addEventListener('pointerdown', e => {
+  const c = e.target.closest && e.target.closest('.ctrl');
+  if (c && c.querySelector('input[type=range][data-dev-arg]') && e.target.closest('input[type=range], .knob, .fader, .aknob')) knobPointer = true;
+}, true);
+const knobLetGo = () => { if (!knobPointer) return; knobPointer = false; if (knobHold) knobRelease(); };
+window.addEventListener('pointerup', knobLetGo, true); window.addEventListener('pointercancel', knobLetGo, true);
 // a sample of the gesture at the sixteenth: the value heard (the hand's) as an offset from the set value
 function knobSample() {
   const h = knobHold;

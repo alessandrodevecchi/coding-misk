@@ -4,6 +4,10 @@
 // curve. Radio: a Classic radio song, a melodic track's card, New sound until the waiting sound brings a movement
 // device, the Movement row on its bar with one knob per device, a turn queued on the next bar and heard there (the
 // track's device holds the value), the knob off while paused, a locked track's card closed. Pictures at 1300 and 400 px.
+// A hand held still in a drag (#96, kn1/kn2): Compose plays example-sweep and example-sway, each theme's knob (the
+// slider, the hardware fader, the ALU knob) dragged, held 0.9 s, dragged on: the value follows to the end; the radio
+// card's knob the same, slider and hardware knob. A radio song opened in Compose (kn7): an LFO that a listener's step
+// brings in, with a knob move on it, is on the track's rack with its recorded gesture and in the code.
 // Usage: PLAYWRIGHT_CORE=... [PORT=5173] node tools/check-live-knobs.cjs [shots-dir] [--lang it|en]
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
 const { follow } = require('./radio-view.cjs');
@@ -18,6 +22,18 @@ const shots = process.argv.slice(2).find(a => !a.startsWith('--') && !['it', 'en
 const li = process.argv.indexOf('--lang'), lang = li > 0 ? process.argv[li + 1] : 'it';
 if (shots) fs.mkdirSync(shots, { recursive: true });
 const shot = async (page, name, el = null) => { if (!shots) return; if (el) await (await page.$(el)).screenshot({ path: path.join(shots, `${name}.png`) }).catch(() => page.screenshot({ path: path.join(shots, `${name}.png`) })); else await page.screenshot({ path: path.join(shots, `${name}.png`) }); };
+
+// a drag with a hold in the middle (#96, kn1/kn2): from the value's place, 40 px on, 0.9 s still, then past the
+// start of the control; horizontal for a slider or a fader, vertical (down = lower) for a knob
+async function holdDrag(page, el, { vertical = false, at = 0.5 } = {}) {
+  const bx = await el.boundingBox();
+  const x = vertical ? bx.x + bx.width / 2 : bx.x + bx.width * Math.min(0.97, Math.max(0.03, at)), y = bx.y + bx.height / 2;
+  await page.mouse.move(x, y); await page.mouse.down();
+  if (vertical) await page.mouse.move(x, y - 40, { steps: 5 }); else await page.mouse.move(x + 40, y, { steps: 5 });
+  await sleep(900);
+  if (vertical) await page.mouse.move(x, y + 400, { steps: 10 }); else await page.mouse.move(bx.x - 30, y, { steps: 10 });
+  await page.mouse.up();
+}
 
 (async () => {
   const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--autoplay-policy=no-user-gesture-required'] });
@@ -89,6 +105,37 @@ const shot = async (page, name, el = null) => { if (!shots) return; if (el) awai
   await page.setViewportSize({ width: 1300, height: 1100 }); await sleep(300);
   await page.click('#play').catch(() => {}); await sleep(500);
 
+  // ---------- a hand held still in a drag, Compose (#96, kn1) ----------
+  for (const [sid, tid] of [['example-sweep', 'pad'], ['example-sway', null]]) {
+    // (an edited song asks twice before another opens)
+    for (let n = 0; n < 2 && (await draft()).T.id !== sid; n++) { await page.locator('#track-pick').selectOption(sid); await sleep(1500); }
+    const Dk = await draft(), tk = Dk.T.tracks.findIndex(x => (tid ? x.id === tid : (x.rack || []).some(d => d.device === 'lfo')));
+    const dk = tk >= 0 ? Dk.T.tracks[tk].rack.findIndex(d => d.device === (tid ? 'sweep' : 'lfo')) : -1;
+    check(dk >= 0, `${sid}: a track with its movement device`);
+    if (dk < 0) continue;
+    await page.click(`[data-cell="${tk}:0"]`); await sleep(400);
+    await page.click('#play').catch(() => {}); await sleep(2500);
+    for (const ui of ['neon', 'hw', 'alu']) {
+      if (ui !== 'neon') { await pickUi(page, ui); await sleep(600); }
+      const arg = tid ? 'to' : 'depth', isel = `#track-panel [data-ptrk="${tk}"] input[data-dev-arg="${dk}:${arg}"]`;
+      await page.$eval(isel, x => x.scrollIntoView({ block: 'center' }));
+      const [v, min, max] = await page.$eval(isel, x => [+x.value, +x.min, +x.max]);
+      const el = ui === 'neon' ? await page.$(isel) : await page.$(`${isel} ~ ${ui === 'alu' ? '.aknob' : '.fader'}`);
+      if (!el) { check(false, `${sid}, ${ui}: the knob to drag`); continue; }
+      await el.scrollIntoViewIfNeeded(); await sleep(200);
+      await holdDrag(page, el, { vertical: ui === 'alu', at: (v - min) / (max - min || 1) });
+      await sleep(700);
+      const now = (await draft()).T.tracks[tk].rack[dk][arg], e3 = await ed();
+      check(now === min && e3.started && !e3.err, `${sid}, ${ui} theme: dragged, held still 0.9 s while it plays, dragged on: the value goes on to the end`, `${now}, from ${v}, end ${min}`);
+      // (back to the middle for the next theme, so its first move changes the value)
+      await turn(isel, Math.round((min + max) / 2 / 10) * 10 || 0.5); await page.$eval(isel, x => x.dispatchEvent(new Event('change', { bubbles: true }))); await sleep(500);
+    }
+    await pickUi(page, 'neon'); await sleep(400);
+    await page.click('#play').catch(() => {}); await sleep(500);
+  }
+  // (a song opened afresh: no edit left in Compose, so the radio's Open in Compose below opens at once)
+  for (let n = 0; n < 2 && (await draft()).T.id !== 'luci-rosse'; n++) { await page.locator('#track-pick').selectOption('luci-rosse'); await sleep(1200); }
+
   // ---------- Radio ----------
   await page.click('[data-tab="radio"]'); await sleep(300);
   await page.fill('#radio-seed', 'knob-check');
@@ -140,6 +187,13 @@ const shot = async (page, name, el = null) => { if (!shots) return; if (el) awai
         check(d && Math.abs(d[arg] - target) < 1e-6, 'on its bar the track\'s device holds the value', JSON.stringify(d));
         const e2 = await ed();
         check(e2.started && !e2.err, 'the radio plays on, no evaluation error', e2.err);
+        // a hand held still in a drag (#96, kn2): the card is not drawn again under it, the value goes on to the end
+        {
+          const el = await page.$(sel), v = await page.$eval(sel, x => +x.value);
+          await holdDrag(page, el, { at: (v - min) / (max - min || 1) });
+          const kd = await until(() => page.evaluate(({ dev, min }) => { const c = globalThis.codingMiskRadio.steering.commands.filter(x => x.kind === 'knob' && x.dev === dev).pop(); return c && Math.abs(c.value - min) < 1e-6 ? c : null; }, { dev: k.dev, min }), 3000, 100);
+          check(!!kd && await page.$eval(sel, x => +x.value) === min, 'radio card: dragged, held still 0.9 s, dragged on: the knob command carries the end value', JSON.stringify(kd));
+        }
         // phone width
         await page.setViewportSize({ width: 400, height: 900 }); await sleep(700);
         const w2 = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
@@ -158,6 +212,11 @@ const shot = async (page, name, el = null) => { if (!shots) return; if (el) awai
         await page.mouse.move(bx.x + bx.width / 2, bx.y + bx.height / 2); await page.mouse.down(); await page.mouse.move(bx.x + bx.width / 2, bx.y - 50, { steps: 6 }); await page.mouse.up();
         const n1 = await until(async () => { const n = (await steer()).commands.filter(c => c.kind === 'knob').length; return n > n0 ? n : null; }, 3000, 100);
         check(!!n1, 'hardware theme: turning the knob sends a knob command (after the hand stops)');
+        const isel = `#radio-steer [data-card-track="${id}"] .tc-knob input`, hk2 = await page.$(`#radio-steer [data-card-track="${id}"] .tc-knob .knob`);
+        const [, kmin, kdev] = await page.$eval(isel, x => [+x.value, +x.min, x.dataset.dev]);
+        await holdDrag(page, hk2, { vertical: true });
+        const kd = await until(() => page.evaluate(({ dev, min }) => { const c = globalThis.codingMiskRadio.steering.commands.filter(x => x.kind === 'knob' && x.dev === dev).pop(); return c && Math.abs(c.value - min) < 1e-6 ? c : null; }, { dev: kdev, min: kmin }), 3000, 100);
+        check(!!kd, 'hardware theme: dragged, held still 0.9 s, dragged on: the knob command carries the end value', JSON.stringify(kd));
       }
       await pickUi(page, 'neon'); await sleep(500);
       // a locked track: its card closes, no knob left
@@ -168,6 +227,41 @@ const shot = async (page, name, el = null) => { if (!shots) return; if (el) awai
         const left = await page.$$eval(`#radio-steer [data-card-knob="${id}"]`, xs => xs.filter(x => !x.disabled).length);
         check(left === 0, 'a locked track: no knob to turn', String(left));
       } else check(false, 'the Mixer lock button of the track');
+    }
+  }
+  // ---------- a radio song opened in Compose: a step's device with a knob move (#96, kn7) ----------
+  // An LFO on the filter that a listener's step brings in on bar 2 of a melodic track (as New sound does) and a knob
+  // command on bar 3 (the step knobOnAir writes), on the song on air; then Open in Compose.
+  const inj = await page.evaluate(() => {
+    // (the steering's song is the item's own: a Classic song, saved and opened as it is)
+    const st = globalThis.codingMiskRadio.steering, sg = st && st.song;
+    if (!sg) return 'no song on air';
+    const moves = ['sweep', 'lfo', 'pump', 'gate', 'path'], steps = sg.build || [];
+    const tr = sg.tracks.find(t => ['pad', 'bass', 'arp', 'hook'].includes(t.type) && (t.rack || []).filter(d => moves.includes(d.device)).length < 2 && !(t.rack || []).some(d => d.device === 'lfo') && !steps.some(s => (s.rack || s.unrack || {}).track === t.id && (s.rack || s.unrack).device === 'lfo'));
+    if (!tr) return `no track free: ${sg.tracks.map(t => `${t.id}/${t.type}/${(t.rack || []).map(d => d.device)}`).join(' ')}`;
+    const dev = { track: tr.id, device: 'lfo', target: 'filter', rate: 0.5, depth: 0.45, shape: 'sine', phase: 0 };
+    sg.build = [...steps, { at: 2, rack: { ...dev }, by: 'listener' }, { at: 3, rack: { ...dev, depth: 0.8 }, by: 'listener' }].map((x, i) => [x, i]).sort((a, b) => a[0].at - b[0].at || a[1] - b[1]).map(([x]) => x);
+    return tr.id;
+  });
+  const injOk = !!inj && !/^no /.test(inj);
+  check(injOk, 'a melodic track of the song on air takes a step\'s LFO and a knob move', String(inj));
+  if (injOk) {
+    await page.click('#radio-open'); await sleep(2500);
+    const C = await page.evaluate(async id => {
+      const D = globalThis.codingMiskPatterns.compose(), ti = D.T.tracks.findIndex(t => t.id === id), tr = D.T.tracks[ti];
+      // (the code of a bar where the track plays: a radio song's tracks come in by its steps, Compose types them there)
+      const { stateAt } = await import('/src/song/build.js'), { compileSong } = await import('/src/song/compile.js');
+      let code = '', bar = -1;
+      for (let b = 2; b < 400 && bar < 0; b++) { const s = stateAt(D.T, b).song, t = s.tracks.find(x => x.id === id); if (t && !t.mute) { bar = b; code = compileSong(s); } }
+      return { ti, bar, dev: tr && (tr.rack || []).find(d => d.device === 'lfo'), steps: (D.T.build || []).filter(x => x.rack && x.rack.track === id && x.rack.device === 'lfo').length, code };
+    }, inj);
+    check(C.dev && C.dev.depth === 0.45 && C.dev.path && JSON.stringify(C.dev.path.points) === JSON.stringify([[0, -0.45], [2, 0], [3, 0.35]]) && !C.steps, 'Compose: the LFO on the track\'s rack with its gesture (depth 0 before bar 2, the knob move on bar 3), no step left', JSON.stringify(C.dev));
+    check(/\.bmod\(/.test(C.code) && /\.lpdepth\(/.test(C.code), `Compose: the code has the LFO and its gesture (bar ${C.bar}, where the track plays)`, C.code.split('\n').filter(l => /lpdepth|bmod|knob|lpsync/.test(l)).join(' // ').slice(0, 400) || C.code.slice(0, 300));
+    if (C.ti >= 0) {
+      await page.click(`[data-cell="${C.ti}:0"]`).catch(() => {}); await sleep(500);
+      const row = await page.$$eval(`#track-panel [data-ptrk="${C.ti}"] [data-dev-recrow]`, xs => xs.map(x => x.textContent).join(' | ')).catch(() => '');
+      check(/Gesto registrato|Recorded gesture/.test(row), 'Compose: the track\'s rack shows «Gesto registrato»', row);
+      await shot(page, 'componi-gesto-da-radio', `#track-panel [data-ptrk="${C.ti}"]`);
     }
   }
   check(errors.length === 0, 'no page error', errors.slice(0, 3).join(' | '));

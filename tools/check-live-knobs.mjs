@@ -233,6 +233,29 @@ check(songs >= Math.min(8, SONGS), `radio songs tested (${songs})`);
   check(!validateSong(saved).errors.length, `saved radio song validates (${J(validateSong(saved).errors)})`);
   check(rs.build.length === 4 && !rs.tracks[1].rack[0].path, 'the song on air is not changed');
   check(knobMovesToPaths(song([])) && J(knobMovesToPaths(gs)) === J(gs), 'a song without the listener\'s steps stays as it is');
+  // a device a step brings in (#96, kn7): onto the track's rack with its gesture, held at depth 0 until the step's bar
+  const ns = song([]);
+  ns.sections[0].bars = 16;
+  const lfoIn = { track: 'pad', device: 'lfo', target: 'filter', rate: 0.5, depth: 0.45, shape: 'sine', phase: 0 };
+  ns.build = [{ at: 8, rack: { ...lfoIn }, by: 'listener' }, { at: 9, rack: { ...lfoIn, depth: 0.2 }, by: 'listener' }];
+  const ms = knobMovesToPaths(ns), mv = (ms.tracks[1].rack || []).find(d => d.device === 'lfo');
+  check(mv && mv.depth === 0.45 && J(mv.path) === J({ points: [[0, -0.45], [8, 0], [9, -0.25]], smooth: 'step' }) && !('track' in mv), `a step's LFO with knob moves: on the track's rack, its gesture at depth 0 before its bar (${J(mv)})`);
+  check(!ms.build.length && !validateSong(ms).errors.length, `a step's LFO: its steps gone, the song validates (${J(validateSong(ms).errors)})`);
+  { const c = compileSong(ms); check(/\.lpdepth\(/.test(c) && /\.bmod\(/.test(c), 'a step\'s LFO: the code has its depth and its gesture from bar 0'); }
+  const sw = song([]);
+  sw.sections[0].bars = 16;
+  const swIn = { track: 'pad', device: 'sweep', target: 'filter', from: 400, to: 4000, bars: 8, curve: 'exp', repeat: 'once' };
+  sw.build = [{ at: 8, rack: { ...swIn }, by: 'listener' }, { at: 9, rack: { ...swIn, to: 2000 }, by: 'listener' }];
+  const ws = knobMovesToPaths(sw);
+  check(!(ws.tracks[1].rack || []).length && ws.build.length === 1 && ws.build[0].rack.path, 'a step\'s Sweep from bar 8: it stays in its step with its gesture (no value of it plays as nothing)');
+  sw.build = [{ at: 0, rack: { ...swIn }, by: 'listener' }, { at: 9, rack: { ...swIn, to: 2000 }, by: 'listener' }];
+  const w0 = knobMovesToPaths(sw), d0 = (w0.tracks[1].rack || [])[0];
+  check(d0 && d0.device === 'sweep' && J(d0.path.points) === J([[0, 0], [9, -2000]]) && !w0.build.length && !validateSong(w0).errors.length, `a step's Sweep from bar 0: on the track's rack with its gesture (${J(d0)})`);
+  const un = song([]);
+  un.sections[0].bars = 16;
+  un.build = [{ at: 2, rack: { ...lfoIn }, by: 'listener' }, { at: 4, unrack: { track: 'pad', device: 'lfo', target: 'filter' }, by: 'listener' }, { at: 8, rack: { ...lfoIn }, by: 'listener' }, { at: 9, rack: { ...lfoIn, depth: 0.2 }, by: 'listener' }];
+  const us = knobMovesToPaths(un);
+  check(!(us.tracks[1].rack || []).length && us.build.length === 3, 'a device a step brings in again after an unrack stays in its steps');
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);
