@@ -2657,9 +2657,10 @@ export function createRadio({ liveBus = null, root, t, tx, esc, store, options, 
     }
     // (the knob moves made on air become the devices' step gestures in the copy saved or opened, knobs-in-note K6)
     if (b.id === 'radio-save' && S) return player.saveSong(knobMovesToPaths(songOut(S.stream[S.onAir])));
-    if (b.id === 'radio-open' && S) { const sg = knobMovesToPaths(songOut(S.stream[S.onAir])); stop(); return player.openSong(sg); }
+    // (the radio stops only once the song really opens: unsaved changes in Compose ask first, fix-32)
+    if (b.id === 'radio-open' && S) { const sg = knobMovesToPaths(songOut(S.stream[S.onAir])); return player.openSong(sg, stop); }
     if (b.dataset.histSave) return player.saveSong(knobMovesToPaths(history[+b.dataset.histSave].song));
-    if (b.dataset.histOpen) { const sg = knobMovesToPaths(history[+b.dataset.histOpen].song); stop(); return player.openSong(sg); }
+    if (b.dataset.histOpen) { const sg = knobMovesToPaths(history[+b.dataset.histOpen].song); return player.openSong(sg, stop); }
     // the song controls (new-song-panel D2): the shared rules; the radio draws again, tells what applies from the next
     // song, and redraws when a style ends a compilation
     { const wasComp = opts.compilation !== 'off', r = songControlEvent(ctl, b, 'click');
@@ -3018,7 +3019,7 @@ export function createRadio({ liveBus = null, root, t, tx, esc, store, options, 
   return {
     render, tick, stop, start, skip, pause, resume, afterHand, restart, seek, command, cancel, pend, cancelPend, info, captions, needs, samplesArrived, setPrep, soulSource, continueSong, playSession, rebuild, exportItems, airSongs,
     // a playlist's session song opened as the Radio's Open in Compose opens the song on air (playlist-open-in-compose D2, D4)
-    composeCopy, openInCompose: sg => { stop(); return player.openSong(sg); },
+    composeCopy, openInCompose: sg => player.openSong(sg, stop),
     // the session on air as a playlist item (#38)
     get sessionNow() { return S && !S.limit ? sessionItem(S.recipe, S.onAir + 1, S.stream[0].song.title) : null; },
     get steering() { if (!S) return null; const it = S.stream[S.onAir]; if (!it.plan) return { n: it.n, lead: true, commands: [], plan: null, song: it.song, recipe: clone(S.recipe) }; return { n: it.n, commands: it.commands.map(c => ({ ...c })), plan: { bars: it.plan.bars, phrase: it.plan.phrase, targets: it.plan.plan.map(d => d.target), curves: it.plan.plan.map(d => d.curves || {}), roles: it.plan.plan.map(d => d.role), locked: it.plan.locked || [], lockedParts: it.plan.lockedParts || [], added: clone(it.plan.added || []), risers: clone(it.plan.risers || []), usualHigh: it.plan.usualHigh, hardMax: it.plan.hardMax, gestures: clone(it.plan.gestures || []) }, song: it.song, recipe: clone(S.recipe) }; },

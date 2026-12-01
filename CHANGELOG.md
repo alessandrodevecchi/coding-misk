@@ -298,6 +298,10 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 
 ### Fixed
 
+- Opening another song over unsaved changes shows an "Open anyway" button in a notice that stays 8 seconds.
+- The radio's Open in Compose no longer stops the radio before unsaved changes in Compose are confirmed.
+- The notes of the Voices group share one font size in every theme, and its link to the Voci tab sits at the far right of the head.
+- The help key of Songs, Playlists and Decode has the size of the one in the tab row.
 - Solo and mute keys that are on in the Compose arrangement and the radio Mixer are filled in every theme, ALU and GRAFITE included.
 - The radio console's track count matches the Mixer and gives the next phrase's count when it differs.
 - The radio director no longer takes out its own tracks to make room for the tracks added with "+".

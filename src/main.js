@@ -1698,11 +1698,14 @@ function toast(msg, action = null, { ms = 0 } = {}) {
   }
   clearTimeout(toastT); toastT = setTimeout(() => box.hidden = true, ms || (acts.length ? 5000 : 2600));
 }
-// conferma in due tocchi
-const armed = {};
-function confirmTwice(key, msg) {
-  if (armed[key] && Date.now() - armed[key] < 4000) { delete armed[key]; return true; }
-  armed[key] = Date.now(); toast(msg || t('confirmAgain')); return false;
+// conferma in due tocchi; again: what the second touch would do, also offered as a button in the toast (fix-32: the
+// toast stays 8 s, and the button runs the same action without hurrying to touch it again)
+const armed = {}, ARM_MS = 8000;
+function confirmTwice(key, msg, again = null) {
+  if (armed[key] && Date.now() - armed[key] < ARM_MS) { delete armed[key]; return true; }
+  armed[key] = Date.now();
+  toast(msg || t('confirmAgain'), again ? { label: t('confirmGo'), run: () => { armed[key] = Date.now(); again(); } } : null, { ms: ARM_MS });
+  return false;
 }
 
 $('#copy').addEventListener('click', () => {
@@ -3385,7 +3388,7 @@ $('#arr-strip').addEventListener('click', e => {
 $('#track-title').addEventListener('input', e => { T.title = e.target.value; changed(); renderSource(); });
 $('#track-pick').addEventListener('change', e => {
   const tr = composedTracks().find(x => x.id === e.target.value);
-  if (!tr || !loadTrack(tr)) { e.target.value = T.id; return; }
+  if (!tr || !loadTrack(tr, () => { e.target.value = tr.id; e.target.dispatchEvent(new Event('change')); })) { e.target.value = T.id; return; }
   songLook(tr.look);
   if (mode !== 'track') backToTrack(); else if (ed) { if (isPlaying()) playSong(compiled, 0, 'track'); else ed.setCode(compiled.code); }
 });
@@ -3454,8 +3457,9 @@ function addTrack(type) {
 }
 $('#tk-add').addEventListener('click', () => addTrack($('#tk-type').value));
 
-function loadTrack(tr) {
-  if (tr.id !== T.id && dirty && !confirmTwice('load', t('loadConfirm'))) return false;
+// again: the caller's action, run again by the toast's button when unsaved changes ask first; confirmed: asked already
+function loadTrack(tr, again = null, confirmed = false) {
+  if (!confirmed && tr.id !== T.id && dirty && !confirmTwice('load', t('loadConfirm'), again)) return false;
   if (tr.id !== T.id) { T = prepare(tr); dirty = false; }
   sel = 0; tk = 0; editPat = null; selClip = null; paused = null;
   composeCompiled(); wakeGrowWait();
@@ -3493,7 +3497,7 @@ $('#tr-new').addEventListener('click', () => {
 });
 // Da zero (D4): the empty song, one drum track, no configuration of its own; it reads no value of the panel
 function newEmptySong() {
-  if (dirty && !confirmTwice('new', t('loadConfirm'))) return;
+  if (dirty && !confirmTwice('new', t('loadConfirm'), newEmptySong)) return;
   const name = t('newScene', { n: 1 });
   T = prepare({ id: 'u-' + Date.now(), title: t('newTrackTitle'), look, sections: [{ name, bars: 8, bpm: 128, key: 'A', chords: 'epica', meter: '4/4' }],
     tracks: [{ id: 'drums', name: t('drums'), type: 'drums', settings: baseSettings('drums'), patterns: { A: DEFAULT_PATTERN.drums() }, clips: [{ section: name, pattern: 'A' }] }] });
@@ -4041,7 +4045,7 @@ function renderArtistPick() { if (newSong) newSong.render(); }
 // length as the song's own configuration (no trial mark); the panel stays open and shows the seed used
 // confirmed: the press twice for unsaved changes was asked already (Sorprendimi, the Artists tab)
 function generateNew(seed = '', confirmed = false) {
-  if (!confirmed && dirty && !confirmTwice('new', t('loadConfirm'))) return false;
+  if (!confirmed && dirty && !confirmTwice('new', t('loadConfirm'), () => generateNew(seed))) return false;
   let g;
   try { g = generateSong({ recipes: RECIPES, options: newSongOptions, seed: seed || null }); }
   catch (e) { console.warn('[new song]', e); toast(t('nsFailed')); return false; }
@@ -4057,7 +4061,7 @@ function generateNew(seed = '', confirmed = false) {
 }
 // Sorprendimi (D13): every value of the panel drawn from a new seed, then Genera with that seed
 function surpriseNew() {
-  if (dirty && !confirmTwice('new', t('loadConfirm'))) return;
+  if (dirty && !confirmTwice('new', t('loadConfirm'), surpriseNew)) return;
   const seed = freshSeed();
   newSongOptions.set(surpriseValues(seed, RECIPES, artistsTab ? artistsTab.usable() : []));
   generateNew(seed, true);
@@ -4065,7 +4069,7 @@ function surpriseNew() {
 // a new song by an artist (#35), also from the artist's sheet in the Artists tab (#42): the panel opens with the artist
 // picked and generates as before
 function newSongFromArtist(a) {
-  if (dirty && !confirmTwice('new', t('loadConfirm'))) return;
+  if (dirty && !confirmTwice('new', t('loadConfirm'), () => newSongFromArtist(a))) return;
   newSong.pickArtist(a.id);
   generateNew('', true);
 }
@@ -5936,10 +5940,14 @@ decodeTab = createDecodeTab({ root: $('#tab-decode'), app: {
   openInCompose: s => {
     const tr = stamp({ ...clone(s) }, true);
     user.tracks.push(tr); saveLibrary(); renderSongs();
-    if (!loadTrack({ ...tr, kind: 'composed' })) return false;
-    if (mode !== 'track') backToTrack(); else if (ed && !isPlaying()) ed.setCode(compiled.code);
-    showTab('componi'); if (composeViews) composeViews.show('arrangement', { scroll: false }); toast(t('dcOpened'));
-    return true;
+    // (the toast's button opens the copy already saved, not a second one, fix-32)
+    const open = (confirmed = false) => {
+      if (!loadTrack({ ...tr, kind: 'composed' }, () => open(true), confirmed)) return false;
+      if (mode !== 'track') backToTrack(); else if (ed && !isPlaying()) ed.setCode(compiled.code);
+      showTab('componi'); if (composeViews) composeViews.show('arrangement', { scroll: false }); toast(t('dcOpened'));
+      return true;
+    };
+    return open();
   },
   outCombo, exportJob: decodeExportJob, exportDecode, openFragments: (source, anchor) => { if (!fragMenu || fragMenu.source !== source) openFragMenu(source, anchor); },
   stopCode: () => { decodeNext = null; decodeSwap = null; typing = null; if (ed && mode === 'decode') ed.stop(); },
@@ -5980,7 +5988,7 @@ function saveTags(id, tags) {
 function startCard(i, bar) {
   const { tr, p } = cards[i];
   if (tr.kind === 'composed') {
-    if (!loadTrack(tr)) return;
+    if (!loadTrack(tr, () => startCard(i, bar))) return;
     songLook(tr.look);
     // the card's timeline is the written song: a bar on it is a bar of the written part, after a growth span
     return playSong(compiled, bar > 0 ? bar + cardGrowBars() : 0, 'track');
@@ -5991,7 +5999,7 @@ function startCard(i, bar) {
 // the Songs tab's Open in Compose, also the Playlists tab's for a saved song (playlist-open-in-compose D1)
 function openCard(i) {
   const { tr } = cards[i];
-  if (!loadTrack(tr)) return false;
+  if (!loadTrack(tr, () => openCard(i))) return false;
   songLook(tr.look);
   if (mode !== 'track') backToTrack(); else if (ed && !isPlaying()) ed.setCode(compiled.code);
   showTab('componi'); if (composeViews) composeViews.show('arrangement', { scroll: false }); return true;
@@ -6338,7 +6346,7 @@ function goNeighbour(dir) {
   if (typeof j !== 'number' || j < 0) return;
   const wasPlaying = isPlaying(), { tr, p } = cards[j];
   if (wasPlaying) { if (queue) return playById(tr.id); return startCard(j, 0); }
-  if (tr.kind === 'composed') { if (loadTrack(tr) && mode !== 'track') backToTrack(); return; }
+  if (tr.kind === 'composed') { if (loadTrack(tr, () => goNeighbour(dir)) && mode !== 'track') backToTrack(); return; }
   if (ed) ed.stop(); paused = null; song = p; mode = 'free'; source = { kind: 'song', name: tr.title, id: tr.id }; renderSource(); if (ed) ed.setCode(p.code); updateShare();
 }
 // timeline in the bar: drag to move inside what is playing (a song, or the song on air in the radio)
@@ -6830,7 +6838,12 @@ radio = createRadio({
     playlists: () => playlists.all.map(l => ({ id: l.id, name: songsView.listName(l) })),
     addSession: (listId, item) => { const l = listId ? playlists.get(listId) : playlists.create(t('newPlaylist')); if (!l) return; playlists.addSession(l.id, item); toast(t('plSessionAdded', { name: songsView.listName(l) })); if (playlistsTab) playlistsTab.render(); },
     // the song opens ready to play, not playing
-    openSong: async sg => { await stop(); if (loadTrack({ ...clone(sg), kind: 'composed' })) { if (mode !== 'track') backToTrack(); showTab('componi'); if (composeViews) composeViews.show('arrangement', { scroll: false }); } },
+    // before: the radio's stop, run only once the song opens (fix-32: unsaved changes ask first, the radio plays on)
+    openSong: async function openSong(sg, before = null) {
+      const tr = { ...clone(sg), kind: 'composed' };
+      if (tr.id !== T.id && dirty && !confirmTwice('load', t('loadConfirm'), () => openSong(sg, before))) return false;
+      if (before) await before();
+      await stop(); if (loadTrack(tr, null, true)) { if (mode !== 'track') backToTrack(); showTab('componi'); if (composeViews) composeViews.show('arrangement', { scroll: false }); } },
   },
 });
 radio.render();

@@ -1020,7 +1020,8 @@ button.tag-chip:hover { border-color: var(--ink); color: var(--ink); }
 .pl-open { min-width: 0; container-type: inline-size; }
 .pl-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 10px; }
 .pl-head h3 { margin: 0; }
-.pl-head .muted { font: 12px var(--mono); }
+/* (fix-32: the Playlists tab's head only; the voice track's phrase list has a .pl-head too, and its hint took this font) */
+.pl-open > .pl-head .muted { font: 12px var(--mono); }
 .pl-head-acts { display: flex; gap: 6px; margin-left: auto; flex-wrap: wrap; }
 .pl-name { font: inherit; font-size: var(--fs-card); font-weight: 700; padding: 4px 8px; border-radius: var(--r-ctl); border: 1px solid var(--line); background: var(--panel2); color: var(--ink); min-width: 0; max-width: 100%; }
 .pl-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
@@ -2055,8 +2056,11 @@ details.fold-group { display: block; }
 .fold-group > .fg-head > .fg-name { flex: none; }
 .fold-group > .fg-head > .fg-sum { flex: 0 1 auto; min-width: 0; color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fold-group[open] > .fg-head > .fg-sum { display: none; }
-/* (the Voices group of Compose: the link to the Voci tab sits in the head, open or closed) */
-.fold-group > .fg-head > .vt-link { flex: none; font-size: 12px; }
+/* (the Voices group of Compose: the link to the Voci tab sits at the far right of the head, open or closed, so a click
+   meant to fold the group does not land on it) */
+.fold-group > .fg-head > .vt-link { flex: none; font-size: 12px; margin-left: auto; }
+/* (fix-32: the notes of the voice blocks in Compose, the track panel and the radio at one size, in the body font) */
+.live-voices .hint, .tp-vinst .hint, .radio-voices .hint { font-size: 12px; }
 .fold-group > .fg-head > .fg-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--a1); box-shadow: 0 0 6px var(--a1); }
 .fold-group[open] > .fg-head > .fg-dot { display: none; }
 .fold-group > .fg-body { display: grid; gap: 6px; margin-top: 6px; }
@@ -3152,6 +3156,8 @@ body.lay-drag-y, body.lay-drag-y * { cursor: row-resize !important; }
    keep it at the top right of the section's head row; Decode's strip has it as its last item */
 .has-sec-help { position: relative; }
 .has-sec-help > .sec-help { position: absolute; top: 0; right: 0; z-index: 2; }
+/* (fix-32: the help key of Songs, Playlists and Decode at the size of the one in the tab row, fx30-19) */
+.has-sec-help > .sec-help.btn { min-width: 28px; width: 28px; min-height: 28px; height: 28px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
 .has-sec-help > .intro { padding-right: 52px; }
 .snav-help[aria-expanded="true"] { color: var(--a1); border-color: var(--a1); }
 .snav-switch .ico { width: 18px; height: 18px; }

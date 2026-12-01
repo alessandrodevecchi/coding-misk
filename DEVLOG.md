@@ -4417,3 +4417,14 @@ Il proprietario ha ascoltato ogni voce con ogni stile (`notes/valutazione-voci/`
 - **`tools/check-voices-tab.cjs`, stessa causa.** L'elenco delle frasi di Componi sta nella vista Voci: il controllo la apre per tutto il blocco. 91 controlli ok sull'integrazione dopo l'unione di `feat/82-voices-pick` (cartella dei campioni vera, nessun file toccato).
 - **Regressione dopo l'unione delle voci.** 65 controlli `check:*` e la build ok, due da sistemare. `check:invent`: uno stile inventato copia la parte voce di uno stile, e voices-pick ha cambiato chi parla (Rocko dentro, Albert, Junior e Kathy fuori): `STYLE_MAKER_VERSION` 5 e fixture riscritte. `snapshot-levels`: i cinque brani d'esempio nuovi (example-gate, -path, -pump, -sway, -sweep, dai moduli di movimento) non avevano uno snapshot: scritti, gli altri brani invariati.
 - **Link «Voci e suoni» nel titolo del gruppo Voci di Componi.** Dopo l'unione stava su una riga sua, attaccato al bordo; ora è nel titolo pieghevole, aperto o chiuso, e il clic apre la scheda Voci senza piegare il gruppo. Foto prima e dopo in `notes/layouts/foto/voices-fold/`.
+
+## 2026-12-01: giro 32, conferma «Apri comunque», note delle Voci, «?» delle schede
+
+Note del proprietario (01/12) e un fallimento di `check-navigation` nella regressione.
+
+- **Modifiche non salvate.** `confirmTwice` accetta l'azione da ripetere: il messaggio resta 8 s (prima 2,6 s con la finestra del secondo tocco a 4 s) con il tasto «Apri comunque», e un secondo tocco entro 8 s apre ancora. Lo usano l'elenco dei brani di Componi, Brani (carta, Apri, precedente e successivo), Nuovo brano (Genera, Sorprendimi, Da zero, da un artista) e Apri in Componi di Decode (il tasto apre la copia già salvata, non una seconda).
+- **Radio, Apri in Componi.** La radio si fermava prima della domanda: al primo clic restava ferma, il brano non si apriva e il tasto diventava grigio. Ora `openSong` chiede prima e ferma la radio solo quando il brano si apre (anche dalla Cronologia).
+- **Note delle Voci.** In Componi la nota delle frasi prendeva `.pl-head .muted` delle Playlist (mono 12 px): la regola vale ora solo per la testata delle Playlist. Le note dei blocchi voce (Componi, scheda traccia, radio) sono tutte a 12 px nel carattere del testo. Il link «Voci e suoni» sta in fondo a destra del titolo del gruppo, così il clic per piegare non lo prende.
+- **Nota della radio.** «Valgono dai prossimi brani. Il brano in onda si cambia dalla Console.»: tolta la frase sul pannello Nuovo brano di Componi.
+- **«?» di Brani, Playlist e Decode** a 28 px come quello della riga delle tab (fx30-19 lo aveva rimpicciolito solo lì; `check-navigation` lo segnalava).
+- **Controllo nuovo** `tools/check-confirm-open.cjs`.
