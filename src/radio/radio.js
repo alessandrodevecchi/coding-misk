@@ -2784,8 +2784,20 @@ export function createRadio({ liveBus = null, root, t, tx, esc, store, options, 
     keepStyle(style); toast(t('inventKept')); render();
   }
   // (a hand on a knob of the Movement row holds the console's redraws until it lets go, sound-modulation D16)
-  root.addEventListener('pointerdown', e => { if (e.target.closest && e.target.closest('[data-card-knob]')) knobHeld = Infinity; });
-  window.addEventListener('pointerup', () => { if (knobHeld === Infinity) knobHeld = performance.now(); });
+  // (the hardware theme's knob or fader and the ALU knob sit beside the range, in its .tc-knob; #96, kn2: a hand held
+  // still on them let the console be drawn again, and the drag lost its knob. The value goes when the hand lets go.)
+  let knobGrab = null;
+  root.addEventListener('pointerdown', e => {
+    const box = e.target.closest && e.target.closest('.tc-knob'), inp = box && box.querySelector('[data-card-knob]');
+    if (inp && e.target.closest('input[type=range], .knob, .fader, .aknob')) { knobHeld = Infinity; knobGrab = inp; }
+  });
+  const knobLetGo = () => {
+    if (knobHeld !== Infinity) return;
+    knobHeld = performance.now();
+    const el = knobGrab; knobGrab = null;
+    if (el && knobPending === el) knobSend(el);
+  };
+  window.addEventListener('pointerup', knobLetGo); window.addEventListener('pointercancel', knobLetGo);
   root.addEventListener('pointerdown', e => {
     const kb = e.target.closest && e.target.closest('[data-comp-keep-style]');
     if (kb && e.button === 0) { e.preventDefault(); return keepCompStyle(); }
@@ -2899,9 +2911,11 @@ export function createRadio({ liveBus = null, root, t, tx, esc, store, options, 
   });
   // a knob of the Movement row (sound-modulation D16): the value the hand left, on the next bar; sent when the range
   // says change, or 400 ms after the last move (the hardware theme's knob sends input only)
-  let knobTimer = 0;
+  let knobTimer = 0, knobPending = null;
+  // (400 ms after the last move: sent unless a hand still holds the knob, then on its release)
+  const knobIdle = el => { if (knobHeld !== Infinity) knobSend(el); };
   function knobSend(el) {
-    clearTimeout(knobTimer); if (knobHeld !== Infinity) knobHeld = 0;
+    clearTimeout(knobTimer); knobPending = null; if (knobHeld !== Infinity) knobHeld = 0;
     if (el.isConnected) command({ kind: 'knob', track: el.dataset.cardKnob, dev: el.dataset.dev, value: +el.value });
     knobLive(el, true);
   }
@@ -2924,7 +2938,7 @@ export function createRadio({ liveBus = null, root, t, tx, esc, store, options, 
   }
   root.addEventListener('input', e => {
     // (a knob being turned: its value shown, the console not drawn again until it is let go)
-    if (e.target.dataset.cardKnob) { if (knobHeld !== Infinity) knobHeld = performance.now(); const o = e.target.closest('.tc-knob').querySelector('.tc-knob-v'), [, target] = e.target.dataset.dev.split('|'), spec = MOVE_DEVICES[e.target.dataset.dev.split('|')[0]]; const v = knobText({ arg: spec ? spec.knob : '', value: +e.target.value }, target); if (o) o.textContent = v; e.target.setAttribute('aria-valuetext', v); if (spec) setGraphArg(e.target.closest('.tc-knob').querySelector('.dgraph'), spec.knob, +e.target.value); clearTimeout(knobTimer); const el = e.target; knobLive(el, false); knobTimer = setTimeout(() => knobSend(el), 400); return; }
+    if (e.target.dataset.cardKnob) { if (knobHeld !== Infinity) knobHeld = performance.now(); const o = e.target.closest('.tc-knob').querySelector('.tc-knob-v'), [, target] = e.target.dataset.dev.split('|'), spec = MOVE_DEVICES[e.target.dataset.dev.split('|')[0]]; const v = knobText({ arg: spec ? spec.knob : '', value: +e.target.value }, target); if (o) o.textContent = v; e.target.setAttribute('aria-valuetext', v); if (spec) setGraphArg(e.target.closest('.tc-knob').querySelector('.dgraph'), spec.knob, +e.target.value); clearTimeout(knobTimer); const el = e.target; knobLive(el, false); knobPending = el; knobTimer = setTimeout(() => knobIdle(el), 400); return; }
     // (a Mixer fader: its value under it follows the hand, the volume is sent on change, mixer-views D3)
     if (e.target.dataset.mixVol) { const o = e.target.parentNode.querySelector('.mix-val'); if (o) o.textContent = (+e.target.value).toFixed(2); return; }
     const k = e.target.dataset.opt;

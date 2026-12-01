@@ -713,19 +713,34 @@ export function checkGesture(d, p, err, warn) {
 // one point per command (and 0 from the song's start), so the song plays as heard and Compose shows the moves on the
 // device. Other steps stay as they are (they already play as heard), and so does a device whose gesture would pass the
 // song's 8 path buses. Never while the song plays on air (D8): only on the copy saved or opened.
+// A device a step brings in (the listener's New sound, the director's growth) is not on the track: its gesture would
+// stay inside that step, where Compose shows neither the device nor its gesture (#96, kn7). Such a device moves onto
+// the track's rack with its gesture when the song still plays as heard: the step is the first of that device on the
+// track, and it comes in on bar 0 or is an LFO (depth 0 plays nothing), whose gesture then holds the depth at 0 until
+// the step's bar. A Sweep that comes in later stays in its step (no value of it plays as nothing).
 export function knobMovesToPaths(song) {
   if (!song || !Array.isArray(song.build) || !song.build.some(x => x && x.by === 'listener' && x.rack)) return song;
-  const out = JSON.parse(JSON.stringify(song)), owner = new Map();
+  const out = JSON.parse(JSON.stringify(song)), owner = new Map(), stepOf = new Map(), seen = new Set();
   const keyOf = (track, d) => `${track}|${moveKey(d)}`;
   for (const tr of out.tracks || []) for (const d of tr.rack || []) if (isMove(d)) owner.set(keyOf(tr.id, d), d);
   let buses = (out.tracks || []).reduce((n, tr) => n + (tr.rack || []).filter(d => d && d.on !== false && (d.device === 'path' || hasGesture(d))).length, 0);
   const strip = (d, arg) => { const { track, path, [arg]: _, ...rest } = d; return JSON.stringify(rest); };
   out.build = out.build.filter(step => {
+    // (an unrack of a device kind: a later step of that kind on that track is not its first)
+    // (and a knob step after it moves the device a later step brings back, not the one taken off)
+    const u = step && step.unrack;
+    if (u && u.track) {
+      seen.add(`${u.track}|${u.device}`);
+      for (const key of [...owner.keys()]) if (u.target === undefined ? key === `${u.track}|${u.device}` || key.startsWith(`${u.track}|${u.device}|`) : key === `${u.track}|${u.device}|${u.target}`) owner.delete(key);
+    }
     const r = step && step.rack;
     if (!r || !isMove(r)) return true;
     const key = keyOf(r.track, r), own = owner.get(key), k = knobOf(r);
     const fits = own && k && liveMap(r) && step.by === 'listener' && strip(own, k.arg) === strip(r, k.arg);
-    if (!fits) { owner.set(key, r); return true; }
+    if (!fits) {
+      if (!own && !seen.has(`${r.track}|${r.device}`)) stepOf.set(r, step);
+      seen.add(`${r.track}|${r.device}`); owner.set(key, r); return true;
+    }
     if (!own.path) {
       if (buses >= PATH_MAX_SONG) { owner.set(key, r); return true; }
       buses++; own.path = { points: step.at > 0 ? [[0, 0]] : [], smooth: 'step' };
@@ -734,5 +749,14 @@ export function knobMovesToPaths(song) {
     if (pts.length && pts[pts.length - 1][0] === at) pts[pts.length - 1][1] = off; else pts.push([at, off]);
     return false;
   });
+  // the devices steps brought in, with a gesture, onto their track's rack (see above)
+  for (const [d, step] of stepOf) {
+    const tr = d.path && (out.tracks || []).find(x => x.id === d.track), from = q16(Math.max(0, step.at || 0));
+    if (!tr || !(from === 0 || d.device === 'lfo')) continue;
+    const { track, ...dev } = d, set = knobOf(dev).value, own = dev.path.points.filter(p => p[0] >= from);
+    dev.path = { ...dev.path, points: from > 0 ? [[0, -set], ...(own.length && own[0][0] === from ? [] : [[from, 0]]), ...own] : own.length && own[0][0] === 0 ? own : [[0, 0], ...own] };
+    tr.rack = [...(Array.isArray(tr.rack) ? tr.rack : []), dev];
+    out.build = out.build.filter(x => x !== step);
+  }
   return out;
 }
