@@ -6,7 +6,7 @@
 //   npm run check:samples                 report only
 //   npm run check:samples -- --strict     exit 1 when a line has no sample (for CI-like runs); a speaker's sample of a
 //                                         narrator line is reported, not counted (radio-narrator-speakers)
-//   npm run check:samples -- --speaker junior   only the say_<lang>_junior banks
+//   npm run check:samples -- --speaker rocko    only the say_<lang>_rocko banks
 //   npm run check:samples -- --make       make the missing samples with tools/voice.mjs (macOS `say` and ffmpeg)
 //   npm run check:samples -- --list       print every missing file
 //   npm run check:samples -- --root dir   the samples of another folder (default public/samples)

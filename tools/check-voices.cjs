@@ -13,6 +13,7 @@
 // Screenshots of each part when a folder is given.
 // Usage: PLAYWRIGHT_CORE=... [PORT=5173] node tools/check-voices.cjs [shots-dir]   (dev server on PORT, default 5173)
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+const { follow, composeView } = require('./radio-view.cjs');
 const fs = require('node:fs'), path = require('node:path');
 // the combos table the page uses (voice-style-combos): the module at the URL the page loaded (Vite adds ?t= to a file
 // changed since the server started; another URL would be another copy of the module)
@@ -28,7 +29,7 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
   let browser;
   try { browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--autoplay-policy=no-user-gesture-required'] }); } catch (e) { browser = await chromium.launch({ headless: true }); }
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 1100 } });
-  const page = await ctx.newPage();
+  const page = follow(await ctx.newPage());
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   const shot = async (sel, name, pad = 12) => {
@@ -46,7 +47,9 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
   await page.click('[data-mode="ascolta"]');
   const compose = async () => { await page.click('[data-tab="componi"]'); await sleep(300); };
   // (a song with changes asks to press twice before another one opens)
-  const open = async id => { await compose(); for (let k = 0; k < 3; k++) { await page.selectOption('#track-pick', id); await sleep(1200); if ((await page.evaluate(() => globalThis.codingMiskPatterns.compose().T.id)) === id) break; } };
+  const open = async id => { await compose(); for (let k = 0; k < 3; k++) { await page.selectOption('#track-pick', id); await sleep(1200); if ((await page.evaluate(() => globalThis.codingMiskPatterns.compose().T.id)) === id) break; } await composeView(page, 'voices'); };
+  // (the voice blocks are in Compose's Voices view, layouts-and-navigation D13: the check works there, the track panel's
+  // calls open Arrangement for themselves)
   const T = () => page.evaluate(() => globalThis.codingMiskPatterns.compose());
   const live = async profile => { if ((await page.getAttribute('#live-toggle', 'aria-pressed')) !== 'true') { await page.click('#live-toggle'); await sleep(400); } await page.click(`#live-profile [data-profile="${profile}"]`); await sleep(1800); };
   const voices = () => page.evaluate(() => {
@@ -142,29 +145,29 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
   await page.selectOption(`#track-panel [data-ptrk="${ti}"] [data-set="speaker"]`, 'fred'); await sleep(600);
   check(await page.$eval('[data-vsound="narrator:speaker"]', s => s.value) === 'fred', 'panel to group: the speaker Fred picked in the panel shows in the group');
   { const o = await page.$eval('[data-vsound="narrator:speaker"]', s => [...s.options].map(x => x.value + '=' + x.textContent));
-    check(o.join() === '=Default (Samantha),albert=Albert,fred=Fred,junior=Junior,kathy=Kathy', 'English speakers (real-voices): the default voice, Albert, Fred, Junior and Kathy, no note', o.join()); }
+    check(o.join() === '=Default (Samantha),fred=Fred,rocko=Rocko,siri4=Siri 4 (Italian only: Samantha speaks in English)', 'English speakers (voices-pick): the default voice, Fred and Rocko with no note, Siri 4 with the note that Samantha speaks', o.join()); }
   // (voice-style-combos D6: a style not allowed for the speaker carries a mark and a tip in both pickers, stays selectable,
   // and the marks follow the speaker)
   { await setCombos(page, { format: 1, en: { fred: ['clear', 'radio'] } });
     const marks = () => page.evaluate(ti => [`#track-panel [data-ptrk="${ti}"] [data-vstyle]`, '[data-vsound-style="narrator"]'].map(q => { const o = document.querySelector(q).querySelector('option[value="robot"]'), r = document.querySelector(q).querySelector('option[value="radio"]'); return { robot: o.textContent, tip: o.title, disabled: o.disabled, radio: r.textContent }; }), ti);
-    await page.selectOption(`#track-panel [data-ptrk="${ti}"] [data-set="speaker"]`, 'kathy'); await sleep(400);
+    await page.selectOption(`#track-panel [data-ptrk="${ti}"] [data-set="speaker"]`, 'rocko'); await sleep(400);
     await page.selectOption(`#track-panel [data-ptrk="${ti}"] [data-set="speaker"]`, 'fred'); await sleep(600);
     const m = await marks();
     check(m.every(x => x.robot === 'Robot ·' && /Not in the allowed set/.test(x.tip) && !x.disabled && x.radio === 'Radio'), 'combos: Robot marked for Fred in the panel and the group (tip, still enabled), Radio not', JSON.stringify(m));
     await page.selectOption(`#track-panel [data-ptrk="${ti}"] [data-vstyle]`, 'robot'); await sleep(600);
     check((await T()).T.tracks[ti].settings.drive === 3.5, 'combos: a marked style picked by hand is set', String((await T()).T.tracks[ti].settings.drive));
-    await page.selectOption(`#track-panel [data-ptrk="${ti}"] [data-set="speaker"]`, 'kathy'); await sleep(600);
-    check((await marks()).every(x => x.robot === 'Robot' && !x.tip), 'combos: the marks follow the speaker (Kathy, no entry: every style allowed)', JSON.stringify(await marks()));
+    await page.selectOption(`#track-panel [data-ptrk="${ti}"] [data-set="speaker"]`, 'rocko'); await sleep(600);
+    check((await marks()).every(x => x.robot === 'Robot' && !x.tip), 'combos: the marks follow the speaker (Rocko, no entry: every style allowed)', JSON.stringify(await marks()));
     if (shots) { await page.selectOption(`#track-panel [data-ptrk="${ti}"] [data-set="speaker"]`, 'fred'); await sleep(400); await page.screenshot({ path: path.join(shots, 'combos-panel.png') }); }
     await setCombos(page, null); }
   // (voice-combos-ui 2.3: a toggle of the Voices tab grid, through the browser's overrides, marks the pickers the same way)
   { await page.evaluate(() => globalThis.codingMiskPhrases.combos.set('fred', ['clear', 'radio'])); await sleep(200);
     const marks = () => page.evaluate(ti => [`#track-panel [data-ptrk="${ti}"] [data-vstyle]`, '[data-vsound-style="narrator"]'].map(q => { const o = document.querySelector(q).querySelector('option[value="robot"]'); return { robot: o.textContent, tip: o.title }; }), ti);
-    await page.selectOption(`#track-panel [data-ptrk="${ti}"] [data-set="speaker"]`, 'kathy'); await sleep(400);
+    await page.selectOption(`#track-panel [data-ptrk="${ti}"] [data-set="speaker"]`, 'rocko'); await sleep(400);
     await page.selectOption(`#track-panel [data-ptrk="${ti}"] [data-set="speaker"]`, 'fred'); await sleep(600);
     const on = await marks();
     await page.evaluate(() => globalThis.codingMiskPhrases.combos.reset('fred')); await sleep(200);
-    await page.selectOption(`#track-panel [data-ptrk="${ti}"] [data-set="speaker"]`, 'kathy'); await sleep(400);
+    await page.selectOption(`#track-panel [data-ptrk="${ti}"] [data-set="speaker"]`, 'rocko'); await sleep(400);
     await page.selectOption(`#track-panel [data-ptrk="${ti}"] [data-set="speaker"]`, 'fred'); await sleep(600);
     const off = await marks();
     check(on.every(x => x.robot === 'Robot ·' && /Not in the allowed set/.test(x.tip)) && off.every(x => x.robot === 'Robot' && !x.tip), 'combos UI: an override marks Robot for Fred in both pickers, Reset clears the mark', JSON.stringify({ on, off }));
@@ -275,6 +278,15 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
   // the old voice of the next song by an artist (coding-misk-artist-voice) is no longer read (new-song-panel D9)
   check(!(await page.$('#live-vinst-next')), 'Compose has no "In the next song" row: the New song panel holds the voices of a new song');
 
+  // the Compose Voices group folds as a whole (voices-pick D6, with the radio's collapsible head): open the first time,
+  // closed with its summary and remembered in the voices' fold store, open again
+  { const cf = () => page.evaluate(() => { const d = document.querySelector('#live-voices-fold'); return d && { open: d.open, chevron: !!d.querySelector(':scope > .fg-head > .ico-chevron'), sum: document.querySelector('#live-voices-sum').textContent, row: document.querySelector('#live-narrator-row').checkVisibility() }; });
+    await compose(); await composeView(page, 'voices'); const c0 = await cf();
+    await page.click('#live-voices-fold > summary'); await sleep(300);
+    const c1 = await cf(), kept = await page.evaluate(() => JSON.parse(localStorage.getItem('coding-misk-voice-folds') || '{}'));
+    await page.click('#live-voices-fold > summary'); await sleep(300);
+    const c2 = await cf(), kept2 = await page.evaluate(() => JSON.parse(localStorage.getItem('coding-misk-voice-folds') || '{}'));
+    check(c0 && c0.open && c0.chevron && c0.row && !c1.open && !c1.row && /^Narrator (on|off) · (Track on|Track off|No voice track)$/.test(c1.sum) && kept['compose-voices'] === true && c2.open && !kept2['compose-voices'], 'Compose Voices fold: open by default, closed with its summary and remembered, open again', JSON.stringify({ c0, c1, kept })); }
   // ---------- radio ----------
   await page.click('[data-tab="radio"]'); await sleep(800);
   const rg = () => page.evaluate(() => {
@@ -306,6 +318,24 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
   await page.click('[data-rvoice-switch="track"]'); await sleep(400);
   r = await rg();
   check(r.nar === 'true' && r.track === 'true' && r.talk === 0.7 && r.presence === 'always', 'switches on again: the same values');
+  // the collapsible head (ui-polish-help-voices-complexity D3, D4): open the first time, closed with the two switches
+  // in one line, remembered per place after a reload (the console's own head stays open)
+  {
+    const head = () => page.evaluate(() => { const g = document.querySelector('#radio-voices'); return { tag: g.tagName, open: g.open, sum: g.querySelector(':scope > .fg-head .fg-sum').textContent, label: g.getAttribute('aria-labelledby'), name: (document.getElementById(g.getAttribute('aria-labelledby')) || {}).textContent, stored: JSON.parse(localStorage.getItem('coding-misk-voice-folds') || '{}') }; });
+    let h = await head();
+    check(h.tag === 'DETAILS' && h.open && h.name === 'Voices', 'radio Voices group: a collapsible head named Voices, open the first time', JSON.stringify(h));
+    await page.click('[data-rvoice-switch="track"]'); await sleep(400);
+    await page.click('#radio-voices > summary'); await sleep(250);
+    h = await head();
+    check(!h.open && h.sum === 'Narrator on · Track off' && h.stored['radio-voices'] === true, 'closed: «Narrator on · Track off», remembered', JSON.stringify(h));
+    await page.reload(); await sleep(3000); await page.click('[data-mode="ascolta"]'); await page.click('[data-tab="radio"]'); await sleep(800);
+    h = await head();
+    check(!h.open && !h.stored['console-voice'], 'after a reload the Program group is still closed, the console\'s head untouched', JSON.stringify(h));
+    await page.click('#radio-voices > summary'); await sleep(250);
+    await page.click('[data-rvoice-switch="track"]'); await sleep(400);
+    h = await head();
+    check(h.open && !h.stored['radio-voices'], 'opened again', JSON.stringify(h));
+  }
   // the Sound part for the next songs, Fill with
   await openParts('#radio-voices'); await sleep(200);
   await page.selectOption('#radio-voices [data-vsound-style="narrator"]', 'distant'); await sleep(400);
@@ -314,12 +344,12 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
   check(r.saved.narratorSound && r.saved.narratorSound.style === 'distant' && r.saved.voice.vocab === 'night', 'radio: Distant for the narrator and Night for the voice track, kept for the next songs', JSON.stringify({ s: r.saved.narratorSound, v: r.saved.voice.vocab }));
   if (shots) { await openParts('#radio-voices'); await shot('#radio-voices', 'radio-voci-aperto.png'); }
   // on air: a change waits for the next song, no command
-  await page.click('#radio-start'); await sleep(5000);
+  await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(5000);
   const opts0 = await page.evaluate(() => (globalThis.codingMiskRadio.state.recipe.steering || []).length);
   await page.selectOption('#radio-voice [data-vinst="preset"]', 'present'); await sleep(600);
   const air = await page.evaluate(() => ({ steering: (globalThis.codingMiskRadio.state.recipe.steering || []).length }));
   check(air.steering === opts0 && /next song/.test(await toastText()), 'on air: a voice change applies from the next song, no command on the song on air', await toastText());
-  await page.click('#radio-start'); await sleep(800);
+  await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(800);
   // a saved Mai, an old Custom profile with the narrator off
   await page.evaluate(() => { const o = JSON.parse(localStorage.getItem('coding-misk-radio') || '{}'); localStorage.setItem('coding-misk-radio', JSON.stringify({ ...o, voice: { presence: 'never', phrases: '2-3' }, voices: undefined, profile: 'custom', custom: { base: 'switch', controls: { narrator: false } } })); });
   await page.reload(); await sleep(3000); await page.click('[data-mode="ascolta"]'); await page.click('[data-tab="radio"]'); await sleep(800);
@@ -344,7 +374,7 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
   // (real-voices: every speaker stays selectable in Italian, with the note that Alice speaks for it; choosing Fred keeps
   // fred in the song)
   { const o = await page.$eval('[data-vsound="narrator:speaker"]', s => [...s.options].map(x => x.value + '=' + x.textContent));
-    check(o[0] === '=Predefinita (Alice)' && o.length === 5 && o.slice(1).every(x => /\(solo inglese: in italiano parla Alice\)$/.test(x)) && o[2] === 'fred=Fred (solo inglese: in italiano parla Alice)', 'Italian speakers: each English-only speaker with the note that Alice speaks in Italian', o.join(' | '));
+    check(o.join(' | ') === '=Predefinita (Alice) | fred=Fred (solo inglese: in italiano parla Alice) | rocko=Rocko | siri4=Siri 4', 'Italian speakers: Fred with the note that Alice speaks in Italian, Rocko and Siri 4 with none', o.join(' | '));
   }
   const addTxt = await page.evaluate(() => { const b = document.querySelector('#live-vinst [data-vinst-add]'); return b ? b.textContent : ''; });
   check(addTxt === 'Aggiungi Voce: traccia', 'Italian: Aggiungi Voce: traccia', addTxt);
@@ -364,11 +394,11 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
   await page.evaluate(() => localStorage.setItem('coding-misk-voice-folds', JSON.stringify({ 'radio-spoken-phrases': true, 'radio-spoken-sound': true })));
   await page.selectOption('#radio-voice [data-vinst="presence"]', 'always'); await sleep(500);
   if (shots) await shot('#radio-voices', 'radio-voci-sempre-it.png');
-  await page.click('#radio-start'); await sleep(4000);
-  const con = await page.evaluate(() => ({ rows: [...document.querySelectorAll('#radio-steer .sv-row > .lbl')].map(x => x.textContent).join(), group: (document.querySelector('#radio-steer .steer-voice > .lbl') || {}).textContent }));
+  await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(4000);
+  const con = await page.evaluate(() => ({ rows: [...document.querySelectorAll('#radio-steer .sv-row > .lbl')].map(x => x.textContent).join(), group: (document.querySelector('#radio-steer .steer-voice .fg-name') || {}).textContent }));
   check(con.group === 'Voce' && con.rows === 'Voce: narratore,Voce: traccia,Aggiungi frase', 'Italian console: the Voce group with Voce: narratore, Voce: traccia and Aggiungi frase', JSON.stringify(con));
   if (shots) { await page.evaluate(() => document.querySelector('#radio-steer .steer-voice').scrollIntoView({ block: 'center' })); await shot('#radio-steer .steer-voice', 'console-voce-it.png'); }
-  await page.click('#radio-start'); await sleep(800);
+  await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(800);
   await page.selectOption('#radio-voice [data-vinst="presence"]', 'style'); await sleep(300);
   // (real-voices, last: an English-only speaker chosen in Italian stays in the song)
   await open('kellerlicht'); await live('crescendo');

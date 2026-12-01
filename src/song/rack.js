@@ -1,6 +1,6 @@
 // Track rack: an ordered chain of devices added after the instrument, each one a Strudel function.
 // A device in a song: { "device": "echo", "count": 3, "time": 0.125, "feedback": 0.5 } (missing values take the defaults; "on": false bypasses it).
-import { MOVE_DEVICES, movePreview, checkMoves, tremoloCode } from './movement.js';
+import { MOVE_DEVICES, MOVE_TYPES, movePreview, checkMoves, tremoloCode } from './movement.js';
 const f = n => String(Math.round(n * 1000) / 1000);
 const MELODIC = ['bass', 'guitar', 'arp', 'hook', 'pad', 'code'];
 
@@ -55,10 +55,43 @@ export const DEVICES = {
     code: a => `.K(audioin().mul(sine(${f(a.freq)}).mul(${f(a.amount)}).add(${f(1 - a.amount)})).out())` },
   pan: { kind: 'sound', label: { en: 'Pan', it: 'Panorama' }, args: [['position', 'num', 0.5, 0, 1, 0.05], ['motion', 'choice', 'fixed', ['fixed', 'slow', 'fast']]],
     code: a => a.motion === 'fixed' ? `.pan(${f(a.position)})` : `.pan(sine.slow(${a.motion === 'slow' ? 8 : 1}))` },
+  // Envelope (rack-graphs D5): the shape of every note, on melodic tracks only (`types`); the compiler takes the
+  // instrument's own envelope calls out of the lines that carry it, so the device wins (compile.js envelopeFirst)
+  adsr: { kind: 'sound', types: MOVE_TYPES, label: { en: 'Envelope', it: 'Inviluppo' }, args: [['attack', 'num', 0.01, 0, 2, 0.01], ['decay', 'num', 0.2, 0.01, 2, 0.01], ['sustain', 'num', 0.6, 0, 1, 0.05], ['release', 'num', 0.3, 0.01, 4, 0.01]],
+    code: a => `.attack(${f(a.attack)}).decay(${f(a.decay)}).sustain(${f(a.sustain)}).release(${f(a.release)})` },
   // movement devices (sound-modulation, #95): their code depends on the clip, the tempo and the other tracks, so the
   // compiler writes it (src/song/movement.js); code() here is the preview of the Compose card
   ...Object.fromEntries(Object.entries(MOVE_DEVICES).map(([k, d]) => [k, { ...d, code: (a, type) => movePreview({ device: k, ...a }, type) }])),
 };
+// the value each device shows in its compact row (rack-compact D2): a movement device's knob, else this one; the
+// devices with no values (rev, jux) have none
+export const MAIN_ARG = { echo: 'count', off: 'semitones', ply: 'times', degrade: 'amount', seg: 'steps', delay: 'amount', reverb: 'amount', distort: 'amount', shape: 'amount', crush: 'bits', coarse: 'amount', phaser: 'depth', tremolo: 'depth', vowel: 'vowel', hpf: 'cutoff', lpf: 'cutoff', fm: 'index', fold: 'amount', ring: 'amount', pan: 'position', adsr: 'sustain' };
+export const mainArg = name => (DEVICES[name] ? DEVICES[name].knob || MAIN_ARG[name] || null : null);
+// the knobs' colours of a rack (theme-alu D11): the main value of a row drawn as a knob (a number, not a choice), the
+// first four knobs in rack order take the colours 1 to 4 (blue, green, white, orange), the others 0 (neutral); one
+// entry per device, 0 for a row with no knob
+export function knobColours(rack) {
+  let n = 0;
+  return (rack || []).map(d => {
+    const spec = d && DEVICES[d.device], m = spec && mainArg(d.device), x = m && spec.args.find(a => a[0] === m);
+    if (!x || x[1] !== 'num') return 0;
+    n++;
+    return n <= 4 ? n : 0;
+  });
+}
+// where a device's main value sits in the code the rack writes for it (theme-alu D13): { code, at, len } with `code` the
+// device's code as written, or null when the value is not written as a plain number there (a choice, a movement
+// device, a Pan in motion, an FM rise). Found by writing the code again with a marker value
+const MARK = 777.777;
+export function knobNumber(d, type) {
+  const spec = d && DEVICES[d.device], m = spec && mainArg(d.device);
+  if (!spec || !m || spec.kind === 'move' || !spec.args.some(a => a[0] === m && a[1] === 'num')) return null;
+  const a = deviceArgs(d), code = spec.code(a, type), marked = spec.code({ ...a, [m]: MARK }, type);
+  const at = marked.indexOf(f(MARK));
+  if (at < 0 || marked.slice(0, at) !== code.slice(0, at)) return null;
+  const num = /^-?\d+(?:\.\d+)?/.exec(code.slice(at));
+  return num && Number(num[0]) === Number(f(a[m])) ? { code, at, len: num[0].length } : null;
+}
 // the controls a device writes as a base value later on the line (sound-modulation D2): #94's variation leaves them out
 // (src/song/writes.js, also read by the variation without importing the rack)
 export { deviceWrites, WRITES } from './writes.js';
@@ -83,6 +116,8 @@ export const deviceArgs = dev => {
   // (a device's extra values, director-fold-ring: Fold's steps and the FM rise, when the device has them)
   return { ...Object.fromEntries(spec.args.map(([name, , def]) => [name, dev[name] ?? def])), ...Object.fromEntries((spec.extra || []).filter(k => dev[k] !== undefined).map(k => [k, dev[k]])) };
 };
+// whether a device goes on a track type (rack-graphs D5)
+export const deviceFits = (name, type) => !!DEVICES[name] && (!DEVICES[name].types || DEVICES[name].types.includes(type));
 export const newDevice = name => ({ device: name, ...deviceArgs({ device: name }) });
 // code of the whole chain for a track type
 export const rackCode = (rack, type) => (rack || []).filter(d => d && d.on !== false && DEVICES[d.device] && DEVICES[d.device].kind !== 'move').map(d => DEVICES[d.device].code(deviceArgs(d), type)).join('');
@@ -93,8 +128,12 @@ export function checkRack(rack, p, err, warn, type = null, settings = {}) {
     const dp = `${p}[${i}]`;
     if (!d || typeof d !== 'object' || !DEVICES[d.device]) { err(`${dp}.device`, `one of ${Object.keys(DEVICES).join(', ')}`); return; }
     const spec = DEVICES[d.device];
+    // a device for some track types only (rack-graphs D5: the Envelope on melodic tracks)
+    if (type && spec.types && !spec.types.includes(type)) err(dp, `${d.device} goes on ${spec.types.join(', ')} tracks only`);
     for (const [k, v] of Object.entries(d)) {
       if (k === 'device' || k === 'on') continue;
+      // a Sweep's or an LFO's recorded gesture (knobs-in-note K3): checked with the movement devices
+      if (k === 'path' && (d.device === 'sweep' || d.device === 'lfo')) { if (!v || typeof v !== 'object' || Array.isArray(v)) err(`${dp}.path`, '{ "points": [[bar, offset], …], "smooth": "linear" }'); continue; }
       if (k === 'steps' && d.device === 'fold') { if (!Array.isArray(v) || !v.length || v.length > 32 || v.some(x => typeof x !== 'number' || x < 0.1 || x > 3)) err(`${dp}.steps`, 'a list of 1 to 32 amounts, one per bar, each a number from 0.1 to 3'); continue; }
       if (k === 'rise' && d.device === 'fm') {
         const ok = v && typeof v === 'object' && !Array.isArray(v) && Number.isInteger(v.bars) && v.bars >= 1 && v.bars <= 16 && typeof v.to === 'number' && v.to >= 0 && v.to <= 4 && (v.from === undefined || (typeof v.from === 'number' && v.from >= 0 && v.from <= v.to)) && Object.keys(v).every(x => ['to', 'bars', 'from'].includes(x));
@@ -111,5 +150,7 @@ export function checkRack(rack, p, err, warn, type = null, settings = {}) {
   // Fold and Distortion write the same Strudel stage (distort): only the later one is heard (fm-like-effects D2)
   const on = rack.map((d, i) => [d, i]).filter(([d]) => d && d.on !== false && (d.device === 'fold' || d.device === 'distort'));
   if (on.some(([d]) => d.device === 'fold') && on.some(([d]) => d.device === 'distort')) warn(p, `fold and distort share one distortion stage: only the later one (${on[on.length - 1][0].device}) is heard`);
+  const envs = rack.filter(d => d && d.device === 'adsr' && d.on !== false);
+  if (envs.length > 1) warn(p, `${envs.length} envelopes on one track: only the later one is heard`);
   checkMoves(rack, p, err, warn, type, settings);
 }

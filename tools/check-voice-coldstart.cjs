@@ -14,6 +14,7 @@
 // Needs the voice samples in public/samples/say_*.
 // Usage: PLAYWRIGHT_CORE=... [PORT=5173] node tools/check-voice-coldstart.cjs [--rate 4] [--seek 40] [--list] [--repeat]
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+const { follow } = require('./radio-view.cjs'); // Compose's views (layouts-and-navigation D13)
 const fs = require('node:fs');
 const path = require('node:path');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -77,6 +78,7 @@ async function fresh(browser, init, before) {
   const ctx = await browser.newContext({ viewport: { width: 1300, height: 1100 } });
   await ctx.addInitScript(instrument);
   const page = await ctx.newPage();
+  follow(page);
   if (before) await before(page);
   const errors = [], long = [];
   page.on('pageerror', e => errors.push(e.message));
@@ -148,7 +150,7 @@ const barNow = page => page.evaluate(() => window.__bar());
   // ---- --repeat: a line heard from the default voice is not played again when the speaker's sample arrives
   if (REPEAT) {
     const ok = await fetch(`${BASE}/voice/status`).then(r => r.json()).then(j => !!(j && j.ok), () => false);
-    const SONG = 'switch-tappe', SPK = 'kathy', BANK = `say_en_${SPK}`;
+    const SONG = 'switch-tappe', SPK = 'rocko', BANK = `say_en_${SPK}`;
     const text = ok ? freshPhrase(BANK) : null;
     if (!ok) console.log('skip  --repeat: no voice helper on this dev server (macOS say and ffmpeg)');
     else if (!text) console.log(`skip  --repeat: no fresh phrase left for ${BANK}`);

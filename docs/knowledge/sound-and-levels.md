@@ -59,6 +59,12 @@ Ring per note is fine on one or two tracks; on every line of a dense song it bre
 
 Measured with `tools/check-modulation.cjs` (fast export, 2026-11-24): filter LFO `lpdepth` is linear, a share of the cutoff peak to peak (0.36 swayed about 700 to 1300 Hz around 1000, 1.44 about 290 to 1900); the Sweep's glide rises through a held bar to the next bar's value with no overshoot, where steps alone stay flat; a pumped pad is about 10 dB down in the eighth of a beat after the kick and back within 0.4 dB by the beat's end (beat dip without a kick: 6.4 dB down, 0.4 dB at the end); no device made a line louder than its open filter or its still self by more than 0.02, and the example songs stay below 0.97. Fast and real-time exports of the Pump and Sweep examples agree (`tools/check-export.cjs example-pump,example-sweep`: loudness within 0.02 dB, r ≥ 0.995). Movement parameters (2026-11-24): a Gate's closed steps measure -158 dB and its open ones 0 dB; with smoothing 0.5 the sound fades over the edge (-11 dB just past it) instead of stopping; a Pump dip at phase 0.5 has its low point half a beat later; a tremolo at 1/8 bar sways about 39 dB at depth 1 and phase 0.25 moves its low point a quarter period; a vibrato at depth 1 swings a sine about 90 cents peak to peak. Every superdough LFO starts on the first audio block after the note's onset, so a Gate's edges come about 3 ms late, in playback as in the export. Example 10 exported fast and in real time from the Songs tab: the gated pad and the phased bass dip fall at the same place (lag 0/64 bar).
 
+**Knobs inside the note** (knobs-in-note, step 6 of #95; `src/sounds/live-bus.js`, `src/song/movement.js`, `src/song/strudel-link.js`). While the song plays, the knob of a Sweep on `filter`/`hpf` and of an LFO on `filter`/`pitch` moves the notes already sounding: the page's code (only the page's: `setLiveKnobs(true)` in `main.js` and the grow worker) writes `.knob(n, { c, da })` after the device, a bus modulator on live bus `8 + n` (or `58 + n`, its other generation) driven by a `ConstantSourceNode` that carries 0.3 × the hand's offset (bmod divides by 0.3). LFO: the offset of `depth` on `lpdepth` (`da` = 1.8 × cutoff) or, with a phase, on the generic LFO's depth (`c: 'lfo_<i>', sc: 'depth'`); vibrato on `vibmod`; Sweep: the page sends the filter's own change for the moved `to` at the song's bar, over `da` (the range's span). superdough makes the filter LFO only for a depth above 0, so a live or recorded knob at depth 0 writes `lpdepth(0.002)`. On release the value is written into the song and evaluated; right before that evaluation the knob flips to its other bus at 0, so new notes read the new value and the notes sounding keep the old value plus the hand's offset (no jump). superdough's `reset()` drops the buses: `controller.reset` is wrapped to connect them again. Untouched, the buses are 0; the render page's `.knob` is a stub and the real-time export turns the driver off. Not live (from the next note, as step 5): Pump, Gate, Path `amount`, and the LFO on pan, sends and volume (Strudel clamps those LFOs to their set swing, so a turn up would be cut). With the card's record dot on (off by default on every device: `REC_DOT_DEFAULT` in `main.js`) the moves are saved on release as the device's `path` of offsets (one sample a sixteenth, merged with an earlier gesture from its first bar, thinned at 1 % of the span, at most 256 points), played like a Path on bus 1 to 8; a hand on a knob with a gesture wins (its offset is the hand minus the gesture). The radio's Movement row drives the same bus while the song plays on air and never records; a radio song saved or opened in Compose turns the listener's knob steps into step gestures (`knobMovesToPaths`); a device a step brought in moves onto its track's rack with the gesture when that keeps the song as heard (first step of that device, on bar 0 or an LFO held at depth 0 until the step's bar), so Compose shows it (#96). While a pointer is down on a device's knob (slider, hardware fader or knob, ALU knob) the release waits for the pointer to go up: the 400 ms release after the last move only acts for the keys and the wheel, since a release re-draws the card and a held drag would lose its knob. The radio's Movement row does the same (its console is not drawn while a hand holds a knob, and the value goes on release). «Copia codice» comments the knobs out; «Apri su strudel.cc» leaves them, the app widgets and the decoded top line out, with one comment line, and calls only names of `docs/strudel/strudelcc.json` (`tools/strudel-cc-list.mjs`). Measured with `tools/check-knobs-in-note.cjs`: the level above 1.5 kHz of a held pad chord sways about 7 dB (spread) within the same chord once the knob turns, against 1.2 dB before.
+
+**Envelope** (`adsr`, rack-graphs D5): `.attack().decay().sustain().release()` on bass, guitar, arp, hook, pad and code tracks (the add menu hides it elsewhere, `deviceFits`; the validator errors). It wins over the instrument's envelope: `envelopeFirst` in `src/song/compile.js` takes the earlier `attack`, `decay`, `sustain` and `release` calls of each layer that carries the device off the line, so the code shows one envelope; a code track keeps its own text and the device's later calls win in Strudel. A growth's `hidden`/`commented` `env` leaves the device's calls on its lines. `WRITES.adsr` keeps the sound dice's decay variation away from it.
+
+**Device graphs** (rack-graphs, `src/widgets/device-graphs.js`): every rack device draws its graph from its values, a pure model (`graphModel`) turned into SVG (`graphSvg`), so `check:device-graphs` builds them in Node. Movement devices and Tremolo are time graphs with a playhead; the app's transport frame calls `tickGraphs(bar)` (the scheduler's cycle, one a bar; `null` stopped) and every `.dgraph` host of the page moves its head (hosts carry their device as `data-dg` JSON, so a rebuilt card needs no call; out of view they wait; reduced motion moves once a beat). The radio card's mini graphs take off their song's start (`offset`). Graphs use only theme tokens (`--a1` curve, `--a2` playhead and beats, `--muted`, `--line`).
+
 **Composed drum tones** (`random-sound-params` 2.4, measured with `tools/check-sound-levels.cjs` on the fast export): `.decay(d).sustain(0)` shortens a drum sample and `.speed()` tunes it on every kit tried; a low-pass on a full kick overshoots its peak (0.85 to 0.97 on LinnDrum, AkaiMPC60, AlesisHR16), so the generator gives the kick no cutoff; a tone adds drive only to a track that drives already, since `distortvol(.5)` halves a clean row; variation never varies the distortion of a clean line for the same reason, and `gain` variation only lowers.
 
 ## How it connects
@@ -97,26 +103,27 @@ Measured with `tools/check-modulation.cjs` (fast export, 2026-11-24): filter LFO
 | `fold` | Fold (it: Piega) | sound | amount 0.1-3 (1.5); curve sharp/soft (sharp) |
 | `ring` | Ring | sound | freq 30-2000 (220); amount 0-1 (0.8) |
 | `pan` | Pan (it: Panorama) | sound | position 0-1 (0.5); motion fixed/slow/fast (fixed) |
+| `adsr` | Envelope (it: Inviluppo) | sound | attack 0-2 (0.01); decay 0.01-2 (0.2); sustain 0-1 (0.6); release 0.01-4 (0.3) |
 | `sweep` | Sweep (it: Apertura) | move | target filter/hpf/room/delay (filter); from 0-18000 (400); to 0-18000 (4000); bars 1/2/4/8/16 (8); curve exp/linear (exp); repeat once/loop (once) |
 | `lfo` | LFO (it: Oscillazione) | move | target filter/pan/room/delay/volume/pitch (filter); rate 0.0625/0.125/0.25/0.5/1/2/4 (0.5); depth 0-1 (0.4); shape sine/tri/saw/ramp/square (sine); phase 0-0.95 (0) |
 | `pump` | Pump (it: Pompa) | move | depth 0-1 (0.6); recover 0.05-0.5 (0.15); rate 0.25/0.125/0.0625 (0.25); phase 0-0.95 (0) |
 | `gate` | Rhythmic gate (it: Gate ritmico) | move | pattern 16 steps x/. (x.x.x.x.x.x.x.x.; presets x.x.x.x.x.x.x.x., ..x...x...x...x., xx.xx.x.xx.xx.x., x.xx.xx.x.xx.xx., x..x..x..x..x.x.); depth 0-1 (0.8); smooth 0/0.1/0.25/0.5 (0.1); phase 0-0.95 (0) |
-| `path` | Path (it: Percorso) | move | target filter/hpf/volume/room/delay/pan (filter); points [bar, value] pairs (none); smooth linear/step (linear) |
+| `path` | Path (it: Percorso) | move | target filter/hpf/volume/room/delay/pan (filter); points [bar, value] pairs (none); smooth linear/step (linear); amount 0-2 (1) |
 <!-- /generated -->
 
 <!-- generated:levels -->
-Peak levels per instrument in `tests/snapshots/levels.json` (46 built-in songs, every section): how many sections, median and highest peak. A line above 1.0 is a warning (above its style's `headroom`); the master output and exported files above 1.0 clip and fail the checks.
+Peak levels per instrument in `tests/snapshots/levels.json` (51 built-in songs, every section): how many sections, median and highest peak. A line above 1.0 is a warning (above its style's `headroom`); the master output and exported files above 1.0 clip and fail the checks.
 
 | Instrument | Sections | Median peak | Highest peak |
 | --- | --- | --- | --- |
-| `arp` | 97 | 0.16 | 0.69 |
-| `bass` | 187 | 0.36 | 0.94 |
+| `arp` | 103 | 0.16 | 0.69 |
+| `bass` | 192 | 0.36 | 0.94 |
 | `fx` | 113 | 0.13 | 0.62 |
 | `guitar` | 39 | 0.46 | 0.85 |
-| `hats` | 196 | 0.3 | 1.24 |
-| `hook` | 103 | 0.12 | 0.68 |
-| `kick` | 198 | 0.48 | 0.9 |
-| `pad` | 138 | 0.18 | 0.44 |
+| `hats` | 201 | 0.31 | 1.24 |
+| `hook` | 105 | 0.12 | 0.68 |
+| `kick` | 203 | 0.48 | 0.9 |
+| `pad` | 148 | 0.18 | 0.44 |
 | `riser` | 23 | 0.06 | 0.13 |
 | `snare` | 157 | 0.42 | 0.76 |
 

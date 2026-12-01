@@ -2,6 +2,8 @@
 // Usage: PLAYWRIGHT_CORE=... PORT=5173 node tools/check-hand.cjs [shots-dir]   (dev server on PORT, default 5173)
 // With a shots dir: the code panel right after a mid-edit takeover (the completed lines flash) in neon, light and hw.
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+const { follow } = require('./radio-view.cjs');
+const { pickUi } = require('./ui-menu.cjs');
 const path = require('path'), fs = require('fs');
 const shots = process.argv[2] || null;
 if (shots) fs.mkdirSync(shots, { recursive: true });
@@ -12,7 +14,7 @@ const check = (ok, name, extra = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'}  
 (async () => {
   const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--autoplay-policy=no-user-gesture-required'] });
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 1000 }, permissions: ['clipboard-read', 'clipboard-write'] });
-  const page = await ctx.newPage();
+  const page = follow(await ctx.newPage());
   page.setDefaultTimeout(45000);
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
@@ -57,7 +59,7 @@ const check = (ok, name, extra = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'}  
     await untilBar(Math.ceil(c + .05) + .3);
   };
   // with a shots dir: a theme before a takeover, then the code panel right after it (the flash of the completed lines)
-  const theme = async ui => { if (shots) { await page.click(`[data-uitheme="${ui}"]`); await sleep(300); } };
+  const theme = async ui => { if (shots) { await pickUi(page, ui); await sleep(300); } };
   const shot = async name => { if (shots) await page.locator('#edhost').screenshot({ path: path.join(shots, `takeover-${name}.png`) }); };
 
   await page.goto(`http://localhost:${process.env.PORT || 5173}/`); await sleep(5000);
@@ -229,7 +231,7 @@ const check = (ok, name, extra = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'}  
   await page.click('#stop'); await sleep(300);
   // in the radio the version is cropped to the song on air
   await page.click('[data-mode="ascolta"]'); await page.click('[data-tab="radio"]'); await sleep(300);
-  await page.click('#radio-start'); await sleep(2500);
+  await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(2500);
   // the radio: a takeover in the middle of an edit of the song on air completes the edit (takeover-pending-edit)
   await toEnd();
   m = await midEdit();
@@ -248,7 +250,7 @@ const check = (ok, name, extra = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'}  
   const lib2 = await page.evaluate(() => JSON.parse(localStorage.getItem('coding-misk-library')).codeSongs);
   const rv = lib2[lib2.length - 1];
   check(rv && !/Before \d/.test(rv.code.match(/const SECTIONS = .*/)[0]) && /<1!/.test(rv.code), 'a radio version keeps only the song on air', rv && rv.code.match(/const SECTIONS = .*/)[0].slice(0, 80));
-  await page.click('#radio-start'); await sleep(300);
+  await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(300);
   check(!(await st()).hand, 'stop ends the hand mode');
 
   // a takeover during the listening pause of the Live coder typist (takeover-pending-edit D2): the typing of the next

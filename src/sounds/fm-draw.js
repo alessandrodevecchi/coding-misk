@@ -1,6 +1,7 @@
 // FM lab drawings (fm-groove-lab D5, D6): the wave of a card at an FM amount and the live scope of the lab preview,
 // on canvases, in the theme's colours (--a1 lit, --muted plain, --line for the axis).
-const css = (name, fb) => (getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fb);
+// the page's colours: read on body, where «Tutto ambra» sets the accents (hw-checks D4)
+const css = (name, fb) => (getComputedStyle(document.body || document.documentElement).getPropertyValue(name).trim() || fb);
 export const themeColors = () => ({ lit: css('--a1', '#ff4fa3'), plain: css('--muted', '#a597c7'), line: css('--line', '#3a2a5c') });
 
 // size the canvas to its box (device pixels) and return its 2D context and size in CSS pixels

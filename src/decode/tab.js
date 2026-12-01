@@ -21,6 +21,8 @@ import { compileSong } from '../song/compile.js';
 import { FUNCTION_PRESETS } from '../song/writer.js';
 import { COMMENT_PRESETS } from '../song/comments.js';
 import { isLine, lineNamesOf, nameLines, LINE_NAME_MODES, LINE_NAME_STYLES } from '../song/line-names.js';
+import { iconLabel, EXPORT, SCISSORS } from '../icons.js'; // controls-polish (P1)
+import { phSlot } from '../player/play-here.js';
 
 const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const VIEWS = ['now', 'compact', 'track', 'sections'];
@@ -744,7 +746,7 @@ export function createDecodeTab({ root, app }) {
     const eb = root.querySelector('#dc-export');
     if (!eb) return;
     const j = app.exportJob(), l = j ? (j.label || t(`fast:${j.phase}`, { p: Math.round(j.progress * 100) })) : t('exportWav');
-    if (eb.textContent !== l) eb.textContent = l;
+    if (eb.textContent !== l) eb.innerHTML = j ? esc(l) : iconLabel(EXPORT, l);
     eb.classList.toggle('rec', !!j);
   }
   // a real time export plays the Full code: the track switches to Full with the mix of its one code track given to every part
@@ -919,38 +921,43 @@ export function createDecodeTab({ root, app }) {
       panel.mount(root.querySelector('#dc-lib-slot'), false);
       return;
     }
-    if (cur.videoOnly) {
-      // a video without sound (decode-library): the file row, the note and the transport; nothing to analyse
-      root.innerHTML = `${head}${input}
-      <div class="card dc-panel" id="dc-drop">
-        <div class="dc-filerow"><span class="dc-fname">${ICON.file} <span>${esc(cur.name)} · ${esc(clock(cur.duration))}</span></span><button class="btn" id="dc-another" aria-expanded="${panelOpen}">${esc(t('dcAnother'))}</button></div>
+    // the strip (layouts-and-navigation D8, D14): the file and "Another file", the tempo, "Play this" with the time and
+    // "Open in Compose", the help icon last (fix-30); it sticks under the header while the tab scrolls. The library panel opens
+    // under it (its slot is the strip's last row). The tab's intro shows only while no file is open.
+    const strip = (tempo, compose) => `<div class="sec-strip dc-strip" id="dc-strip"><h2 class="dc-h sr-only">${esc(t('dcHeading'))}</h2>
+        <span class="dc-fname" title="${esc(cur.name)}">${ICON.file} <span>${esc(cur.name)} · ${esc(clock(cur.duration))}</span></span>
+        <button class="btn" id="dc-another" aria-expanded="${panelOpen}">${esc(t('dcAnother'))}</button>
+        ${tempo ? `<span class="dc-strip-tempo" id="dc-tempo-box" role="group" aria-label="${esc(t('dcTempo'))}">${tempoHtml()}</span>` : ''}
+        <div class="dc-acts ss-acts">${phSlot('decode')}<span class="dc-time" id="dc-time"></span>${compose ? `
+          <button class="btn" id="dc-compose" title="${esc(t(modelB ? 'dcComposeTip' : 'dcComposeRunTip'))}">${full && full.then === 'compose' ? '<span class="growing-mark dc-grow" aria-hidden="true"></span>' : ICON.open} ${esc(t('dcOpenCompose'))}</button>` : ''}</div>
+        ${globalThis.codingMiskHelpBtn ? globalThis.codingMiskHelpBtn('decode', true) : ''}
         <div class="dc-lib-slot" id="dc-lib-slot"></div>
-        ${stat}
-        <div class="dc-acts"><button class="btn primary" id="dc-play">${esc(playing ? t('pause') : t('dcPlay'))}</button><button class="btn" id="dc-stop">${esc(t('dcStop'))}</button><span class="dc-time" id="dc-time"></span></div>
       </div>`;
+    if (cur.videoOnly) {
+      // a video without sound (decode-library): the strip with the file and the transport, the note; nothing to analyse
+      root.innerHTML = `${input}${strip(false, false)}
+      <div class="card dc-panel" id="dc-drop">${stat}</div>`;
       if (panelOpen) panel.mount(root.querySelector('#dc-lib-slot'), true);
       renderLight(true);
       return;
     }
     const s = cur.settings, mix = s.mix;
-    root.innerHTML = `${head}${input}
-      <div class="card dc-panel" id="dc-drop">
-        <div class="dc-filerow"><span class="dc-fname">${ICON.file} <span>${esc(cur.name)} · ${esc(clock(cur.duration))}</span></span><button class="btn" id="dc-another" aria-expanded="${panelOpen}">${esc(t('dcAnother'))}</button></div>
-        <div class="dc-lib-slot" id="dc-lib-slot"></div>
+    // the cards: the track's settings, the tracks, the export; in two or three columns on a wide tab (a container
+    // query on the tab's width, D14), so an open file fits one screen in L3 and in a wide L1
+    root.innerHTML = `${input}${strip(true, true)}
+      <div class="dc-body">
+      <div class="card dc-panel dc-set" id="dc-drop">
         ${stat}
         <div class="dc-grid2"><label class="ctrl"><span class="lbl">${esc(t('dcTitle'))}</span><input id="dc-title" type="text" maxlength="120" value="${esc(cur.title)}" autocomplete="off" data-no-knob></label>
           <label class="ctrl"><span class="lbl">${esc(t('dcArtist'))}</span><input id="dc-artist" type="text" maxlength="120" value="${esc(cur.artist)}" autocomplete="off" data-no-knob></label>
           <button class="vswitch" id="dc-attr" aria-pressed="${!!cur.attribution}" title="${esc(t('dcAttributionTip'))}"><span class="vs-lamp" aria-hidden="true"></span><span class="vs-txt">${esc(t('dcAttribution'))}</span></button></div>
         <div class="dc-ctls">
-          <div class="ctrl"><span class="lbl">${esc(t('dcTempo'))}</span><span id="dc-tempo-box">${tempoHtml()}</span></div>
           <div class="ctrl"><span class="lbl">${esc(t('dcLevel'))}</span><span class="dc-level" id="dc-level">${levelHtml()}</span></div>
           <div class="ctrl"><label class="lbl" for="dc-look" title="${esc(t(level() === 'B' ? 'dcAheadOff' : 'dcAheadTip'))}">${esc(t('dcAhead'))}</label><select id="dc-look" data-no-knob${level() === 'B' ? ' disabled' : ''} title="${esc(t(level() === 'B' ? 'dcAheadOff' : 'dcAheadTip'))}">${LOOK_AHEAD.map(k => `<option value="${k}"${s.look === k ? ' selected' : ''}>${esc(t(`dcAhead:${k}`))}</option>`).join('')}</select></div>
           <div class="ctrl"><span class="lbl">${esc(t('dcSounds'))}</span><span class="chips" role="radiogroup" aria-label="${esc(t('dcSounds'))}">${SOUND_PRESETS.map(k => `<button class="chip" role="radio" data-dc-sounds="${k}" aria-pressed="${s.sounds === k}" aria-checked="${s.sounds === k}">${esc(t(k === 'ours' ? 'dcOurs' : 'dcSimple'))}</button>`).join('')}</span></div>
         </div>
         ${enginesHtml()}
         ${optionsHtml(s.options)}
-        <div class="dc-acts"><button class="btn primary" id="dc-play">${esc(playing ? t('pause') : t('dcPlay'))}</button><button class="btn" id="dc-stop">${esc(t('dcStop'))}</button><span class="dc-time" id="dc-time"></span>
-          <button class="btn" id="dc-compose" title="${esc(t(modelB ? 'dcComposeTip' : 'dcComposeRunTip'))}">${full && full.then === 'compose' ? '<span class="growing-mark dc-grow" aria-hidden="true"></span>' : ICON.open} ${esc(t('dcOpenCompose'))}</button></div>
         ${sectionsHtml()}
       </div>
       <div class="card dc-panel"><div class="lbl">${esc(t('dcTracks'))}</div><div class="dc-tracks" id="dc-tracks">${tracksRows()}</div>
@@ -959,8 +966,9 @@ export function createDecodeTab({ root, app }) {
           <p class="note" id="dc-xf-note">${esc(sliderNote(mix))}</p></div>
         <div class="dc-legend"><span class="mini by-slider" aria-pressed="true">M</span> ${esc(t('dcLegendSlider'))} <span class="mini" aria-pressed="true">M</span> ${esc(t('dcLegendUser'))}</div></div>
       <div class="card dc-panel dc-export" id="dc-export-card"><div class="lbl">${esc(t('dcExport'))}</div>
-        <div class="dc-acts">${app.outCombo(`<button class="btn" id="dc-export" title="${esc(t('dcExportTip'))}">${esc(t('exportWav'))}</button>`)}<button class="btn" id="dc-frag" title="${esc(t('dcFragTip'))}">${esc(t('fragBtn'))}</button></div>
-        <p class="note">${esc(t('dcExportNote'))}</p></div>`;
+        <div class="dc-acts">${app.outCombo(`<button class="btn" id="dc-export" title="${esc(t('dcExportTip'))}">${iconLabel(EXPORT, t('exportWav'))}</button>`)}<button class="btn" id="dc-frag" title="${esc(t('dcFragTip'))}">${iconLabel(SCISSORS, t('fragBtn'))}</button></div>
+        <p class="note">${esc(t('dcExportNote'))}</p></div>
+      </div>`;
     if (panelOpen) panel.mount(root.querySelector('#dc-lib-slot'), true);
     renderLight(true);
   }
@@ -970,7 +978,6 @@ export function createDecodeTab({ root, app }) {
     const tb = root.querySelector('#dc-tempo-box');
     if (tb) { const h = tempoHtml(); if (force || tb.dataset.h !== h) { tb.innerHTML = h; tb.dataset.h = h; } }
     exportLabel();
-    const pb = root.querySelector('#dc-play'); if (pb) { const l = playing ? t('pause') : t('dcPlay'); if (pb.textContent !== l) pb.textContent = l; }
     const tm = root.querySelector('#dc-time');
     const M = shownModel();
     if (tm) { const f = fileNow(), bar = M && M.barSeconds ? Math.floor(cycleOfFile(M, f)) + 1 : 0; const txt = `${clock(f)} / ${clock(cur.duration)}${bar > 0 ? ` · ${t('pbBar', { n: bar, total: decodeMeta(M).bars })}` : ''}`; if (tm.textContent !== txt) tm.textContent = txt; }
@@ -1001,8 +1008,6 @@ export function createDecodeTab({ root, app }) {
     // "Another file" opens the panel, never the file picker (decode-library: the panel)
     if (b.id === 'dc-another') { if (panelOpen) closePanel(); else { panelOpen = true; panel.mount(root.querySelector('#dc-lib-slot'), true); panel.open(); } b.setAttribute('aria-expanded', panelOpen); return; }
     if (!cur) return;
-    if (b.id === 'dc-play') { toggle(); return; }
-    if (b.id === 'dc-stop') { stop(); cur.paused = 0; renderLight(); return; }
     if (b.id === 'dc-attr') { cur.attribution = !cur.attribution; b.setAttribute('aria-pressed', cur.attribution); optionChanged(); return; }
     // the Tap button taps on pointerdown (below); a click from the keyboard (Enter, Space) taps here
     if (b.id === 'dc-tap') { if (e.detail === 0) tap(); return; }
@@ -1071,6 +1076,20 @@ export function createDecodeTab({ root, app }) {
     get file() { return cur ? cur.file : null; },
     get videoFile() { return cur && cur.video ? cur.file : null; },
     get playing() { return playing; },
+    // paused from the bar (play-source): a position kept while not playing
+    get paused() { return !!(cur && !playing && cur.paused > 0); },
+    // the bar's Stop (play-source D1): stopped and back to the file's start, as the tab's Stop did
+    stopToStart() { stop(); if (cur) cur.paused = 0; renderLight(); },
+    // back or forward one bar of the code's grid (the section's transport, play-here): the start of the bar before or
+    // after the one that plays; false without a grid
+    stepBar(dir) {
+      const M = shownModel();
+      if (!cur || !M || !(M.barSeconds > 0)) return false;
+      const bar = Math.max(0, Math.floor(cycleOfFile(M, fileNow()) + 1e-6) + (dir < 0 ? -1 : 1));
+      seek(Math.max(0, Math.min(cur.duration - 0.1, fileOfCycle(M, bar))));
+      return true;
+    },
+    get hasGrid() { const M = shownModel(); return !!(cur && M && M.barSeconds > 0); },
     get title() { return cur ? (cur.artist ? `${cur.title} · ${cur.artist}` : cur.title) : ''; },
     get duration() { return cur ? cur.duration : 0; },
     fileNow,

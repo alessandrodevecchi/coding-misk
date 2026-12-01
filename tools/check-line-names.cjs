@@ -3,6 +3,7 @@
 // the choice; pictures of the code panel in each form with a shots dir.
 // Usage: PLAYWRIGHT_CORE=... PORT=5173 node tools/check-line-names.cjs [shots-dir] [song]   (dev server on PORT)
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+const { follow } = require('./radio-view.cjs'); // Compose's views (layouts-and-navigation D13)
 const fs = require('fs'), path = require('path');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const shots = process.argv[2] || null, SONG = process.argv[3] || 'luci-rosse', PORT = process.env.PORT || 5173;
@@ -15,6 +16,7 @@ const LABEL = /^\s*([_S]?)(\$|[a-z][A-Za-z0-9]*):(?=\s|$)/;
   const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--autoplay-policy=no-user-gesture-required'] });
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
   const page = await ctx.newPage();
+  follow(page);
   page.setDefaultTimeout(45000);
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));

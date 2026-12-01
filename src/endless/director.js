@@ -59,7 +59,12 @@ export const SESSION_FORMAT = 'coding-misk/endless-session';
 // 19 (siri-it-voice, #82): the Italian speaker siri4 joins the speakers, so the drawn speakers move
 // 20 (kick-variety, #82): four-on-the-floor grooves draw one of five kick variants; eleven new grooves and longer
 // groove and preset lists in the styles, so the drawn drums and presets move; "+ kick" and "+ beat" compose first
-export const DIRECTOR_VERSION = 20;
+// 21 (fix-31 sf3, #96): the listener's added tracks sit on top of the usual count, so a steered song with "+" keeps more
+// of the director's own tracks (songs without commands do not move)
+// 22 (voices-pick, #82): albert, junior and kathy leave the speakers and rocko joins them (English and Italian); the
+// styles' speaker lists name the kept voices and combos.json turns cathedral off for every voice but rocko and bright off
+// for fred, so the drawn speakers and narrator characters move; the music does not
+export const DIRECTOR_VERSION = 22;
 // material (material-generator): where parts come from, patterns, varied, composed or mix (each recipe decides)
 // (gestures, director-fold-ring D6: false turns the effect gestures off; the checks use it to compare with version 14)
 // profile (radio-profiles D3): as the artist and the style say ('artist'), or one profile for every generated song
@@ -563,7 +568,10 @@ const SPACE = ['delay', 'reverb'], DIRT = ['distort', 'crush', 'phaser'];
 // the most tracks a steered song plays at once, at every bar (the riser and the voices not counted): the console's
 // cap (radio-arrangement D4), held by the director too (after-tests-oct28 D8)
 export const TRACK_CAP = 12;
-const countedOn = state => playing(state).filter(t => t.type !== 'riser');
+// whether a track counts toward the cap: the riser marks a moment, the voices (the Narrator and the voice track) speak
+// over the music (radio-arrangement D4)
+export const countsToCap = t => t.type !== 'riser' && t.type !== 'voice' && t.type !== 'spoken';
+const countedOn = state => playing(state).filter(countsToCap);
 // every move allowed on a boundary, given the current state
 export function candidateMoves(state, ctx, blocked, rng) {
   const out = [], on = playing(state), byId = id => state.tracks.find(t => t.id === id), room = countedOn(state).length < TRACK_CAP;
@@ -768,13 +776,16 @@ export function directSong(plan, opts, rng, comments, steer = {}) {
         if (adds.length) cands = adds;
       }
       if (!cands.length) break;
+      // (the listener's added tracks sit on top of the usual count: the director does not strip its own tracks to make
+      // room for them, so a "+" is not undone by the next phrase, radio-arrangement D4; fix-31 sf3)
+      const mine = ctx.protect ? playing(state).filter(t => ctx.protect.has(t.id) && countsToCap(t)).length : 0;
       let best = null;
       for (const c of cands) {
         const e = measure(working(base, [...steps, { at, ...c.step }]), at, ctx);
         let score = -Math.abs(e - target);
         if (c.kind === lastKind) score -= 0.03;
         const count = playing(stateView(working(base, [...steps, { at, ...c.step }]), at).song).length;
-        const high = Math.max(plan.usualHigh, curveOf(part, 'density') ?? 0);
+        const high = Math.max(plan.usualHigh + mine, curveOf(part, 'density') ?? 0);
         if (count > high) score -= 0.08 * (count - high);
         // below the usual count, prefer adding, and in the usual entry order (drums, bass, pads, …)
         const low = fewer ? curveOf(part, 'density') : R.tracks.usual[0], before = playing(state).length;

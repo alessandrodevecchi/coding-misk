@@ -295,6 +295,8 @@ export const LOOKS = [
 // by the widget painters on the widget looks (native), and as a pass over the frame on the other looks
 export const RENDERS = [
   ['normal', { it: 'Normale', en: 'Normal' }], ['bit', '1-bit'], ['crt', 'CRT'], ['led', 'LED'], ['ascii', 'ASCII'], ['terminal', { it: 'Terminale', en: 'Terminal' }],
+  // thin lines on a black screen with dot-matrix digits (render-lines, #95)
+  ['lines', { it: 'Linee', en: 'Lines' }],
 ];
 export const NATIVE_RENDERS = ['ascii', 'terminal'];
 // the light gain of 1-bit and ASCII per look (D3): the dark looks need more to keep their shapes

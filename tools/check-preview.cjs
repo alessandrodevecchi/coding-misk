@@ -6,6 +6,8 @@
 // level through the global volume, its own orbit, export, leaving Compose, another song; the bar counter in Compose,
 // while dragging the timeline, in the Patterns loop and for grown songs (Live coder, Crescendo), and at 400 px.
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+const { follow } = require('./radio-view.cjs');
+const { pickUi } = require('./ui-menu.cjs');
 const path = require('path');
 const fs = require('fs');
 const PORT = process.env.PORT || 5173;
@@ -19,7 +21,7 @@ const shot = async (page, name) => { if (shots) await page.screenshot({ path: pa
 (async () => {
   const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--autoplay-policy=no-user-gesture-required'] });
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: false });
-  const page = await ctx.newPage();
+  const page = follow(await ctx.newPage());
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   // (opening another song over an edited one asks first)
@@ -176,18 +178,18 @@ const shot = async (page, name) => { if (shots) await page.screenshot({ path: pa
   await openSong('luci-rosse');
   await page.click('#play'); await sleep(3000);
   m1 = await main(); const bc = await bars();
-  let mm = /^bar (\d+) \/ (\d+)$/.exec(m1.bar);
-  check(mm && +mm[2] === bc.song.bars && Math.abs(+mm[1] - (Math.floor(m1.now) + 1)) <= 1 && /\d+:\d\d \/ \d+:\d\d/.test(m1.pos), 'Italian: bar n / total next to the time', `${m1.bar} · ${m1.pos} · ${bc.song.bars}`);
+  let mm = /^battuta (\d+) \/ (\d+)$/.exec(m1.bar);
+  check(mm && +mm[2] === bc.song.bars && Math.abs(+mm[1] - (Math.floor(m1.now) + 1)) <= 1 && /\d+:\d\d \/ \d+:\d\d/.test(m1.pos), 'Italian: battuta n / total next to the time', `${m1.bar} · ${m1.pos} · ${bc.song.bars}`);
   // dragging the timeline: the bar under the thumb
   await page.evaluate(() => { const el = document.getElementById('pb-seek'); el.value = 500; el.dispatchEvent(new Event('input', { bubbles: true })); });
   await sleep(200);
   m1 = await main();
-  check(m1.bar === `bar ${Math.floor(bc.song.bars / 2) + 1} / ${bc.song.bars}`, 'dragging the timeline shows the bar under the thumb', m1.bar);
+  check(m1.bar === `battuta ${Math.floor(bc.song.bars / 2) + 1} / ${bc.song.bars}`, 'dragging the timeline shows the bar under the thumb', m1.bar);
   await page.evaluate(() => { const el = document.getElementById('pb-seek'); el.dispatchEvent(new Event('change', { bubbles: true })); });
   await sleep(1500);
   await page.click('#stop').catch(() => {}); await sleep(400);
   m1 = await main(); const cue = await bars();
-  check(m1.bar === `bar ${Math.max(1, Math.floor(cue.compose.cue) + 1)} / ${cue.compose.bars}`, 'stopped in Compose: the cue bar of the song', m1.bar);
+  check(m1.bar === `battuta ${Math.max(1, Math.floor(cue.compose.cue) + 1)} / ${cue.compose.bars}`, 'stopped in Compose: the cue bar of the song', m1.bar);
   // only the preview playing: the counter keeps the cue bar
   await onePanel(bass); await page.click(btn(bass, 'pt-preview')); await sleep(2500);
   const m2 = await main();
@@ -237,12 +239,12 @@ const shot = async (page, name) => { if (shots) await page.screenshot({ path: pa
   await page.setViewportSize({ width: 400, height: 800 });
   await page.click('#play'); await sleep(2000);
   for (const th of ['neon', 'hw']) {
-    await page.click(`[data-uitheme="${th}"]`).catch(() => {}); await sleep(300);
+    await pickUi(page, th).catch(() => {}); await sleep(300);
     const vis = await page.$eval('#pb-bar', el => { const r = el.getBoundingClientRect(), p = el.parentElement; return { ok: r.width > 0 && r.right <= innerWidth + 1 && getComputedStyle(el).display !== 'none' && p.scrollWidth <= p.clientWidth + 1, seen: el.innerText }; });
     check(vis.ok, `400 px, ${th}: the bar counter shows whole`, vis.seen);
     await shot(page, `narrow-${th}.png`);
   }
-  await page.click('[data-uitheme="neon"]').catch(() => {});
+  await pickUi(page, 'neon').catch(() => {});
   await page.click('#stop').catch(() => {});
 
   const errs = errors.filter(e => !/favicon|Failed to load resource|net::ERR/.test(e));

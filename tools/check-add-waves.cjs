@@ -11,6 +11,7 @@
 // for the short lo-fi songs); the default is the kit of baseline/run.sh.
 // Usage: PLAYWRIGHT_CORE=... [PORT=5173] node tools/check-add-waves.cjs [--runs switch:berlin-techno:8,...] [--patterns p1,p3,p6] [--rate 4] [--json out.jsonl] [--no-check]
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+const { follow } = require('./radio-view.cjs');
 const fs = require('fs');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i >= 0 ? process.argv[i + 1] : d; };
@@ -25,7 +26,7 @@ const NAMES = { switch: 'Live coder', classic: 'Classic', crescendo: 'Crescendo'
   const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--autoplay-policy=no-user-gesture-required'] });
   const ctx = await browser.newContext({ viewport: { width: 1300, height: 1300 } });
   await ctx.addInitScript(() => { window.__lt = []; try { new PerformanceObserver(l => { for (const e of l.getEntries()) window.__lt.push({ s: e.startTime, d: e.duration }); }).observe({ type: 'longtask', buffered: true }); } catch (e) {} });
-  const page = await ctx.newPage();
+  const page = follow(await ctx.newPage());
   const cdp = await ctx.newCDPSession(page);
   const logs = [], errors = [];
   let late = 0;
@@ -49,11 +50,11 @@ const NAMES = { switch: 'Live coder', classic: 'Classic', crescendo: 'Crescendo'
       await page.reload(); await sleep(3500);
       await page.click('[data-mode="ascolta"]'); await page.click('[data-tab="radio"]'); await sleep(300);
       loaded = `${profile}:${style}`;
-    } else { await page.click('#radio-start'); await sleep(800); }
+    } else { await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(800); }
     for (const [pi, pat] of PATTERNS.entries()) {
-      if (pi) { await page.click('#radio-start'); await sleep(800); }
+      if (pi) { await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(800); }
       const seed = `waves-${profile}-${style}-${standing}-${pat}${suffix}`;
-      await page.fill('#radio-seed', seed); await page.click('#radio-start');
+      await page.fill('#radio-seed', seed); await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start')));
       if (!(await waitReady())) { console.log(`FAIL  ${seed}: the song is not ready`); runs.push({ seed, failed: true }); continue; }
       await sleep(2000);
       const s0 = await steering(), bs = await barSec(), ph = s0.phrase;

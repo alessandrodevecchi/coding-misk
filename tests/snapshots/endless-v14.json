@@ -4,8 +4,8 @@
     "styles": [
       "berlin-techno"
     ],
-    "hash": "c7520e7e",
-    "music": "800ed769"
+    "hash": "6eac5ef6",
+    "music": "a9f2abf4"
   },
   {
     "seed": "aurora",
@@ -15,8 +15,8 @@
       "country"
     ],
     "chaos": 1,
-    "hash": "cad99496",
-    "music": "ac192f8b"
+    "hash": "471af88a",
+    "music": "b2586402"
   },
   {
     "seed": "kellerlicht",
@@ -27,8 +27,8 @@
     "energy": 0.9,
     "complexity": 0.9,
     "minutes": 20,
-    "hash": "2ad22810",
-    "music": "82a26676"
+    "hash": "fbd5d186",
+    "music": "739ddeb9"
   },
   {
     "seed": "quiet",
@@ -39,7 +39,7 @@
     "energy": 0.2,
     "complexity": 0.1,
     "minutes": 12,
-    "hash": "4d62d9cc",
-    "music": "ec5e6116"
+    "hash": "64f28821",
+    "music": "767561ea"
   }
 ]

@@ -4,9 +4,11 @@
 // marks, the old behaviour), the "Claude" look (reply block, no page caption, the transcript pane at 16:9 and none at
 // 9:16, an invented prompt line never captioned), the hardware theme, 400 px, and a fast video fragment's captions.
 // A long line under Code over (the Pixel visual, page stage and full screen, neon and hardware) is drawn whole.
-// Usage: PLAYWRIGHT_CORE=... [PORT=5173] node tools/check-captions.cjs [shots-dir] [--no-video] [--fit-only]
+// Usage: PLAYWRIGHT_CORE=... [PORT=5173] [CHECK_LAYOUT=l2|l3] node tools/check-captions.cjs [shots-dir] [--no-video] [--fit-only]
 //   (dev server on PORT, default 5173; with shots-dir: pictures of the lane and the "Claude" look)
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+const { follow } = require('./radio-view.cjs'); // Compose's views (layouts-and-navigation D13)
+const { pickUi, pickLang } = require('./ui-menu.cjs');
 const fs = require('node:fs'), path = require('node:path');
 const PORT = process.env.PORT || 5173, URL = `http://localhost:${PORT}/`, WAIT = 180000;
 const args = process.argv.slice(2), shots = args[0] && !args[0].startsWith('--') && args[0] !== '-' ? args[0] : null, noVideo = args.includes('--no-video'), fitOnly = args.includes('--fit-only');
@@ -20,16 +22,20 @@ async function launch() {
 }
 const compose = page => page.evaluate(() => globalThis.codingMiskPatterns.compose());
 const cap = (page, fn, arg) => page.evaluate(([f, a]) => new Function('C', 'a', `return (${f})(C, a)`)(globalThis.codingMiskCaptions, a), [fn.toString(), arg]);
-async function openSong(page, id, { profile = 'switch', style = 'auto', narrated = false } = {}) {
+async function openSong(page, id, { profile = 'switch', style = 'auto', narrated = false, opening = id === 'luci-rosse' && profile === 'switch' ? 'full-kick' : null } = {}) {
   await page.click('[data-tab="componi"]'); await sleep(300);
   for (let k = 0; k < 3; k++) { await page.selectOption('#track-pick', id); await sleep(1200); if ((await compose(page)).T.id === id) break; }
   if (await page.$eval('#live-toggle', el => el.getAttribute('aria-pressed')) !== 'true') { await page.click('#live-toggle'); await sleep(600); }
   await page.$eval(`#live-profile [data-profile="${profile}"]`, el => el.click());
   await sleep(400);
+  // (varied-openings: a Live coder song draws its own opening now; the counts and bars below are those of the full-kick
+  // opening luci-rosse drew before, as in check-spoken.mjs, so that opening is picked)
+  if (opening) { await page.selectOption('#live-opening', opening); await sleep(400); }
   await page.selectOption('#live-narrator-style', style).catch(() => {});
   await sleep(300);
   const nd = await page.$('#live-narrated');
-  if (nd && !(await nd.evaluate(el => el.hidden || el.disabled)) && (await nd.evaluate(el => el.getAttribute('aria-pressed') === 'true')) !== narrated) { await nd.click(); await sleep(300); }
+  // (clicked through the page, which opens the Compose view that holds it: a handle in a hidden view cannot be clicked)
+  if (nd && !(await nd.evaluate(el => el.hidden || el.disabled)) && (await nd.evaluate(el => el.getAttribute('aria-pressed') === 'true')) !== narrated) { await page.click('#live-narrated'); await sleep(300); }
   await page.waitForFunction(() => { const b = globalThis.codingMiskBars().compose; return !b.pending; }, null, { timeout: WAIT });
   await sleep(800);
 }
@@ -85,7 +91,7 @@ async function fitCase(page, shot) {
   if (!coWas) { await page.click('#code-over-btn'); await sleep(600); }
   const width = await page.evaluate(() => { try { return (JSON.parse(localStorage.getItem('coding-misk-code-over')) || {}).width || 62; } catch (e) { return 62; } });
   for (const theme of ['neon', 'hw']) {
-    await page.click(`[data-uitheme="${theme}"]`); await sleep(300);
+    await pickUi(page, theme); await sleep(300);
     for (const full of [false, true]) {
       const where = `${theme} ${full ? 'full screen' : 'page stage'}`;
       if (full) { await page.evaluate(() => document.querySelector('#stagewrap').requestFullscreen().catch(() => {})); await sleep(700); }
@@ -99,14 +105,18 @@ async function fitCase(page, shot) {
       if (full) { await page.evaluate(() => document.exitFullscreen().catch(() => {})); await sleep(500); }
     }
   }
-  await page.click('[data-uitheme="neon"]'); await sleep(300);
+  await pickUi(page, 'neon'); await sleep(300);
   if (!coWas) { await page.click('#code-over-btn'); await sleep(300); }
   await page.selectOption('#looks', 'palco'); await sleep(300);
 }
 
 (async () => {
   const browser = await launch();
-  const ctx = await browser.newContext({ viewport: { width: 1300, height: 900 }, acceptDownloads: true }), page = await ctx.newPage(), downloads = [];
+  const ctx = await browser.newContext({ viewport: { width: 1300, height: 900 }, acceptDownloads: true });
+  // CHECK_LAYOUT=l2|l3: run in that layout (layouts-and-navigation 3.x: the stage at L2's or L3's size)
+  if (process.env.CHECK_LAYOUT) await ctx.addInitScript(l => localStorage.setItem('coding-misk-layout', JSON.stringify(l)), process.env.CHECK_LAYOUT);
+  const page = await ctx.newPage(), downloads = [];
+  follow(page);
   page.on('download', d => downloads.push(d));
   const errors = [];
   page.on('pageerror', e => errors.push(String(e)));
@@ -114,7 +124,7 @@ async function fitCase(page, shot) {
   await page.waitForFunction(() => !!globalThis.codingMiskCaptions && !!globalThis.codingMiskBars, null, { timeout: WAIT });
   await sleep(1500);
   // (the design's lines are Italian)
-  await page.click('.langs [data-lang="it"]'); await sleep(800);
+  await pickLang(page, 'it'); await sleep(800);
   await cap(page, C => C.set(S => { Object.assign(S, { on: true, narrator: true, voice: true, typed: true, steps: true, claude: true, stepForm: 'tag', where: 'look', videos: true, marks: {} }); }));
   // --fit-only: the long line under Code over alone
   if (fitOnly) {
@@ -189,11 +199,11 @@ async function fitCase(page, shot) {
   check(back.marks.narrator === 'label' && back.voice === false, 'switch on again: the choices kept');
   await cap(page, C => C.set(S => { S.marks = {}; S.voice = true; }));
   // hardware theme
-  await page.click('[data-uitheme="hw"]'); await sleep(300);
+  await pickUi(page, 'hw'); await sleep(300);
   await laneAt(page, 7); await shot(page, 'lane-hw-poetic');
-  await page.click('[data-uitheme="light"]'); await sleep(300);
+  await pickUi(page, 'light'); await sleep(300);
   await laneAt(page, 7); await shot(page, 'lane-light-poetic');
-  await page.click('[data-uitheme="neon"]'); await sleep(300);
+  await pickUi(page, 'neon'); await sleep(300);
 
   // ---- the "Claude" look: no page caption, the reply block, the transcript pane at 16:9
   await page.selectOption('#looks', 'claude'); await sleep(400);
@@ -234,9 +244,9 @@ async function fitCase(page, shot) {
     // pictures for the owner: 9:16 in neon and hardware, the "Claude" look in 9:16 (reply block, no transcript pane)
     if (shots) {
       await fragShot(page, downloads, 'fragment-9x16-neon', { look: 'palco', render: 'normal' });
-      await page.click('[data-uitheme="hw"]'); await sleep(300);
+      await pickUi(page, 'hw'); await sleep(300);
       await fragShot(page, downloads, 'fragment-9x16-hw', { look: 'palco', render: 'normal' });
-      await page.click('[data-uitheme="neon"]'); await sleep(300);
+      await pickUi(page, 'neon'); await sleep(300);
       await page.evaluate(() => localStorage.setItem('coding-misk-claude-transcript', 'true'));
       await fragShot(page, downloads, 'fragment-9x16-claude', { look: 'claude', render: 'normal' }, 5.5);
       await page.evaluate(() => localStorage.removeItem('coding-misk-claude-transcript'));

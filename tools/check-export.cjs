@@ -5,8 +5,9 @@
 // file stays below full scale (level-headroom): the render's float peak and the WAV's samples, with the time of the first
 // clipped sample.
 // Needs ffmpeg and ffprobe. Real time exports take as long as the songs.
-// Usage: PLAYWRIGHT_CORE=... [PORT=5173] node tools/check-export.cjs [song-id,song-id…] [--quick]   (dev server on PORT, default 5173)
+// Usage: PLAYWRIGHT_CORE=... [PORT=5173] node tools/check-export.cjs [song-id,song-id…] [--quick] [--gear]   (--gear: only the export gear on each row)   (dev server on PORT, default 5173)
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+const { follow } = require('./radio-view.cjs');
 const { CLIP, tapRender, renderPeak, filePeak } = require('./output-peak.cjs');
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os'), { execFileSync } = require('node:child_process');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -34,7 +35,7 @@ const align = (F, R) => { const ef = env(F, 480), er = env(R, 480); let best = 0
 (async () => {
   const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--autoplay-policy=no-user-gesture-required'] });
   const ctx = await browser.newContext({ viewport: { width: 1300, height: 1000 }, acceptDownloads: true });
-  const page = await ctx.newPage();
+  const page = follow(await ctx.newPage());
   const errors = [], downloads = [];
   page.on('pageerror', e => errors.push(e.message));
   page.on('download', d => downloads.push(d));
@@ -44,6 +45,28 @@ const align = (F, R) => { const ef = env(F, 480), er = env(R, 480); let best = 0
   await settings({ 'coding-misk-export-format': 'wav', 'coding-misk-export-speed': 'fast' });
   await page.reload(); await sleep(3500);
   await tapRender(page);
+  // the export gear (export-gear-playlist D1): after the display on every export row, it opens Settings → Video and
+  // export at the card the display names (Audio for AUDIO, Video for VIDEO)
+  {
+    const shown = sel => page.evaluate(sel => { const el = document.querySelector(sel); return !!el && !el.closest('[hidden]') && el.getBoundingClientRect().height > 0; }, sel);
+    const gearAt = async (name, open, gear, card) => {
+      await open(); await page.click(gear); await sleep(900);
+      check(await shown(card), `the export gear of ${name} opens ${card}`);
+      check(await page.evaluate(g => { const b = document.querySelector(g); return !!b && !!b.closest('.out-combo') && !!b.querySelector('svg'); }, gear), `${name}: the gear sits in the export row, with the drawn icon`);
+    };
+    const compose = async () => { await page.click('[data-mode="lab"]'); await page.click('[data-tab="componi"]:visible'); await sleep(400); };
+    const songs = async () => { await page.click('[data-mode="ascolta"]'); await page.click('[data-tab="brani"]'); await sleep(500); };
+    const radio = async () => { await page.click('[data-mode="ascolta"]'); await page.click('[data-tab="radio"]'); await sleep(400); };
+    await gearAt('Compose', compose, '#tr-out-wrap [data-export-gear]', '#set-audio');
+    await gearAt('a Songs card', songs, `#songs [data-song-id="${SONGS[0]}"] [data-export-gear]`, '#set-audio');
+    await gearAt('the Radio', radio, '#radio-video-set', '#set-audio');
+    await compose(); await page.click('#tr-out [data-out-kind]'); await sleep(200);
+    await gearAt('Compose with VIDEO', async () => {}, '#tr-out-wrap [data-export-gear]', '#set-video');
+    await compose(); await page.click('#tr-out [data-out-kind]'); await sleep(200);
+    check(/AUDIO/.test(await page.textContent('#tr-out [data-out-lcd]')), 'the display back to AUDIO');
+    // (Decode's row comes from the same outCombo as the Songs cards, once a file is loaded)
+    if (process.argv.includes('--gear')) { check(!errors.length, 'no page errors', errors.slice(0, 3).join(' | ')); await browser.close(); console.log(failed ? `${failed} check(s) failed` : 'all passed'); process.exit(failed ? 1 : 0); }
+  }
   await page.click('[data-mode="ascolta"]'); await page.click('[data-tab="brani"]'); await sleep(500);
   const save = async (d, name) => { const f = path.join(TMP, name || d.suggestedFilename()); await d.saveAs(f); return f; };
   const job = () => page.evaluate(() => globalThis.codingMiskExport.job);
@@ -144,10 +167,10 @@ const align = (F, R) => { const ef = env(F, 480), er = env(R, 480); let best = 0
   // a radio session saved in a playlist (2 songs) exports as one file with its timeline
   await settings({ 'coding-misk-export-format': 'wav', 'coding-misk-export-speed': 'fast' });
   await page.click('[data-tab="radio"]'); await sleep(300);
-  await page.fill('#radio-seed', 'export-check'); await page.click('#radio-start'); await sleep(2000);
+  await page.fill('#radio-seed', 'export-check'); await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(2000);
   await page.click('#radio-pl'); await sleep(200);
   await page.selectOption('.radio-pl-menu select', ''); await page.click('.radio-pl-menu [data-pl-ok]'); await sleep(300);
-  await page.click('#radio-start'); await sleep(300);
+  await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(300);
   const sid = await page.evaluate(() => { const d = JSON.parse(localStorage.getItem('coding-misk-playlists')), id = Object.keys(d.sessions)[0]; d.sessions[id].count = 2; localStorage.setItem('coding-misk-playlists', JSON.stringify(d)); return id; });
   await page.reload(); await sleep(3500);
   await page.click('[data-mode="ascolta"]'); await page.click('[data-tab="playlist"]'); await sleep(400);
@@ -171,10 +194,10 @@ const align = (F, R) => { const ef = env(F, 480), er = env(R, 480); let best = 0
     await settings({ 'coding-misk-export-format': 'wav', 'coding-misk-export-speed': 'fast' });
     await page.click('[data-tab="radio"]'); await sleep(300);
     await page.selectOption('#radio-transition', 'mix'); await page.selectOption('#radio-profile', 'switch');
-    await page.fill('#radio-seed', 'export-coder'); await page.click('#radio-start'); await sleep(3000);
+    await page.fill('#radio-seed', 'export-coder'); await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(3000);
     await page.click('#radio-pl'); await sleep(200);
     await page.selectOption('.radio-pl-menu select', ''); await page.click('.radio-pl-menu [data-pl-ok]'); await sleep(300);
-    await page.click('#radio-start'); await sleep(300);
+    await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(300);
     await page.selectOption('#radio-profile', 'artist'); await page.selectOption('#radio-transition', 'artist'); await sleep(200);
     const cid = await page.evaluate(() => { const d = JSON.parse(localStorage.getItem('coding-misk-playlists')), id = Object.keys(d.sessions).find(k => d.sessions[k].recipe.seed === 'export-coder'); d.sessions[id].count = 2; localStorage.setItem('coding-misk-playlists', JSON.stringify(d)); return id; });
     await page.reload(); await sleep(3500);
@@ -212,7 +235,7 @@ const align = (F, R) => { const ef = env(F, 480), er = env(R, 480); let best = 0
   // the radio: next 2 songs, then 5 minutes, each with audio, timeline, track list and recipe
   await settings({ 'coding-misk-export-format': 'flac', 'coding-misk-export-speed': 'fast' });
   await page.click('[data-tab="radio"]'); await sleep(300);
-  await page.fill('#radio-seed', 'radio-export-check').catch(() => {}); await page.click('#radio-start'); await sleep(2500);
+  await page.fill('#radio-seed', 'radio-export-check').catch(() => {}); await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(2500);
   for (const [kind, fill] of [['songs', ['n', '2']], ['minutes', ['minutes', '5']]]) {
     await page.click('#radio-export'); await sleep(200);
     await page.check(`.radio-export-menu input[value="${kind}"]`); await page.fill(`.radio-export-menu [data-rx="${fill[0]}"]`, fill[1]);
@@ -253,7 +276,7 @@ const align = (F, R) => { const ef = env(F, 480), er = env(R, 480); let best = 0
     while (Date.now() - tc0 < 400000 && await job()) await sleep(500); await sleep(1500);
     check(downloads.slice(nc).some(d => /\.wav$/.test(d.suggestedFilename())), 'radio export with the compilation on'); }
   await page.click('#radio-comp'); await sleep(100); await page.click('#radio-comp'); await sleep(100);
-  await page.click('#radio-start'); await sleep(300);
+  await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(300);
   await page.click('[data-tab="brani"]'); await sleep(400);
 
   // cancel: a tap on Export while it renders

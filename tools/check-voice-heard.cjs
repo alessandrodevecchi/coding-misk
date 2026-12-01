@@ -12,6 +12,7 @@
 // Needs the voice samples in public/samples/say_* and the dev server's voice helper (macOS say and ffmpeg).
 // Usage: PLAYWRIGHT_CORE=... [PORT=5173] node tools/check-voice-heard.cjs [--bars 8] [--seed fx1-a]
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+const { follow } = require('./radio-view.cjs');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i >= 0 ? process.argv[i + 1] : d; };
 const BARS = +arg('--bars', 8), SEED = arg('--seed', 'fx1-a');
@@ -43,7 +44,7 @@ const slug = t => t.replace(/[“”]/g, '').normalize('NFD').replace(/[̀-ͯ]/g
       return st.call(this, when, ...a);
     };
   });
-  const page = await ctx.newPage();
+  const page = follow(await ctx.newPage());
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   // the sound guard's stand-ins of a voice bank (#82: "[sounds] say_en_kathy 324 is broken, playing 325")
@@ -61,7 +62,7 @@ const slug = t => t.replace(/[“”]/g, '').normalize('NFD').replace(/[̀-ͯ]/g
   }
   const helper = await page.evaluate(() => fetch('/voice/status').then(r => r.ok).catch(() => false));
   await page.click('[data-mode="ascolta"]'); await page.click('[data-tab="radio"]'); await sleep(300);
-  await page.fill('#radio-seed', SEED); await page.click('#radio-start');
+  await page.fill('#radio-seed', SEED); await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start')));
   await page.evaluate(() => {
     const sch = () => document.querySelector('strudel-editor').editor.repl.scheduler;
     window.__rel = () => { const r = globalThis.codingMiskRadio.state, it = r.stream[r.onAir]; return sch().now() - it.start; };
@@ -167,7 +168,7 @@ const slug = t => t.replace(/[“”]/g, '').normalize('NFD').replace(/[̀-ͯ]/g
   // (the samples this run made, deleted again)
   if (made.length) await fetch(`${base}/voice/delete`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ files: made, protect: [] }) }).catch(() => {});
   check(!errors.length, 'no page errors', errors.slice(0, 2).join(' | '));
-  await page.click('#radio-start').catch(() => {});
+  await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))).catch(() => {});
   await browser.close();
   if (failed) { console.log(`\n${failed} failed`); process.exit(1); }
   console.log('\nall passed');

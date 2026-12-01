@@ -19,6 +19,7 @@
 // Fast export against real time, loudness: tools/check-export.cjs example-pump example-sweep example-gate.
 // Usage: PLAYWRIGHT_CORE=... PORT=5173 node tools/check-modulation.cjs [--json out] [--no-export]   (dev server on PORT)
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+const { follow } = require('./radio-view.cjs'); // Compose's views (layouts-and-navigation D13)
 const fs = require('node:fs');
 const PORT = process.env.PORT || 5173;
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
@@ -31,6 +32,7 @@ const r3 = x => Math.round(x * 1000) / 1000;
   const { compileSong } = await import('../src/song/compile.js');
   const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--autoplay-policy=no-user-gesture-required'] });
   const page = await (await browser.newContext({ viewport: { width: 1200, height: 800 }, acceptDownloads: true })).newPage();
+  follow(page);
   const errors = [];
   page.on('console', m => { const t = m.text(); if (/error/i.test(t) && /superdough|duck|modulat|connect/i.test(t)) errors.push(t); });
   page.on('pageerror', e => errors.push(String(e)));

@@ -6,6 +6,8 @@
 // key, Italian, 400 px without horizontal scroll, no evaluation error.
 // Usage: PLAYWRIGHT_CORE=... [PORT=5173] node tools/check-track-card.cjs [shots-dir] [--profile classic|switch|crescendo]
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+const { follow } = require('./radio-view.cjs');
+const { pickLang } = require('./ui-menu.cjs');
 const fs = require('node:fs'), path = require('node:path');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let failed = 0;
@@ -19,7 +21,7 @@ const shot = async (page, name) => { if (shots) await page.screenshot({ path: pa
 (async () => {
   const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--autoplay-policy=no-user-gesture-required'] });
   const ctx = await browser.newContext({ viewport: { width: 1300, height: 1300 } });
-  const page = await ctx.newPage();
+  const page = follow(await ctx.newPage());
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   const base = `http://localhost:${process.env.PORT || 5173}/`;
@@ -37,7 +39,7 @@ const shot = async (page, name) => { if (shots) await page.screenshot({ path: pa
   await page.reload(); await sleep(3500);
   await page.click('[data-mode="ascolta"]'); await page.click('[data-tab="radio"]'); await sleep(300);
   await page.fill('#radio-seed', 'card-check');
-  await page.click('#radio-start');
+  await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start')));
   const up = await until(() => page.evaluate(() => { const s = globalThis.codingMiskRadio.steering; return !!(s && s.plan && document.querySelector('#radio-steer .steer-mixer')); }), 30000);
   check(up, 'the radio is on air with its console', errors.slice(0, 2).join(' | '));
   await sleep(1500);
@@ -54,7 +56,7 @@ const shot = async (page, name) => { if (shots) await page.screenshot({ path: pa
   // ---------- the console's order ----------
   const order = await page.evaluate(() => {
     const box = document.querySelector('#radio-steer'), kids = [...box.children];
-    return { sp: kids.findIndex(x => x.matches('.sp-slot, .sp') || x.querySelector('.sp')), mixer: kids.findIndex(x => x.matches('.steer-mixer')), hidden: !!box.querySelector('.sp.hidden'), instrument: !!box.querySelector('[data-cmd="instrument"]'), note: !!box.querySelector('[data-mix-inst]') };
+    return { sp: kids.findIndex(x => x.matches('.sp-slot, .sp') || x.querySelector('.sp')), mixer: kids.findIndex(x => x.matches('.mix-box, .steer-mixer')), hidden: !!box.querySelector('.sp.hidden'), instrument: !!box.querySelector('[data-cmd="instrument"]'), note: !!box.querySelector('[data-mix-inst]') };
   });
   check(order.sp > order.mixer && order.mixer >= 0, 'the saved patterns panel follows the Mixer', JSON.stringify(order));
   check(order.hidden, 'the saved patterns panel is hidden by default');
@@ -74,13 +76,34 @@ const shot = async (page, name) => { if (shots) await page.screenshot({ path: pa
   const other = await page.evaluate(id => [...document.querySelectorAll('#radio-steer [data-card]')].map(b => b.dataset.card).find(x => x !== id), id);
   await page.click(`#radio-steer [data-card="${id}"]`); await sleep(200);
   check(await page.evaluate(id => !!document.querySelector(`#radio-steer .track-card[data-card-track="${id}"]`) && document.querySelector(`#radio-steer [data-card="${id}"]`).getAttribute('aria-expanded') === 'true', id), 'the name opens the track card under its row');
+  // (mixer-views: the strip by default, several cards at once below the whole strip in channel order, each with its
+  // header, marker and ✕; open and close redraw the Mixer only, never the console's groups)
+  const view = () => page.evaluate(() => { const m = document.querySelector('#radio-steer .steer-mixer'); return m && m.dataset.view; });
+  check(await view() === 'strip', 'the Mixer is a strip by default', await view());
+  check(await page.evaluate(id => { const c = document.querySelector(`#radio-steer .track-card[data-card-track="${id}"]`), s = document.querySelector('#radio-steer .mix-strip'), row = document.querySelector(`#radio-steer [data-card="${id}"]`).closest('.mix-row'); return !!c && !!s && !s.contains(c) && row.classList.contains('open') && !!row.querySelector('[data-card-go]') && new RegExp(`^CH ${row.dataset.ch}$`).test(c.querySelector('.tc-ch').textContent); }, id), 'the card is below the whole strip, with «CH n · name», the channel lit and marked');
   if (other) {
+    await page.evaluate(() => { document.querySelector('#radio-steer .steer-console').__mark = 1; });
     await page.click(`#radio-steer [data-card="${other}"]`); await sleep(200);
-    check(await page.evaluate(([a, b]) => document.querySelectorAll('#radio-steer .track-card').length === 1 && !!document.querySelector(`#radio-steer .track-card[data-card-track="${b}"]`), [id, other]), 'one card at a time');
+    const two = await page.evaluate(([a, b]) => {
+      const cards = [...document.querySelectorAll('#radio-steer .track-card')].map(c => c.dataset.cardTrack), chs = [...document.querySelectorAll('#radio-steer .mix-row')].map(r => (r.querySelector('[data-card]') || {}).dataset?.card);
+      const strip = document.querySelector('#radio-steer .mix-strip'), below = [...document.querySelectorAll('#radio-steer .mix-row')].every(r => strip.contains(r));
+      return { cards, inOrder: cards.join() === chs.filter(x => cards.includes(x)).join(), lit: document.querySelectorAll('#radio-steer .mix-row.open').length, marks: document.querySelectorAll('#radio-steer [data-card-go]').length, below, kept: document.querySelector('#radio-steer .steer-console').__mark === 1 };
+    }, [id, other]);
+    check(two.cards.length === 2 && two.inOrder && two.lit === 2 && two.marks === 2 && two.below, 'two cards open at once, in channel order, both channels lit and marked, no channel below a card', JSON.stringify(two));
+    check(two.kept, 'opening a card redraws the Mixer only (the console\'s groups keep their node)');
+    await page.click(`#radio-steer [data-card-go="${other}"]`); await sleep(400);
+    check(await page.evaluate(b => document.activeElement && document.activeElement.dataset.cardClose === b, other), 'the marker takes the focus to its card');
     await page.keyboard.press('Escape'); await sleep(200);
-    check(await page.evaluate(() => !document.querySelector('#radio-steer .track-card')), 'Escape closes the card');
-    await page.click(`#radio-steer [data-card="${id}"]`); await sleep(200);
+    check(await page.evaluate(([a, b]) => { const c = [...document.querySelectorAll('#radio-steer .track-card')].map(x => x.dataset.cardTrack); return c.length === 1 && c[0] === a && document.activeElement && document.activeElement.dataset.card === b; }, [id, other]), 'Escape closes the card it is in, the other stays, the focus on its name');
+    await page.click(`#radio-steer [data-card="${other}"]`); await sleep(200);
+    await page.click(`#radio-steer [data-card-close="${other}"]`); await sleep(200);
+    check(await page.evaluate(([a, b]) => document.querySelectorAll('#radio-steer .track-card').length === 1 && !document.querySelector(`#radio-steer .track-card[data-card-track="${b}"]`) && document.activeElement && document.activeElement.dataset.card === b && document.querySelector('#radio-steer .steer-console').__mark === 1, [id, other]), 'the header\'s ✕ closes its card, the Mixer alone redrawn');
   }
+  // the view switch: rows, the card under its row, remembered after a reload is checked by reading the stored choice
+  await page.click('#radio-steer #mix-view'); await sleep(200);
+  check(await view() === 'rows' && await page.evaluate(id => { const c = document.querySelector(`#radio-steer .track-card[data-card-track="${id}"]`), r = document.querySelector(`#radio-steer [data-card="${id}"]`).closest('.mix-row'); return !!c && r.nextElementSibling === c && !c.querySelector('.tc-head') && localStorage.getItem('coding-misk-radio-mixer-view') === '"rows"'; }, id), 'the switch shows rows, the card under its row, the choice stored');
+  await page.click('#radio-steer #mix-view'); await sleep(200);
+  check(await view() === 'strip', 'the switch goes back to the strip');
   check(await page.evaluate(() => !document.querySelector('#radio-steer .track-card [data-card-pv]') && !!document.querySelector('#radio-steer .track-card [data-card-roll]')), 'the card shows the Sound and Pattern rows, no Movement row');
   await shot(page, '02-card-open');
 
@@ -179,7 +202,7 @@ const shot = async (page, name) => { if (shots) await page.screenshot({ path: pa
   check(await page.evaluate(() => !document.querySelector('#radio-steer .sp.hidden')), 'P shows the saved patterns panel');
   await shot(page, '06-saved-below-mixer');
   await page.evaluate(() => { localStorage.setItem('coding-misk-lang', 'it'); });
-  await page.evaluate(() => { const b = document.querySelector('[data-lang="it"]') || document.querySelector('#lang-it'); if (b) b.click(); });
+  await pickLang(page, 'it');
   await sleep(500);
   for (const lang of ['it', 'en']) {
     await page.evaluate(l => { const set = globalThis.codingMiskSetLang; if (set) set(l); }, lang);

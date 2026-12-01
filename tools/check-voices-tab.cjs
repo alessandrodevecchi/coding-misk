@@ -15,6 +15,7 @@
 // Usage: PLAYWRIGHT_CORE=... [PORT=5173] node tools/check-voices-tab.cjs [shots-dir] [--grid]
 //   (dev server on PORT, default 5173, with the voice helper: macOS `say` and ffmpeg; samples in public/samples)
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+const { follow, composeView } = require('./radio-view.cjs'); // Compose's views (layouts-and-navigation D13)
 const fs = require('node:fs'), path = require('node:path');
 const PORT = process.env.PORT || 5173, URL = `http://localhost:${PORT}/`;
 const shots = process.argv[2] && !process.argv[2].startsWith('--') ? process.argv[2] : null;
@@ -77,61 +78,61 @@ const gridState = (page, sp) => page.evaluate(s => {
 async function gridChecks(page) {
   await page.setViewportSize({ width: 1300, height: 900 });
   await fresh(page, { lang: 'it' }); await openTab(page, 'voices');
-  let a = await gridState(page, 'albert');
-  check(a && !a.open && a.count === '10 su 10 consentiti' && a.clear && a.on.length === 10 && !a.reset && /In italiano parla Alice/.test(a.note), 'griglia: Albert closed by default, 10 su 10, clear on and free, no Reset, the note on Alice', JSON.stringify(a));
-  await openGrid(page, 'albert'); await tap(page, chip('albert', 'robot')); await sleep(300);
-  a = await gridState(page, 'albert');
-  check(a.open && !a.on.includes('robot') && a.changed.join() === 'robot' && a.reset && a.count === '9 su 10 consentiti', 'griglia: Robot off on Albert, marked, Reset shown, 9 su 10, the grid stays open', JSON.stringify(a));
-  check(JSON.stringify(await stored(page)) === JSON.stringify({ format: 1, en: { albert: ['clear', 'radio', 'distant', 'deep', 'bright', 'cathedral', 'echo', 'dirty', 'slow'] } }), 'griglia: only Albert stored, a full list in en', JSON.stringify(await stored(page)));
-  await tap(page, chip('albert', 'clear')); await sleep(300);
-  a = await gridState(page, 'albert');
-  check(!a.on.includes('clear') && a.noClear && a.count === '8 su 10 consentiti' && !(await stored(page)).en.albert.includes('clear'), 'griglia: clear can be turned off, with the always-an-effect note', JSON.stringify(a));
-  await tap(page, chip('albert', 'clear')); await sleep(300);
-  a = await gridState(page, 'albert');
-  check(a.on.includes('clear') && !a.noClear && a.count === '9 su 10 consentiti', 'griglia: clear on again', JSON.stringify(a));
-  await openGrid(page, 'kathy'); await tap(page, chip('kathy', 'echo')); await sleep(300);
-  // the bench follows the effective table (2.3): Kathy in English with echo off
+  let a = await gridState(page, 'fred');
+  check(a && !a.open && a.count === '8 su 10 consentiti' && a.clear && a.on.length === 8 && !a.on.includes('bright') && !a.on.includes('cathedral') && !a.reset && /In italiano parla Alice/.test(a.note), 'griglia: Fred closed by default, 8 su 10 (bright and cathedral off, voices-pick), clear on and free, no Reset, the note on Alice', JSON.stringify(a));
+  await openGrid(page, 'fred'); await tap(page, chip('fred', 'robot')); await sleep(300);
+  a = await gridState(page, 'fred');
+  check(a.open && !a.on.includes('robot') && a.changed.join() === 'robot' && a.reset && a.count === '7 su 10 consentiti', 'griglia: Robot off on Fred, marked, Reset shown, 7 su 10, the grid stays open', JSON.stringify(a));
+  check(JSON.stringify(await stored(page)) === JSON.stringify({ format: 1, en: { fred: ['clear', 'radio', 'distant', 'deep', 'echo', 'dirty', 'slow'] } }), 'griglia: only Fred stored, a full list in en', JSON.stringify(await stored(page)));
+  await tap(page, chip('fred', 'clear')); await sleep(300);
+  a = await gridState(page, 'fred');
+  check(!a.on.includes('clear') && a.noClear && a.count === '6 su 10 consentiti' && !(await stored(page)).en.fred.includes('clear'), 'griglia: clear can be turned off, with the always-an-effect note', JSON.stringify(a));
+  await tap(page, chip('fred', 'clear')); await sleep(300);
+  a = await gridState(page, 'fred');
+  check(a.on.includes('clear') && !a.noClear && a.count === '7 su 10 consentiti', 'griglia: clear on again', JSON.stringify(a));
+  await openGrid(page, 'rocko'); await tap(page, chip('rocko', 'echo')); await sleep(300);
+  // the bench follows the effective table (2.3): Rocko in English with echo off
   await page.evaluate(() => localStorage.setItem('coding-misk-lang', 'en')); await page.reload(); await sleep(2500); await openTab(page, 'voices');
-  await page.selectOption('[data-vt-bench="speaker"]', 'kathy'); await page.selectOption('[data-vt-bench="style"]', 'echo'); await sleep(150);
+  await page.selectOption('[data-vt-bench="speaker"]', 'rocko'); await page.selectOption('[data-vt-bench="style"]', 'echo'); await sleep(150);
   const bench = await page.$eval('[data-vt-bench-status]', el => el.textContent);
-  check(bench === 'Not in the allowed set for Kathy (still playable)', 'bench: follows the override after a reload (Kathy, echo off)', bench);
-  let k = await gridState(page, 'kathy');
-  check(k && !k.on.includes('echo') && k.count === '9 of 10 allowed' && /In Italian Alice speaks for this voice/.test(k.note), 'grid in English: the toggle survives a reload, "9 of 10 allowed", the note', JSON.stringify(k));
-  check(await page.$eval(`${card('kathy')} summary .lbl`, el => el.textContent) === 'Draw styles', 'grid in English: "Draw styles"');
+  check(bench === 'Not in the allowed set for Rocko (still playable)', 'bench: follows the override after a reload (Rocko, echo off)', bench);
+  let k = await gridState(page, 'rocko');
+  check(k && !k.on.includes('echo') && k.count === '9 of 10 allowed' && !/Alice speaks for this voice/.test(k.note), 'grid in English: the toggle survives a reload, "9 of 10 allowed", no note on Alice (Rocko speaks Italian, voices-pick)', JSON.stringify(k));
+  check(await page.$eval(`${card('rocko')} summary .lbl`, el => el.textContent) === 'Draw styles', 'grid in English: "Draw styles"');
   await page.evaluate(() => localStorage.setItem('coding-misk-lang', 'it')); await page.reload(); await sleep(2500); await openTab(page, 'voices');
-  // the default voice's card edits en.default and it.default; a style off there is off for Albert through Alice
+  // the default voice's card edits en.default and it.default; a style off there is off for Fred through Alice
   await openGrid(page, ''); await tap(page, chip('', 'deep')); await sleep(300);
   const st = await stored(page), d = await gridState(page, '');
   check(st.en.default && st.it.default && !st.en.default.includes('deep') && !st.it.default.includes('deep') && /Cambia Samantha \(inglese\) e Alice \(italiano\)/.test(d.note), 'griglia: the default voice card edits en.default and it.default', JSON.stringify({ st, note: d.note }));
-  await openGrid(page, 'albert'); a = await gridState(page, 'albert');
-  check(a.on.includes('deep') && a.limited.join() === 'deep' && /Spenti dalla lista di Alice: Profonda|Spenti dalla lista di Alice: /.test(a.lim), 'griglia: Deep still on for Albert, marked limited by Alice', JSON.stringify(a));
+  await openGrid(page, 'fred'); a = await gridState(page, 'fred');
+  check(a.on.includes('deep') && a.limited.join() === 'deep' && /Spenti dalla lista di Alice: Profonda|Spenti dalla lista di Alice: /.test(a.lim), 'griglia: Deep still on for Fred, marked limited by Alice', JSON.stringify(a));
   await page.selectOption('[data-vt-bench="speaker"]', ''); await page.selectOption('[data-vt-bench="style"]', 'deep'); await sleep(150);
   check(/Non tra gli stili consentiti per Alice/.test(await page.$eval('[data-vt-bench-status]', el => el.textContent)), 'banco: Alice with deep off');
   // Reset clears only that voice
-  await tap(page, `${card('albert')} [data-vt-cs-reset]`); await sleep(300);
-  const after = await stored(page); a = await gridState(page, 'albert');
-  check(!after.en.albert && after.en.kathy && after.en.default && !a.reset && a.changed.length === 0 && a.on.length === 10, 'griglia: Reset clears Albert only (Kathy and the default voice kept)', JSON.stringify(after));
+  await tap(page, `${card('fred')} [data-vt-cs-reset]`); await sleep(300);
+  const after = await stored(page); a = await gridState(page, 'fred');
+  check(!after.en.fred && after.en.rocko && after.en.default && !a.reset && a.changed.length === 0 && a.on.length === 8, 'griglia: Reset clears Fred only (Rocko and the default voice kept)', JSON.stringify(after));
   check(/predefiniti/.test(await toastText(page)), 'griglia: the reset toast', await toastText(page));
-  if (shots) { await openGrid(page, 'kathy'); await page.$eval(card('albert'), el => el.scrollIntoView()); await sleep(200); }
+  if (shots) { await openGrid(page, 'rocko'); await page.$eval(card('fred'), el => el.scrollIntoView()); await sleep(200); }
   // pictures: a card with its grid open and an override, neon, hardware and light, desktop and 400 px
   for (const [ui, w] of [['neon', 1300], ['hw', 1300], ['light', 1300], ['neon', 400], ['hw', 400], ['light', 400]]) {
     await page.setViewportSize({ width: w, height: 900 });
     await page.evaluate(u => { localStorage.setItem('coding-misk-ui', JSON.stringify(u)); localStorage.setItem('coding-misk-ui-follow', 'false'); }, ui);
     await page.reload(); await sleep(2500); await openTab(page, 'voices');
-    await openGrid(page, 'kathy'); await openGrid(page, 'albert'); await sleep(200);
+    await openGrid(page, 'rocko'); await openGrid(page, 'fred'); await sleep(200);
     check(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), `griglia ${ui} ${w} px: no sideways scroll`);
-    if (shots) { await page.$eval(card('kathy'), el => el.scrollIntoView({ block: 'center' })); await sleep(150); await shot(page, `combos-grid-${ui}-${w}`, card('kathy')); await shot(page, `combos-grid-albert-${ui}-${w}`, card('albert')); }
+    if (shots) { await page.$eval(card('rocko'), el => el.scrollIntoView({ block: 'center' })); await sleep(150); await shot(page, `combos-grid-${ui}-${w}`, card('rocko')); await shot(page, `combos-grid-fred-${ui}-${w}`, card('fred')); }
   }
   await page.setViewportSize({ width: 1300, height: 900 });
   // a corrupt stored value: the committed table, no page error
-  await page.evaluate(k => localStorage.setItem(k, '{"format":1,"en":{"kathy":["bogus"'), KEY); await page.reload(); await sleep(2500); await openTab(page, 'voices');
-  k = await gridState(page, 'kathy');
+  await page.evaluate(k => localStorage.setItem(k, '{"format":1,"en":{"rocko":["bogus"'), KEY); await page.reload(); await sleep(2500); await openTab(page, 'voices');
+  k = await gridState(page, 'rocko');
   check(k && k.on.length === 10 && !k.reset, 'griglia: a corrupt stored value gives the committed table', JSON.stringify(k));
-  await page.evaluate(k => localStorage.setItem(k, JSON.stringify({ format: 1, en: { kathy: ['bogus', 'radio'] } })), KEY); await page.reload(); await sleep(2500); await openTab(page, 'voices');
-  k = await gridState(page, 'kathy');
+  await page.evaluate(k => localStorage.setItem(k, JSON.stringify({ format: 1, en: { rocko: ['bogus', 'radio'] } })), KEY); await page.reload(); await sleep(2500); await openTab(page, 'voices');
+  k = await gridState(page, 'rocko');
   check(k && k.on.join() === 'radio' && k.locked.join() === 'radio' && k.noClear, 'griglia: an unknown id is ignored, the rest used; the last style on is locked', JSON.stringify(k));
-  await openGrid(page, 'kathy'); await tap(page, chip('kathy', 'radio')); await sleep(200);
-  check((await gridState(page, 'kathy')).on.join() === 'radio', 'griglia: the last style on cannot be turned off');
+  await openGrid(page, 'rocko'); await tap(page, chip('rocko', 'radio')); await sleep(200);
+  check((await gridState(page, 'rocko')).on.join() === 'radio', 'griglia: the last style on cannot be turned off');
   // on air: the note that a change applies from the next session
   await radioOn(page, 'griglia-1');
   await openTab(page, 'voices'); await openGrid(page, 'fred');
@@ -143,6 +144,7 @@ async function gridChecks(page) {
 (async () => {
   const browser = await launch();
   const page = await browser.newPage({ viewport: { width: 1300, height: 900 } });
+  follow(page);
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   if (GRID_ONLY) { await gridChecks(page); check(!errors.length, 'no page errors', errors.slice(0, 3).join(' | ')); await browser.close(); console.log(failed ? `\n${failed} failed` : '\nall passed'); process.exit(failed ? 1 : 0); }
@@ -194,6 +196,8 @@ async function gridChecks(page) {
   await fresh(page);
   await tap(page, '[data-tab="componi"]'); await sleep(300);
   await page.selectOption('#track-pick', 'prova-voce-notte'); await sleep(1500);
+  // the phrase list lives in Compose's Voices view, kept open for the whole block (follow() opens it for one call only)
+  await composeView(page, 'voices'); await sleep(300);
   await page.evaluate(() => document.querySelectorAll('#live-voices details[data-vfold="compose-spoken-phrases"]').forEach(d => { d.open = true; }));
   await sleep(300);
   const input = await page.$('#live-vinst [data-pl-text]');
@@ -326,30 +330,30 @@ async function gridChecks(page) {
   both = (await items(page)).filter(p => p.text === 'ecco il basso');
   check(both.length === 2 && both.some(p => p.kind === 'explain' && p.tag === 'bass' && p.uses === 2) && both.some(p => p.kind === 'poetic' && p.uses === 3), 'Annulla: the two phrases back as they were', JSON.stringify(both));
   // widen again, to Tutte le voci with an English translation, and delete it with the files of two speakers (the
-  // speakers speak English only, real-voices: the speaker's file is the English line's, in say_en_kathy)
+  // speakers speak English only, real-voices: the speaker's file is the English line's, in say_en_fred)
   await tap(page, `[data-ph-edit="${ex.id}"]`); await sleep(200);
   await page.selectOption('[data-ph-f="kind"]', 'voice+explain+poetic'); await sleep(150);
   await page.fill('[data-ph-f="alt"]', 'here comes the bass check'); await sleep(100);
   await tap(page, '[data-ph-save]'); await sleep(400);
-  const own = path.join(SAMPLES, 'say_it', 'ecco_il_basso.wav'), kathy = path.join(SAMPLES, 'say_en_kathy', 'here_comes_the_bass_check.wav'), enFile = path.join(SAMPLES, 'say_en', 'here_comes_the_bass_check.wav');
+  const own = path.join(SAMPLES, 'say_it', 'ecco_il_basso.wav'), fred = path.join(SAMPLES, 'say_en_fred', 'here_comes_the_bass_check.wav'), enFile = path.join(SAMPLES, 'say_en', 'here_comes_the_bass_check.wav');
   const madeBass = await until(() => fs.existsSync(own), 15000);
-  if (madeBass && !fs.existsSync(kathy)) { fs.mkdirSync(path.dirname(kathy), { recursive: true }); fs.copyFileSync(own, kathy); }
+  if (madeBass && !fs.existsSync(fred)) { fs.mkdirSync(path.dirname(fred), { recursive: true }); fs.copyFileSync(own, fred); }
   await tap(page, `[data-ph-del="${ex.id}"]`); await sleep(1500);
   const askTwo = await page.textContent('.ph-confirm'), nTwo = +((/(\d+) file/.exec(askTwo) || [])[1] || 0);
   // (the default voice's English sample may still be on its way: 2 or 3 files)
-  check(madeBass && nTwo >= 2 && nTwo <= 3, 'a phrase of all three said by two speakers: the confirmation counts the default voice\'s file and Kathy\'s (spec: delete)', askTwo.trim().slice(0, 90));
+  check(madeBass && nTwo >= 2 && nTwo <= 3, 'a phrase of all three said by two speakers: the confirmation counts the default voice\'s file and Fred\'s (spec: delete)', askTwo.trim().slice(0, 90));
   await tap(page, '[data-ph-confirm-yes]');
-  const gone = await until(() => !fs.existsSync(own) && !fs.existsSync(kathy), 6000);
-  check(gone, 'both files deleted', [own, kathy].filter(f => fs.existsSync(f)).map(f => path.relative(SAMPLES, f)).join());
-  for (const f of [own, kathy, enFile]) try { fs.unlinkSync(f); } catch (e) { /* gone */ }
+  const gone = await until(() => !fs.existsSync(own) && !fs.existsSync(fred), 6000);
+  check(gone, 'both files deleted', [own, fred].filter(f => fs.existsSync(f)).map(f => path.relative(SAMPLES, f)).join());
+  for (const f of [own, fred, enFile]) try { fs.unlinkSync(f); } catch (e) { /* gone */ }
 
   // ---------- 4. voices and the test bench ----------
   await tap(page, '[data-vt-sub="voices"]'); await sleep(2500);
   const cards = await page.$$eval('.vt-speaker', c => c.length);
-  check(cards === 5, 'Voci e suoni: the default voice and four speakers', String(cards));
+  check(cards === 4, 'Voci e suoni: the default voice and three speakers (Fred, Rocko, Siri 4)', String(cards));
   // (real-voices: an English-only speaker's Italian row says Alice speaks instead, never "not installed")
-  { const k = await page.$eval('.vt-speaker[data-vt-speaker="kathy"]', el => el.textContent.replace(/\s+/g, ' '));
-    check(/non parla italiano: parla Alice al suo posto/.test(k) && !/non installata/.test(k) && /Kathy/.test(k), 'Voci e suoni: Kathy in Italian, Alice speaks instead, no "not installed"', k.slice(0, 160)); }
+  { const k = await page.$eval('.vt-speaker[data-vt-speaker="fred"]', el => el.textContent.replace(/\s+/g, ' '));
+    check(/non parla italiano: parla Alice al suo posto/.test(k) && !/non installata/.test(k) && /Fred/.test(k), 'Voci e suoni: Fred in Italian, Alice speaks instead, no "not installed"', k.slice(0, 160)); }
   await page.fill('[data-vt-bench="text"]', 'prova del banco notturno'); await tap(page, '[data-vt-bench-hear]'); await sleep(2500);
   const ledger = (() => { try { return JSON.parse(fs.readFileSync(path.join(SAMPLES, 'say_temp.json'), 'utf8')); } catch (e) { return {}; } })();
   check(!!ledger['say_it/prova_del_banco_notturno.wav'], 'the test bench line is a temporary sample', Object.keys(ledger).join());
@@ -357,8 +361,8 @@ async function gridChecks(page) {
   const status = () => page.$eval('[data-vt-bench-status]', el => el.textContent);
   check(/Abbinamento consentito per Alice/.test(await status()), 'banco: the shipped file allows the pair', await status());
   await setCombos(page, { format: 1, it: { default: ['clear', 'radio'] } });
-  await page.selectOption('[data-vt-bench="speaker"]', 'albert'); await page.selectOption('[data-vt-bench="style"]', 'robot'); await sleep(150);
-  check(/Non tra gli stili consentiti per Alice \(si può ascoltare lo stesso\)/.test(await status()), 'banco: Albert in Italian is Alice, robot not allowed, still playable', await status());
+  await page.selectOption('[data-vt-bench="speaker"]', 'fred'); await page.selectOption('[data-vt-bench="style"]', 'robot'); await sleep(150);
+  check(/Non tra gli stili consentiti per Alice \(si può ascoltare lo stesso\)/.test(await status()), 'banco: Fred in Italian is Alice, robot not allowed, still playable', await status());
   // (played: superdough gets the line with the robot style, whether its sample was made now or already there)
   await page.evaluate(() => { const sd = globalThis.superdough; globalThis.__heard = []; globalThis.superdough = (v, ...a) => { globalThis.__heard.push(v); return sd(v, ...a); }; globalThis.__sd = sd; });
   await page.fill('[data-vt-bench="text"]', 'il robot non è in lista'); await tap(page, '[data-vt-bench-hear]');
@@ -397,7 +401,7 @@ async function gridChecks(page) {
   await tap(page, '#stop').catch(() => {}); await sleep(300);
 
   // ---------- 6. Settings card, English, themes, 400 px ----------
-  await tap(page, '#open-settings'); await sleep(600);
+  await tap(page, '#open-settings'); await sleep(600); await page.evaluate(() => document.querySelector('[data-set-nav="voices"]').click()); await sleep(200);
   check(await page.isVisible('#set-phrases [data-ph-set-save="always"][aria-pressed="true"]') || await page.isVisible('#set-phrases'), 'Settings: the Voci e frasi card');
   await page.$eval('#set-phrases [data-ph-set-share="always"]', el => el.click()); await sleep(200);
   check(await page.evaluate(() => globalThis.codingMiskPhrases.phr.settings.share) === 'always', 'Settings: Sempre (five levels)');
@@ -419,7 +423,7 @@ async function gridChecks(page) {
       if (shots) {
         await tap(page, '[data-ph-new]'); await sleep(200); await shot(page, `editor-${sfx}`); await tap(page, '[data-ph-cancel]'); await sleep(150);
         for (const s of ['vocab', 'voices', 'samples']) { await tap(page, `[data-vt-sub="${s}"]`); await sleep(s === 'vocab' ? 300 : 2000); await shot(page, `${s}-${sfx}`); }
-        await tap(page, '#open-settings'); await sleep(500); await shot(page, `settings-${sfx}`, '#set-phrases');
+        await tap(page, '#open-settings'); await sleep(500); await page.evaluate(() => document.querySelector('[data-set-nav="voices"]').click()); await sleep(200); await shot(page, `settings-${sfx}`, '#set-phrases');
         // the Chiedi notice
         await page.evaluate(() => { globalThis.codingMiskPhrases.phr.setSettings({ save: 'ask' }); globalThis.codingMiskPhrases.phr.offer({ text: 'la notte non finisce', lang: 'it', kind: 'voice', tag: 'night', styles: [], source: 'radio' }); });
         await sleep(200);
@@ -440,15 +444,15 @@ async function gridChecks(page) {
   const en = await page.$$eval('[data-vt-sub]', b => b.map(x => x.textContent).join(','));
   check(en === 'My phrases,Built-in vocabularies,Voices and sounds,Samples', 'English section names', en);
   await openTab(page, 'voices'); await sleep(2500);
-  { const k = await page.$eval('.vt-speaker[data-vt-speaker="kathy"]', el => el.textContent.replace(/\s+/g, ' '));
-    check(/English Kathy/.test(k) && /does not speak Italian: Alice speaks instead/.test(k) && !/not installed/.test(k), 'Voices and sounds in English: Kathy\'s system voice for English, Alice speaks instead in Italian', k.slice(0, 160)); }
-  { await setCombos(page, { format: 1, en: { albert: ['clear', 'deep'] } });
+  { const k = await page.$eval('.vt-speaker[data-vt-speaker="fred"]', el => el.textContent.replace(/\s+/g, ' '));
+    check(/English Fred/.test(k) && /does not speak Italian: Alice speaks instead/.test(k) && !/not installed/.test(k), 'Voices and sounds in English: Fred\'s system voice for English, Alice speaks instead in Italian', k.slice(0, 160)); }
+  { await setCombos(page, { format: 1, en: { fred: ['clear', 'deep'] } });
     const st = () => page.$eval('[data-vt-bench-status]', el => el.textContent);
-    await page.selectOption('[data-vt-bench="speaker"]', 'albert'); await page.selectOption('[data-vt-bench="style"]', 'robot'); await sleep(150);
+    await page.selectOption('[data-vt-bench="speaker"]', 'fred'); await page.selectOption('[data-vt-bench="style"]', 'robot'); await sleep(150);
     const no = await st();
     await page.selectOption('[data-vt-bench="style"]', 'deep'); await sleep(150);
     const yes = await st();
-    check(no === 'Not in the allowed set for Albert (still playable)' && yes === 'Allowed for Albert', 'bench in English: robot not allowed for Albert, deep allowed', `${no} | ${yes}`);
+    check(no === 'Not in the allowed set for Fred (still playable)' && yes === 'Allowed for Fred', 'bench in English: robot not allowed for Fred, deep allowed', `${no} | ${yes}`);
     await setCombos(page, null); }
   await gridChecks(page);
   check(!errors.length, 'no page errors', errors.slice(0, 3).join(' | '));

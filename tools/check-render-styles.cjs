@@ -1,4 +1,4 @@
-// Browser checks of the render styles (widget-render-styles, #79): every render on Monitor, Rullo, Tramonto, Palco and
+// Browser checks of the render styles (widget-render-styles, #79; Lines, render-lines, #95): every render on Monitor, Rullo, Tramonto, Palco and
 // the "Claude" look from a made-up feed (frames saved as PNG with a shots dir, neon and hardware), the same frame alone,
 // in a sequence and drawn again (the fast video's path), the code panel of a video identical with any render, the pass
 // times against the budget of the design (D9, 1080p; the light form with the CPU slowed 4×; the native glyph Monitor
@@ -10,7 +10,7 @@ const fs = require('fs');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const args = process.argv.slice(2), SHOTS = args.find(a => !a.startsWith('--')) || null, NO_VIDEO = args.includes('--no-video'), NO_SHOTS = args.includes('--no-shots');
 const URL = `http://localhost:${process.env.PORT || 5173}/`;
-const RENDERS = ['normal', 'bit', 'crt', 'led', 'ascii', 'terminal'], LOOKS = ['monitor', 'rullo', 'tramonto', 'palco', 'claude'];
+const RENDERS = ['normal', 'bit', 'crt', 'led', 'ascii', 'terminal', 'lines'], LOOKS = ['monitor', 'rullo', 'tramonto', 'palco', 'claude'];
 // looks whose frames do not repeat even in Normal (Palco moves with the clock and random sparks: design, Risks)
 const UNREPEATABLE = ['palco'];
 let failed = 0;
@@ -95,7 +95,7 @@ const savePng = (file, url) => { if (SHOTS && url) fs.writeFileSync(`${SHOTS}/${
       if (first && render !== 'normal' && !(render === 'terminal' && (look === 'monitor' || look === 'rullo' || look === 'claude')) && !(render === 'ascii' && (look === 'monitor' || look === 'rullo'))) check(r.passes.length > 30, `${look} in ${render}: drawn as a pass`, `${r.passes.length} passes`);
     }
     // a 9:16 frame of the text interfaces
-    for (const [look, render] of [['monitor', 'terminal'], ['claude', 'terminal'], ['tramonto', 'terminal']]) {
+    for (const [look, render] of [['monitor', 'terminal'], ['claude', 'terminal'], ['tramonto', 'terminal'], ['tramonto', 'lines'], ['monitor', 'lines'], ['claude', 'lines']]) {
       const r = await synth(page, { look, render, w: 1080, h: 1920, times: [5], png: SHOTS && !NO_SHOTS ? 7.3 : null });
       savePng(`fatto-${look}-${render}-9x16-${ui}.png`, r.png);
       check(r.hashes['alone:5'] === r.hashes['again:5'], `${look} in ${render} 9:16 (${ui}): the same frame twice`);
@@ -138,7 +138,7 @@ const savePng = (file, url) => { if (SHOTS && url) fs.writeFileSync(`${SHOTS}/${
       const out = {};
       V.hold(true);
       try {
-        for (const render of ['normal', 'bit', 'ascii', 'terminal', 'crt', 'led']) {
+        for (const render of ['normal', 'bit', 'ascii', 'terminal', 'crt', 'led', 'lines']) {
           V.setTarget({ w: A.stage.w, h: A.stage.h });
           V.drawAt({ now: 1000, cyc: 4.2, look: 'tramonto', feed, render });
           vid.composeAt({ layout: 'code', q }, 4.2, 1);
@@ -149,7 +149,7 @@ const savePng = (file, url) => { if (SHOTS && url) fs.writeFileSync(`${SHOTS}/${
       return out;
     });
     const codes = new Set(Object.values(r).map(x => x.code)), stages = new Set(Object.values(r).map(x => x.stage));
-    check(codes.size === 1 && stages.size === 6, 'a video with the code layout: the code panel identical with every render, the stage area different', JSON.stringify(r));
+    check(codes.size === 1 && stages.size === 7, 'a video with the code layout: the code panel identical with every render, the stage area different', JSON.stringify(r));
     check(!errors.length, 'no page errors (code panel)', errors.join('; '));
     await page.close();
   }
@@ -164,7 +164,7 @@ const savePng = (file, url) => { if (SHOTS && url) fs.writeFileSync(`${SHOTS}/${
     for (const look of ['tramonto', 'monitor']) {
       const base = await frame(look, 'normal');
       budget[`${look}:normal`] = base;
-      for (const render of ['bit', 'crt', 'led', 'ascii', 'terminal']) {
+      for (const render of ['bit', 'crt', 'led', 'ascii', 'terminal', 'lines']) {
         if (look === 'monitor' && (render === 'ascii' || render === 'terminal')) continue;
         const f = await frame(look, render), pass = f - base, lim = render === 'crt' ? 2 : 4;
         budget[`${look}:${render}`] = pass;
@@ -181,7 +181,7 @@ const savePng = (file, url) => { if (SHOTS && url) fs.writeFileSync(`${SHOTS}/${
     // a phone: the CPU slowed 4×, the light form at a phone stage's size (1170×658)
     const cdp = await page.context().newCDPSession(page);
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
-    for (const render of ['bit', 'led', 'ascii', 'terminal']) {
+    for (const render of ['bit', 'led', 'ascii', 'terminal', 'lines']) {
       const base = median((await synth(page, { look: 'tramonto', render: 'normal', w: 1170, h: 658, seq: 2, finish: true })).times.slice(6));
       const f = median((await synth(page, { look: 'tramonto', render, w: 1170, h: 658, seq: 2, finish: true, light: 'on' })).times.slice(6));
       budget[`phone:${render}`] = f - base;
@@ -196,7 +196,7 @@ const savePng = (file, url) => { if (SHOTS && url) fs.writeFileSync(`${SHOTS}/${
   {
     const { page, errors } = await open(browser, { look: 'tramonto' });
     const opts = await page.$$eval('#renders option', os => os.map(o => `${o.value}:${o.textContent}`));
-    check(opts.length === 6 && opts[0] === 'normal:Normale' && opts.includes('terminal:Terminale') && (await page.$eval('#renders', s => s.value)) === 'normal', 'the Render menu beside the looks, Normal by default, in Italian', opts.join(' '));
+    check(opts.length === 7 && opts[0] === 'normal:Normale' && opts.includes('terminal:Terminale') && opts.at(-1) === 'lines:Linee' && (await page.$eval('#renders', s => s.value)) === 'normal', 'the Render menu beside the looks, Normal by default, in Italian', opts.join(' '));
     check((await page.$$eval('#looks option', os => os.map(o => o.textContent))).includes('Claude'), 'the "Claude" look in the menu');
     await page.locator('#track-pick').selectOption('luci-rosse'); await sleep(800);
     await page.locator('#looks').selectOption('tramonto'); await sleep(200);
@@ -205,18 +205,19 @@ const savePng = (file, url) => { if (SHOTS && url) fs.writeFileSync(`${SHOTS}/${
     const live = await page.evaluate(() => ({ passes: (globalThis.codingMiskPassTimes || []).slice(-200), light: globalThis.codingMiskVisuals.lightForm }));
     budget['live:bit'] = median(live.passes);
     check(live.passes.length > 50, `live 1-bit on Tramonto: the pass on every frame, median ${median(live.passes).toFixed(2)} ms`, `${live.passes.length} frames, light form ${live.light}`);
-    if (SHOTS && !NO_SHOTS) for (const [look, render] of [['tramonto', 'bit'], ['monitor', 'terminal'], ['claude', 'terminal'], ['rullo', 'ascii'], ['palco', 'led'], ['tramonto', 'terminal']]) {
+    if (SHOTS && !NO_SHOTS) for (const [look, render] of [['tramonto', 'bit'], ['monitor', 'terminal'], ['claude', 'terminal'], ['rullo', 'ascii'], ['palco', 'led'], ['tramonto', 'terminal'], ['palco', 'lines'], ['tramonto', 'lines']]) {
       await page.locator('#looks').selectOption(look); await page.locator('#renders').selectOption(render); await sleep(2500);
       await page.locator('#stagewrap').screenshot({ path: `${SHOTS}/fatto-live-${look}-${render}.png` });
     }
     await page.click('#play'); await sleep(300);
     // settings: the stage's render, the light form, the video's and the fragments' render
     await page.locator('#renders').selectOption('crt'); await sleep(200);
-    await page.click('#open-settings'); await sleep(800);
+    await page.click('#open-settings'); await sleep(800); await page.click('[data-set-nav="stage"]'); await sleep(200);
     const set = await page.evaluate(() => ({ render: document.querySelector('#set-render') && document.querySelector('#set-render').value, light: document.querySelector('#set-render-light') && document.querySelector('#set-render-light').value, vid: !!document.querySelector('[data-vid-opt="render"]'), frag: !!document.querySelector('[data-frag-opt="render"]') }));
     check(set.render === 'crt' && set.light === 'auto' && set.vid && set.frag, 'settings: Render (as the stage), light form automatic, a render for videos and for fragments', JSON.stringify(set));
     await page.locator('#set-render').selectOption('led'); await sleep(200);
     await page.locator('#set-render-light').selectOption('on'); await sleep(200);
+    await page.click('[data-set-nav="video"]'); await sleep(200);
     await page.locator('[data-vid-opt="render"]').selectOption('terminal'); await sleep(300);
     const stored = await page.evaluate(() => ({ r: localStorage.getItem('coding-misk-render'), l: localStorage.getItem('coding-misk-render-light'), v: JSON.parse(localStorage.getItem('coding-misk-video') || '{}').render, menu: document.querySelector('#renders').value }));
     check(stored.r === '"led"' && stored.l === '"on"' && stored.v === 'terminal' && stored.menu === 'led', 'settings saved: the stage menu follows, the light form, the video\'s render', JSON.stringify(stored));
@@ -224,6 +225,7 @@ const savePng = (file, url) => { if (SHOTS && url) fs.writeFileSync(`${SHOTS}/${
     check((await page.$eval('#renders', s => s.value)) === 'led', 'the render survives a reload');
     // denser-renders D8: the Density row after the light form, Normal not stored, Fine saved
     if (await page.$eval('#tab-impostazioni', e => e.hidden)) { await page.click('#open-settings'); await sleep(800); }
+    await page.click('[data-set-nav="stage"]'); await sleep(200);
     const den = await page.evaluate(() => { const s = document.querySelector('#set-render-density'), row = s && s.closest('.set-row'), prev = row && row.previousElementSibling; return { v: s && s.value, opts: s ? [...s.options].map(o => `${o.value}:${o.textContent}`) : [], afterLight: !!(prev && prev.querySelector('#set-render-light')), hint: row ? row.querySelector('.hint').textContent : '', tip: row ? row.querySelector('.lbl').title : '', stored: localStorage.getItem('coding-misk-render-density') }; });
     check(den.v === 'normal' && den.opts.join(' ') === 'coarse:Grossa normal:Normale fine:Fine' && den.afterLight && den.hint.length > 20 && den.tip === den.hint && den.stored === null, 'settings: Densità del render after the light form, Normale by default and not stored, a help text as hint and tooltip', JSON.stringify(den));
     await page.locator('#set-render-density').selectOption('fine'); await sleep(200);
@@ -264,7 +266,7 @@ const savePng = (file, url) => { if (SHOTS && url) fs.writeFileSync(`${SHOTS}/${
     if (SHOTS && !NO_SHOTS) { for (let k = 0; k < 20 && !(await page.evaluate(() => globalThis.codingMiskVisuals.lightForm)); k++) await sleep(500); await sleep(300); await page.locator('.hud-row').screenshot({ path: `${SHOTS}/fatto-segno-forma-leggera.png` }).catch(() => {}); }
     await page.evaluate(() => document.querySelector('#play').click());
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
-    if (SHOTS && !NO_SHOTS) { if (await page.$eval('#tab-impostazioni', e => e.hidden)) await page.click('#open-settings'); await sleep(800); await page.locator('#set-render').scrollIntoViewIfNeeded(); await page.screenshot({ path: `${SHOTS}/fatto-impostazioni-render.png` }); }
+    if (SHOTS && !NO_SHOTS) { if (await page.$eval('#tab-impostazioni', e => e.hidden)) await page.click('#open-settings'); await sleep(800); await page.click('[data-set-nav="stage"]'); await sleep(200); await page.locator('#set-render').scrollIntoViewIfNeeded(); await page.screenshot({ path: `${SHOTS}/fatto-impostazioni-render.png` }); }
     check(!errors.length, 'no page errors (menu, settings, live)', errors.join('; '));
     await page.close();
   }

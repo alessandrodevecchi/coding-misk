@@ -2,6 +2,7 @@
 // the random artist in the Artists tab (Keep, Again, Discard), random style and genre in the radio.
 // Usage: PLAYWRIGHT_CORE=... node tools/check-random.cjs [shots-dir]   (dev server on PORT, default 5173)
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+const { follow } = require('./radio-view.cjs');
 const fs = require('node:fs'), path = require('node:path');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let failed = 0;
@@ -11,7 +12,7 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
 
 (async () => {
   const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--autoplay-policy=no-user-gesture-required'] });
-  const page = await (await browser.newContext({ viewport: { width: 1300, height: 1100 } })).newPage();
+  const page = follow(await (await browser.newContext({ viewport: { width: 1300, height: 1100 } })).newPage());
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.goto(`http://localhost:${process.env.PORT || 5173}/`); await sleep(2500);
@@ -43,9 +44,9 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
   await page.click('#tab-radio [data-dice="sounds"]'); await sleep(200);
   o = await opts();
   check(typeof o.sounds === 'string' && o.sounds.length > 3, 'sounds die sets a sounds seed', o.sounds);
-  await page.click('#tab-radio #radio-start'); await sleep(2500);
+  await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(2500);
   check(await page.evaluate(() => { const r = globalThis.codingMiskRadio.state; return !!r && r.recipe.options.sounds; }), 'the radio plays with the sounds seed in its recipe');
-  await page.click('#tab-radio #radio-start'); await sleep(500);
+  await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(500);
   if (shots) await page.screenshot({ path: path.join(shots, 'radio.png') });
 
   // Artists tab

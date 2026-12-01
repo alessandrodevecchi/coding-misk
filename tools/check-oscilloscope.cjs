@@ -17,6 +17,7 @@
 // Usage: PORT=5420 PLAYWRIGHT_CORE=... node tools/check-oscilloscope.cjs [shots-dir] [--cost] [--no-video|--video-only|--panel-only]
 //   (dev server on PORT, default 5173; ffmpeg for the fragment)
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+const { pickUi, pickLang } = require('./ui-menu.cjs');
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os');
 const { execFileSync } = require('node:child_process');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -60,6 +61,8 @@ const ready = page => page.evaluate(() => !!(globalThis.codingMiskOscReady && gl
 async function settings(page, open = true) {
   const on = (await page.getAttribute('#open-settings', 'aria-pressed')) === 'true';
   if (on !== open) { await page.click('#open-settings'); await sleep(500); }
+  // the card lives in the Stage section (settings-index)
+  if (open) { await page.click('[data-set-nav="stage"]'); await sleep(200); }
 }
 
 // the smudged glass per song (oscilloscope-smudge D3, D5) and the stage panel (D8)
@@ -108,7 +111,7 @@ async function glassAndPanel(browser) {
   const after = await picture(page2);
   const stored = await page2.evaluate(k => JSON.parse(localStorage.getItem(k)).values.ambient, KEY);
   check(stored === 1 && after.mean > before.mean + 1, 'a panel slider is stored at once and the stage changes on the next frames', `stored ${stored}, mean ${before.mean.toFixed(1)} → ${after.mean.toFixed(1)} after ${t0.toFixed(0)} ms`);
-  const out = await page2.evaluate(() => { const r = document.querySelector('#osc-panel [data-osc-val="intensity"]'); r.value = '10'; r.dispatchEvent(new Event('input', { bubbles: true })); return r.nextElementSibling.textContent; });
+  const out = await page2.evaluate(() => { const r = document.querySelector('#osc-panel [data-osc-val="intensity"]'); r.value = '10'; r.dispatchEvent(new Event('input', { bubbles: true })); return r.closest('.osc-param').querySelector('output').textContent; });
   check(out === '10', 'the panel shows the slider\'s value', out);
   // the panel draws nothing into the stage canvas (videos and fragments are drawn from it): paused, open and closed alike
   await page2.click('#play'); await sleep(1200);
@@ -151,28 +154,54 @@ async function glassAndPanel(browser) {
   await page2.keyboard.press('Escape'); await sleep(300);
   if (await page2.evaluate(() => !!document.fullscreenElement)) { await page2.evaluate(() => document.exitFullscreen()); await sleep(500); }
   // Italian
-  await page2.click('[data-lang="it"]'); await sleep(600);
+  await pickLang(page2, 'it'); await sleep(600);
   await page2.click('#osc-btn'); await sleep(300);
   const it = await page2.evaluate(() => ({ btn: document.querySelector('#osc-btn span').textContent, head: document.querySelector('#osc-panel b').textContent, smudge: document.querySelector('#osc-panel [data-osc-val="smudge"]').closest('.set-row').querySelector('.lbl').textContent }));
   check(it.btn === 'Oscilloscopio' && /oscilloscopio/i.test(it.head) && it.smudge === 'Sporco', 'Italian: the button, the panel and its rows', JSON.stringify(it));
   await page2.keyboard.press('Escape');
-  await page2.click('[data-lang="en"]'); await sleep(400);
+  await pickLang(page2, 'en'); await sleep(400);
   check(!p.errors.length, 'no page errors with the panel', p.errors.join('; '));
   await p.ctx.close();
 
   // 400 px: the button is an icon, the panel a sheet inside the stage; light and hardware themes
   for (const [ui, width] of [['neon', 400], ['light', 1400], ['hw', 1400], ['light', 400]]) {
     const q = await open(browser, { 'coding-misk-look': 'oscilloscope', 'coding-misk-ui': ui, [KEY]: { overlay: 'smudged-graticule' } }, { width, height: 860 }), pg = q.page;
-    await pg.evaluate(u => { const b = document.querySelector(`[data-uitheme="${u}"]`); if (b) b.click(); }, ui); await sleep(400);
-    await pg.locator('#stagewrap').scrollIntoViewIfNeeded(); await pg.click('#osc-btn'); await sleep(300);
+    await pickUi(pg, ui); await sleep(400);
+    await pg.locator('#stagewrap').scrollIntoViewIfNeeded();
+    // (a narrow stage bar shows its controls behind "Show controls", layouts-and-navigation D4: opened first)
+    if (await pg.isVisible('#stagebar-more')) { await pg.click('#stagebar-more'); await sleep(200); }
+    await pg.click('#osc-btn'); await sleep(300);
     const r = await pg.evaluate(() => {
       const w = document.querySelector('#stagewrap').getBoundingClientRect(), p = document.querySelector('#osc-panel'), pr = p.getBoundingClientRect(), span = document.querySelector('#osc-btn span');
       const lbl = p.querySelector('.set-row .lbl'), cs = getComputedStyle(lbl), bg = getComputedStyle(p).backgroundColor;
       const tools = [...document.querySelectorAll('.hud-row > *')].filter(e => !e.hidden && e.getBoundingClientRect().width).every(e => { const b = e.getBoundingClientRect(); return b.left >= w.left - 1 && b.right <= w.right + 1; });
       return { ui: document.documentElement.dataset.ui, tools, label: getComputedStyle(span).display !== 'none', inside: pr.top >= w.top - 1 && pr.bottom <= w.bottom + 1 && pr.left >= w.left - 1 && pr.right <= w.right + 1, color: cs.color, bg, overflowX: document.documentElement.scrollWidth > innerWidth };
     });
-    const ok = r.inside && r.tools && !r.overflowX && (width <= 640 ? !r.label : r.label);
-    check(ok, `${ui} at ${width} px: the panel and every toolbar button inside the stage, ${width <= 640 ? 'the button an icon' : 'the button with its label'}, no sideways scroll`, JSON.stringify(r));
+    const ok = r.inside && r.tools && !r.overflowX && (width <= 640 ? true : r.label);
+    check(ok, `${ui} at ${width} px: the panel and every toolbar button inside the stage, ${width <= 640 ? 'the button behind "Show controls"' : 'the button with its label'}, no sideways scroll`, JSON.stringify(r));
+    // the panel follows the app theme (header-menu D3, D4): HW faders and amber keys, a light panel in LIGHT, neon as before
+    const th = await pg.evaluate(() => {
+      const p = document.querySelector('#osc-panel'), lum = c => { const m = c.match(/[\d.]+/g).map(Number); const [r, g, b] = c.startsWith('color(') ? m.slice(0, 3).map(x => x * 255) : m; return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255; };
+      const faders = [...p.querySelectorAll('.osc-param .fader')].filter(f => f.getBoundingClientRect().width > 40).length;
+      const sliders = [...p.querySelectorAll('.osc-param input[type=range]')].filter(i => i.getBoundingClientRect().width > 40).length;
+      const on = p.querySelector('[data-osc-mode][aria-pressed="true"]'), ink = getComputedStyle(p.querySelector('.set-row .lbl')).color;
+      const pr = document.createElement('i'); pr.style.color = 'var(--a1)'; document.documentElement.appendChild(pr); const accent = getComputedStyle(pr).color; pr.remove();
+      return { faders, sliders, accent, pressed: getComputedStyle(on).color, bg: lum(getComputedStyle(p).backgroundColor), ink: lum(ink) };
+    });
+    const thOk = ui === 'hw' ? th.faders === 14 && th.sliders === 0 && th.pressed === 'rgb(255, 179, 71)'
+      : ui === 'light' ? th.faders === 0 && th.sliders === 14 && th.bg > 0.85 && th.ink < 0.5
+      : th.faders === 0 && th.sliders === 14 && th.bg < 0.2;
+    check(thOk, `${ui} at ${width} px: the panel in the app theme (${ui === 'hw' ? 'faders, amber keys' : ui === 'light' ? 'light ground, dark text' : 'neon sliders, dark ground'})`, JSON.stringify(th));
+    if (ui === 'hw') {
+      // a fader drags its value and keeps the keyboard of the hidden slider
+      const f = pg.locator('#osc-panel [data-osc-val="intensity"] + .fader'); await f.scrollIntoViewIfNeeded(); const fb = await f.boundingBox();
+      await pg.mouse.click(fb.x + fb.width * 0.9, fb.y + fb.height / 2); await sleep(200);
+      const v1 = await pg.evaluate(k => JSON.parse(localStorage.getItem(k)).values.intensity, KEY);
+      await pg.keyboard.press('ArrowLeft'); await sleep(150);
+      const v2 = await pg.evaluate(k => JSON.parse(localStorage.getItem(k)).values.intensity, KEY);
+      const out = await pg.evaluate(() => document.querySelector('#osc-panel [data-osc-val="intensity"]').closest('.osc-param').querySelector('output').textContent);
+      check(v1 > 7 && v2 < v1 && out === String(v2), 'HW: a fader click sets the value, the arrow keys move it, the readout follows', `${v1} → ${v2}, shown ${out}`);
+    }
     await shot(pg, `panel-${ui}-${width}.png`);
     check(!q.errors.length, `no page errors (${ui}, ${width} px)`, q.errors.join('; '));
     await q.ctx.close();

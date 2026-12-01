@@ -7,6 +7,52 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 
 ### Added
 
+- A rack device with a recorded gesture shows a «Gesture» mark on its row, which opens its details.
+- GRAFITE / "GRAPHITE" theme, the dark ALU, as its own entry in the ☰ menu and Settings → Appearance.
+- Section help: one help icon at the end of the section navigation (Radio, Compose, Groove Lab, Settings) opens a popover with what the section does, how to use it and a link to the Guide.
+- Radio console and Program: the Voice and Voices groups fold at their head, with a one-line summary and a dot for a waiting voice command.
+- Layouts: L1 (stage on top), L2 (stage and code in a column on the right) and L3 (stage and code in a band on top), chosen in Settings → Appearance or the ☰ menu, with a stacked form under about 920 px.
+- Layouts: handles to resize the stage, the code, the column, the band and the stage and code split, by drag or arrow keys, remembered per layout.
+- Layouts: a pin that keeps the stage (L1) or the band (L3) on top while the tab scrolls, and a button that hides the stage to a strip.
+- Stage bar above the stage with its controls as labels, as icons or behind "Show controls", by its width.
+- Section navigation: one component as a side index or a row of tabs, with the setting Automatic, Always index or Always tabs and a quick-switch icon.
+- Radio: three views (Console, Program, History) under an ON AIR strip with the song's actions.
+- Decode: a strip with the file, the tempo, "Play this" and "Open in Compose"; the cards go into two or three columns on a wide tab.
+- Compose: four views (Arrangement, Growth, Voices, Song) under a strip with the song, its changed marks, Save, New song and "Play this".
+- Compose: the number of tracks playing in the chosen section beside Play from section.
+- `tools/check-layouts.cjs`, `tools/check-navigation.cjs`, `npm run check:panels` and `tools/radio-view.cjs`.
+- Settings → Appearance (hardware theme): «Spunte» / "Checks" as keys or levers, and «Tutto ambra» / "All amber" for every accent of the page in amber.
+- Decode: level B writes a held chord section with a Pump or a filter LFO whose rate, phase and depth are measured from the file, when the original's chords move that way.
+- Decode: level B writes a volume Path on the chords where a held pad fades in or out.
+- Decode: level B writes a gate over two bars on held chords that dip every two bars, and a Pump that climbs back faster when the original's dip does.
+- Player bar: the source of what plays after its title (for example «da Radio»), a link back to that tab.
+- Player bar: «Suona da qui» / "Play from this tab" puts the object of the tab in view in the bar when it is not the bar's source.
+- Compose, Decode, Playlists, Radio and Patterns: one «Suona questo» / "Play this" button that puts the tab's object in the bar; while it plays the tab shows its name and state in the bar.
+- Keyboard: a "Skip to content" link as the first Tab stop, a main region and a page heading that names the open tab.
+- Keyboard: Left, Right, Home and End move along every row of tabs and between the two modes.
+- Radio console: the Mixer shows its tracks as a strip of vertical faders or as rows, with a small switch beside its title; the choice is remembered.
+- Radio console: each Mixer channel shows its level value under or beside its fader.
+- Compose: each rack device shows as one row with its switch, name, a small live graph, its main control and drawn icons; its details hold the large graph, the other values and the code.
+- Compose: the rack remembers which devices are open per song and track, opens a device just added and has Open all and Close all.
+- Compose: a main control for every rack device with values (for example Envelope sustain, filter cutoff, Echo count).
+- Compose: the knob of a Sweep on the filter or the high-pass and of an LFO on the filter or the pitch moves the notes already sounding while the song plays.
+- Compose: record dot on those devices (off by default) that saves the knob's gesture as the device's path, drawn under its graph with a clear button.
+- Songs: `path` value of `sweep` and `lfo` devices with a recorded gesture of offsets from the set value.
+- Code: `knob(n)` with a slider in the editor on the lines of devices with a live knob, in the page's code only.
+- Radio console: the Movement row's knob of those devices moves the notes on air while the song plays.
+- Radio: a song saved or opened in Compose keeps the knob moves made on air as stepped gestures.
+- `tools/check-knobs-in-note.cjs`, `tools/strudel-cc-list.mjs` and the pinned list `docs/strudel/strudelcc.json`.
+- Compose: a live graph on every rack device card that follows the device's values; movement devices show a playhead that follows the song while it plays.
+- Compose: steps of the Rhythmic gate can be opened or closed by clicking its graph.
+- Compose: movement map behind an info button on the rack, with when to pick a Gate, a Path or a Pump.
+- Radio console: a mini graph beside each knob of the track card's Movement row.
+- Songs: `adsr` Envelope rack device (attack, decay, sustain, release) for bass, guitar, arp, lead, pad and code tracks.
+- `npm run check:device-graphs` and `tools/check-device-graphs.cjs`: the device graphs and the Envelope.
+- Compose: the main knob of every movement device (Sweep `to`, LFO, Pump and Rhythmic gate depth, Path strength) carries a drawn mark and changes the song while it plays, from the next note.
+- Songs: `amount` value of the `path` device (0 to 2, default 1) that scales the path around its centre.
+- Radio console: Movement row in the track card with one knob per movement device of the track, applied from the next bar.
+- Radio: `knob` steering command that sets a movement device's main value from the next bar.
+- `npm run check:live-knobs` and `tools/check-live-knobs.cjs`: the knobs in the song, the code, the radio command and the console.
 - Radio console: a track card that opens under a Mixer row from the track's name, with a new sound rolled by the sound dice in the song's style (movement devices too), the track's sounds as chips with Undo, a new pattern to listen to, use or save, and saved patterns of the same instrument from the library.
 - Radio: `sound` steering command for one track's whole sound from the next phrase.
 - `npm run check:track-card` and `tools/check-track-card.cjs`: the track card's roll, commands and console.
@@ -43,6 +89,7 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 - `docs/AGENT-API.md`: every console command an AI engine or agent may give, generated from the command registry.
 - `npm run agent-api`, `npm run check:agent-api`, `npm run check:ai` and `tools/check-ai.cjs`: the command registry, its document and the console assistant.
 - Guide: "Ask the console" part in the Radio card.
+- Voices: Rocko, a speaker for English and Italian.
 - Code: Instrument name option (Random per song, `$:`, name at line start) and Names from option (instrument or track), in Compose's code options, the radio's Custom section and the Decode tab's Options.
 - `tools/check-light-start.cjs`: browser check of a light start (no Sounds photo at startup, layout shift under 0.1 at desktop and phone width).
 - `tools/decode-hits.mjs`: hit density per band and per part for the Decode bench, with six songs built for repeated chords and basses (`tools/decode-export.cjs --hits`, `tools/decode-bench.cjs --set hits`).
@@ -138,11 +185,51 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 
 ### Changed
 
+- ALU theme: the stage bar, its frame and the hidden stage strip black and neutral; section tabs lowercase and smaller, numbered by position; panels numbered by position; chips square; the radio's on-air line and the player's middle as black screens, the bar counter in dot-matrix digits.
+- Radio console: «− Simpler» and «+ More complex» sit on their own row under the instruments, with their keys and the track count beside them.
+- The «?» of Songs, Playlists and Decode sits inline at the end of their intro; the other sections' «?» moved to the navigation.
+- Header: one compact row with the logo, the Listen and Groove Lab buttons, Listen's five tabs, the menu and the gear.
+- Groove Lab: its nine sections are views of the section navigation instead of header tabs.
+- Settings: the section index uses the shared navigation; on a phone its sections are a row of tabs with "All".
+- Code column: when narrower than 440 px, its less used buttons go into a "⋯" menu.
+- Soul display: in L2 and L3 it opens in the stage's place, and the cable plug is not available there.
+- Compose: the track panel opens on the selected track; every track of the section and the section summary stay in its switch.
+- Stage: with a render other than Normal the stage's drawing holds at most 2.6 megapixels.
+- Hardware theme: a check box is a key that sinks and lights amber when on; radio buttons are round dots in one strip per group, amber when chosen.
+- ALU theme: check boxes are keys that sink and fill orange, radio buttons dots in one groove per group.
+- Radio console: several track cards can be open at once; in the strip they go below the whole strip, each with «CH n · name» and a close button, and a marker under each open channel leads to its card.
+- Neon and light themes: the track panel shows its groups by meaning (Sound, Voice, Filter, Colour, Space) as named boxes on desktop, and on a phone each value is one row with its label, slider and value; section cards, rack details, the voices' sound parts, the New song panel and the Patterns tab use one line per value.
+- Hardware theme: a lone knob sits beside its label and amber display, with less space around it.
+- Hardware theme: knobs are 40 px on a phone, as in the compact rack row.
+- Hardware theme: the Radio's Chaos, Energy and Complexity show the knob beside the display instead of under it.
+- Hardware theme: the track panel groups its controls by meaning (sound, voice, filter, colour, space), with each menu next to the value it changes.
+- Hardware theme: the track panel's values are 42 px knobs with the label above and the display under, Volume included; on a phone they are fader rows.
+- Hardware theme: the rack's main values and Details values, the section view's cards and the Energy of the Make rows are horizontal faders with the amber display.
+- Hardware theme: the radio console mixer shows vertical faders on desktop.
+- Hardware theme: plain sliders (Settings, the oscilloscope panel, Decode, the mixer) are drawn as the theme's fader.
+- Hardware theme: the Patterns tab's Tempo is a fader.
+- Hardware theme: amber menus stay on one line and end with an ellipsis.
+- Hardware theme: the player bar is 52 px tall, as in neon.
+- Player bar: it controls what was last started whatever tab is open; in Decode it no longer plays the open file unless the file is its source.
+- Space: with nothing playing or paused, in a tab whose object is not in the bar, it plays that object; otherwise it plays and pauses the bar.
+- Player bar: Stop ends a radio session (a recording stops too) and sends a Decode file back to its start; Play with the radio stopped starts a new session.
+- Buttons show drawn icons instead of text symbols, and button labels and their names no longer start with a symbol.
+- Controls use three heights (28, 36 and 44 px), four corner radii and six text sizes; no interface text is smaller than 11 px.
+- Disabled buttons show muted text without a fill instead of fading out, and toggles that are on show an accent border with a light accent fill.
+- The Italian player bar says "battuta" for the bar counter, like the stage.
+- The guitar track mark is a plain text mark instead of a lightning emoji.
+- Compose: an empty rack takes one line, and the movement map is shorter, in two columns.
+- Compose: a movement device's large graph moved from under its knob into the device's details.
+- «Open on strudel.cc» leaves out the live knobs, the app's code widgets and a decoded song's `vox`/`melody` lines, with one comment line saying so; «Copy code» comments the knobs out.
+- Compose: the Path card draws its path as a graph, the written line dashed and the line after Strength solid.
 - Radio console: the saved patterns panel sits under the Mixer and is hidden at first.
 - Radio console: the I key rolls a new sound in the open track card, or opens the lead track's card.
 - `onnxruntime-web` 1.31.1 is an app dependency instead of a development dependency.
 - Built-in styles give drum tone ranges and variation amounts and targets in their character.
 - Playlists: a session saved with an older composed sound version warns that it may sound different.
+- Compose: the Voices group folds at its head, as in the radio, with a summary of the narrator and the voice track when closed.
+- Voices: automatic draws give Cathedral only to Rocko, and never give Bright to Fred.
+- Styles and built-in songs name Fred, Rocko or the default voice instead of the removed speakers.
 - Startup: the photos of the Sounds tab load only when the tab opens, and only for the rows on screen.
 - Startup: the header, the stage and the work area keep their place after the first paint (no layout jump).
 - Decode: in Full, chords that hit with clear, repeating gaps are written with their rhythm (`.struct("…")` after the voicing).
@@ -212,6 +299,18 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 
 ### Fixed
 
+- Opening a radio song in Compose again replaces the copy already open, so knob moves made since then reach Compose.
+- A long caption under Code over is fitted again to the free side of the stage, on up to three lines, instead of being cut.
+- The base path of a sample list is no longer registered as a sound named `_base`.
+- Opening another song over unsaved changes shows an "Open anyway" button in a notice that stays 8 seconds.
+- The radio's Open in Compose no longer stops the radio before unsaved changes in Compose are confirmed.
+- The notes of the Voices group share one font size in every theme, and its link to the Voci tab sits at the far right of the head.
+- The help key of Songs, Playlists and Decode has the size of the one in the tab row.
+- Solo and mute keys that are on in the Compose arrangement and the radio Mixer are filled in every theme, ALU and GRAFITE included.
+- The radio console's track count matches the Mixer and gives the next phrase's count when it differs.
+- The radio director no longer takes out its own tracks to make room for the tracks added with "+".
+- Strudel lessons: the intro no longer splits into narrow columns on a phone.
+- Hardware theme: the radio track card uses the visual's accent for its border, open name and marks, like its buttons, and the Movement knob's value is amber like the other displays.
 - Crescendo and Live coder growth: a track with two movement devices of the same kind on different targets (a path on the volume and one on the filter) ends the growth with both.
 - Radio console: the code comment of a new sound names the tone's instruments and the variation's targets instead of "[object Object]", and a cleared setting as "-tone" instead of "tone null".
 - Fast export: a bus modulator (`bmod`) connects at its note's start instead of up to a second later.
@@ -225,6 +324,8 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 - Decode: Full writes the quiet pads of intros, breaks and outros, at a lower level, instead of silence.
 - Decode: Full writes no chords where they are only the harmonics of a distorted bass on 16ths.
 - Decode: Full writes the kick on its click when the beat grid sits a 16th early, and a backbeat snare a 16th off the grid as a clap, not an open hat.
+- Voices: the Deep, Bright, Distant, Robot, Dirty, Slow and Cathedral styles play at the pitch they mean; Deep was higher than Clear.
+- Voci tab: the test bench plays a line with the same effects as the radio and Compose.
 - Radio: near the end of a growth the console's riser button stays enabled when the riser fits on the grown song, and a riser with no room within two phrases shows a notice instead of disappearing.
 - Radio: a track added with "+" on the half-phrase start just before a break or a charge plays its whole first phrase instead of leaving with the drums after 4 bars.
 
@@ -269,7 +370,10 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 
 ### Removed
 
+- **Breaking:** Settings → Appearance: «Segui il sistema» / "Follow the system" and the ALU variant row (Light, Dark, System); a stored choice becomes once the theme the system showed.
+- Decode: the file's Play/Pause and Stop; Radio: Stop, Pause and Skip; Compose: Pause and Stop of the song bar; Patterns: the detail's Stop. The player bar has them.
 - Radio console: the Instrument key of the Sound group and the instrument key of each Mixer row.
+- Voices: the speakers Albert, Junior and Kathy; saved songs and sessions that name them speak with the default voice.
 - Decode: the `// vox: …` comment at the end of the decoded code.
 - The radio button Apply to the song on air (the console's Voice group replaces it).
 - The speakers Eddy, Flo, Grandma, Grandpa, Reed, Rocko, Sandy and Shelley.

@@ -3,6 +3,7 @@
 // track list, the whole tab layout captures the tab. Needs ffprobe for the file checks.
 // Usage: PLAYWRIGHT_CORE=... node tools/check-video.cjs [shots-dir]   (dev server on PORT, default 5173)
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+const { follow } = require('./radio-view.cjs');
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os'), { execFileSync } = require('node:child_process');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const SHOTS = process.argv[2] || '';
@@ -14,7 +15,7 @@ const probe = f => { try { return JSON.parse(execFileSync('ffprobe', ['-v', 'err
 (async () => {
   const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--autoplay-policy=no-user-gesture-required', '--auto-accept-this-tab-capture', '--use-fake-ui-for-media-stream'] });
   const ctx = await browser.newContext({ viewport: { width: 1300, height: 1000 }, acceptDownloads: true });
-  const page = await ctx.newPage();
+  const page = follow(await ctx.newPage());
   const errors = [], downloads = [];
   page.on('pageerror', e => errors.push(e.message));
   page.on('download', d => downloads.push(d));
@@ -66,7 +67,7 @@ const probe = f => { try { return JSON.parse(execFileSync('ffprobe', ['-v', 'err
   // 3. the radio: a video with its track list and recipe
   await setVideo({ layout: 'visual', quality: '720p30', card: 'always', soulPanel: true });
   await page.click('[data-tab="radio"]'); await sleep(300);
-  await page.click('#radio-start'); await sleep(2500);
+  await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(2500);
   await page.click('#radio-rec'); await sleep(3500);
   check((await V()).on && !!(await page.evaluate(() => globalThis.codingMiskRadio.recording)), 'radio video records');
   if (SHOTS) { const png = await page.evaluate(() => globalThis.codingMiskVideo.canvas.toDataURL('image/png')); fs.writeFileSync(path.join(SHOTS, 'video-radio.png'), Buffer.from(png.split(',')[1], 'base64')); }
@@ -80,7 +81,7 @@ const probe = f => { try { return JSON.parse(execFileSync('ffprobe', ['-v', 'err
 
   // 4. the soul panel: Visual + code with the Soul display on; it folds and opens from the bar
   await setVideo({ layout: 'code', quality: '720p30', card: 'always', soulPanel: true });
-  await page.click('#radio-start').catch(() => {}); await sleep(2000);
+  await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))).catch(() => {}); await sleep(2000);
   for (let i = 0; i < 3; i++) { await page.click('.soul-screw'); await sleep(i < 2 ? 350 : 1500); }
   await page.click('.soul-tab .st-open'); await sleep(8500);
   await page.keyboard.press('Enter'); await sleep(500);
@@ -110,7 +111,7 @@ const probe = f => { try { return JSON.parse(execFileSync('ffprobe', ['-v', 'err
 
   // the live preview in the settings
   await setVideo({ layout: 'code', quality: '1080p30', card: 'always', soulPanel: true });
-  await page.click('#open-settings'); await sleep(1200);
+  await page.click('#open-settings'); await sleep(1200); await page.click('[data-set-nav="video"]'); await sleep(200);
   const px = await page.evaluate(() => { const c = document.querySelector('#set-vid-preview'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 16) if (d[i] + d[i + 1] + d[i + 2] > 60) n++; return n; });
   check(px > 2000, 'the settings show a live preview of the layout', `${px} lit samples`);
   if (SHOTS) await (await page.$('.set-card:has(#set-vid-preview)')).screenshot({ path: path.join(SHOTS, 'settings-preview.png') });

@@ -1,0 +1,425 @@
+/* ALU app theme (theme-alu): a matte light grey body with thin borders and no glow, square keys with a 2 px thickness,
+   small black screens, one orange accent for what plays, red only for on air and record, lowercase monospaced labels on
+   an 8 px grid. A dark variant (data-alu="dark") uses the same rules with other tokens. Layout unchanged: only colours,
+   fonts, borders and the faces of the controls.
+   The stage, the videos and the live output stay as in neon: the structural rules of src/theme-light.css (stage tokens
+   back to --dk-*, device screens, the stage's pop-up panel) serve ALU too (theme-alu D5).
+   npm run check:alu-theme checks every token pair of both variants. Neon, HW and LIGHT never match these rules. */
+
+/* ---------- tokens, light (D2) ---------- */
+:root[data-ui="alu"] {
+  color-scheme: light;
+  --bg: #e6e6e2; --panel: #f3f3f0; --panel2: #dcdcd7; --line: #c6c6c0;
+  --ink: #111110; --muted: #55554f; --a1: #a83405; --a2: #1558c0;
+  --s1: #1558c0; --s2: #0a6b3b; --s3: #3d3d3a; --s4: #a83405;
+  --chip-bg: #fafaf7; --danger: #b8160d; --rec: #b8160d; --info: #1558c0; --charge: #a83405; --on-accent: #ffffff;
+  --ctl-line: #77776f; --chip-line: #77776f;
+  /* ALU's own: the accent pair for the looks' rule below, the key, the lit key, the key's thickness, the four role fills,
+     the orange key, and the screens (the same in both variants) */
+  --alu-a1: #a83405; --alu-a2: #1558c0;
+  --alu-key: #fafaf7; --alu-keyd: #262625; --alu-keydi: #f0f0ea; --alu-keyg: #b4b4ae;
+  --alu-e1: #1f6fe0; --alu-e2: #12a05c; --alu-e3: #f2f2ec; --alu-e4: #ff5a1f;
+  --alu-fill: #ff5a1f; --alu-fill-ink: #111110; --alu-fill-edge: #a53a10;
+  --alu-scr: #0a0a0a; --alu-scr-ink: #f0f0ea; --alu-scr-dim: #8f8f89; --alu-scr-line: #2c2c2a;
+  --alu-s1: #4d94ff; --alu-s2: #2fd083; --alu-s3: #f2f2ec; --alu-s4: #ff6a2b;
+  --alu-frame: #111110;
+  /* neon's tokens, for the dark stage, the video and the Neon code theme (per look in theme-light.css) */
+  --dk-bg: #0d0818; --dk-panel: #160f26; --dk-panel2: #1f1534; --dk-line: #3a2a5c;
+  --dk-ink: #f3ecff; --dk-muted: #a597c7; --dk-a1: #ff4fa3; --dk-a2: #ffb347; --dk-s3: #ffd23d;
+  /* the page's tokens once more, for the pop-up panel on the dark stage */
+  --lt-bg: var(--bg); --lt-panel: var(--panel); --lt-panel2: var(--panel2); --lt-line: var(--line); --lt-ink: var(--ink);
+  --lt-muted: var(--muted); --lt-a1: var(--a1); --lt-a2: var(--a2); --lt-chip-bg: var(--chip-bg); --lt-ctl-line: var(--ctl-line); --lt-chip-line: var(--chip-line);
+  --ui: "DM Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "DM Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --alu-dot: "Doto", "DM Mono", monospace;
+}
+/* ---------- tokens, dark ---------- */
+:root[data-ui="alu"][data-alu="dark"] {
+  color-scheme: dark;
+  --bg: #141414; --panel: #1d1d1c; --panel2: #282827; --line: #383836;
+  --ink: #f0f0ea; --muted: #a5a59f; --a1: #ff8a55; --a2: #6aa5ff;
+  --s1: #6aa5ff; --s2: #35cf87; --s3: #d9d9d3; --s4: #ff8a55;
+  --chip-bg: #2d2d2c; --danger: #ff6b5e; --rec: #ff6b5e; --info: #6aa5ff; --charge: #ff8a55; --on-accent: #111110;
+  --ctl-line: #80807a; --chip-line: #80807a;
+  --alu-a1: #ff8a55; --alu-a2: #6aa5ff;
+  --alu-key: #2d2d2c; --alu-keyd: #e8e8e2; --alu-keydi: #111110; --alu-keyg: #050505;
+  --alu-e1: #3d8bff; --alu-e2: #22c076; --alu-e3: #f2f2ec; --alu-e4: #ff6a2b;
+  --alu-fill: #ff6a2b; --alu-fill-edge: #a53a10;
+  --alu-frame: #000000;
+}
+/* one accent whatever the look (the looks' light accents in theme-light.css match ALU too) */
+:root[data-ui="alu"][data-look] { --a1: var(--alu-a1); --a2: var(--alu-a2); }
+
+/* ---------- type (D3) ---------- */
+:root[data-ui="alu"] body { font: 14px/1.45 var(--ui); -webkit-font-smoothing: antialiased; }
+:root[data-ui="alu"] h2, :root[data-ui="alu"] h3 { font-weight: 500; letter-spacing: -.005em; }
+:root[data-ui="alu"] .lbl, :root[data-ui="alu"] .tag, :root[data-ui="alu"] .arr-grp-lbl { font: 400 11px/1.3 var(--mono); letter-spacing: .02em; text-transform: lowercase; }
+:root[data-ui="alu"] :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+:root[data-ui="alu"] a { color: var(--a2); }
+
+/* ---------- no glow (D4): text and box glows cleared outside the stage; the key thickness below comes back with
+   !important. :where() keeps this at no specificity, so every ALU rule wins over it ---------- */
+:where(:root[data-ui="alu"] body *:not(.stagewrap, .stagewrap *)) { text-shadow: none !important; box-shadow: none !important; }
+:where(:root[data-ui="alu"] body *:not(.stagewrap, .stagewrap *))::before, :where(:root[data-ui="alu"] body *:not(.stagewrap, .stagewrap *))::after { text-shadow: none !important; box-shadow: none !important; }
+
+/* ---------- top bar and logo ---------- */
+:root[data-ui="alu"] .bar { background: color-mix(in srgb, var(--panel) 94%, transparent); border-bottom: 1px solid var(--line); }
+:root[data-ui="alu"] .logo-grid { display: none; }
+:root[data-ui="alu"] .logo::before { content: ""; position: absolute; left: 0; top: 24px; width: 16px; height: 16px; border-radius: 3px; background: var(--alu-fill); }
+:root[data-ui="alu"] .logo-script { left: 24px; top: 20px; transform: none; font: 600 22px/1 var(--ui); letter-spacing: -.02em; color: var(--ink); text-shadow: none; }
+:root[data-ui="alu"] .logo-chrome { left: 100px; top: 20px; transform: none; font: 600 22px/1 var(--ui); letter-spacing: -.02em; text-transform: lowercase; background: none; color: var(--ink); -webkit-text-stroke: 0; filter: none; }
+:root[data-ui="alu"] .logo-eq { right: 8px; bottom: 21px; height: 16px; }
+:root[data-ui="alu"] .logo-eq i { width: 3px; height: calc(2px + var(--l, 0) * 14px); background: var(--ink); border-radius: 0; }
+
+/* ---------- modules (cards, panels) ---------- */
+:root[data-ui="alu"] :is(.card, .pop-panel) { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
+:root[data-ui="alu"] .pop-panel { box-shadow: 0 8px 24px rgba(0, 0, 0, .18) !important; }
+:root[data-ui="alu"] .arranger { border-color: var(--line); }
+
+/* ---------- keys: buttons, player keys, mode keys (D4) ---------- */
+:root[data-ui="alu"] :is(.btn, .pb-btn, .mode-btn, .play, .bpm button) {
+  background: var(--alu-key); color: var(--ink); border: 1px solid var(--ctl-line); border-radius: 6px;
+  box-shadow: 0 2px 0 var(--alu-keyg) !important; font-family: var(--mono); font-weight: 500; letter-spacing: .01em;
+  transition: transform .06s, box-shadow .06s, background .1s;
+}
+:root[data-ui="alu"] :is(.btn, .play) { text-transform: lowercase; font-size: 12px; }
+:root[data-ui="alu"] .btn.small { font-size: 11px; }
+:root[data-ui="alu"] :is(.btn, .pb-btn, .mode-btn, .play, .bpm button):hover:not(:disabled, [aria-disabled="true"]) { border-color: var(--ink); color: var(--ink); }
+:root[data-ui="alu"] :is(.btn, .pb-btn, .mode-btn, .play, .bpm button):is(:active, [aria-pressed="true"]):not(:disabled, [aria-disabled="true"]) {
+  transform: translateY(2px); box-shadow: 0 0 0 var(--alu-keyg) !important; background: var(--panel2);
+}
+:root[data-ui="alu"] :is(.btn, .pb-btn):disabled { box-shadow: none !important; border-style: dashed; background: transparent; }
+/* the main action of a panel: the dark key */
+:root[data-ui="alu"] .btn.primary { background: var(--alu-keyd); border-color: var(--alu-keyd); color: var(--alu-keydi); }
+:root[data-ui="alu"] .btn.primary:hover:not(:disabled, [aria-disabled="true"]) { border-color: var(--ink); color: var(--alu-keydi); }
+:root[data-ui="alu"] .btn.primary:is(:active, [aria-pressed="true"]):not(:disabled, [aria-disabled="true"]) { background: var(--alu-keyd); color: var(--alu-keydi); }
+/* the orange key: what plays (Play, the radio's On air), one per screen */
+:root[data-ui="alu"] :is(.play, .pbar .play, .btn.radio-start) { background: var(--alu-fill); border-color: var(--alu-fill-edge); color: var(--alu-fill-ink); box-shadow: 0 2px 0 var(--alu-fill-edge) !important; }
+:root[data-ui="alu"] :is(.play, .btn.radio-start):hover:not(:disabled, [aria-disabled="true"]) { border-color: var(--alu-fill-ink); color: var(--alu-fill-ink); }
+/* (:not(:disabled, [aria-disabled="true"]) so it outranks the pressed key above, which gave a pressed Play the grey key under the dark ink) */
+:root[data-ui="alu"] :is(.play, .btn.radio-start):is(:active, [aria-pressed="true"]):not(:disabled, [aria-disabled="true"]) { background: var(--alu-fill); color: var(--alu-fill-ink); border-color: var(--alu-fill-edge); }
+:root[data-ui="alu"] .btn.danger { color: var(--danger); border-color: var(--ctl-line); }
+:root[data-ui="alu"] .btn.rec { color: var(--ink); border-color: var(--ctl-line); }
+:root[data-ui="alu"] .btn.rec::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--rec); flex: none; }
+:root[data-ui="alu"] .btn.icon { justify-content: center; }
+/* mode keys (Listen, Groove Lab): a key with a lamp top right that lights orange when chosen */
+:root[data-ui="alu"] .mode-btn { position: relative; color: var(--muted); }
+:root[data-ui="alu"] .mode-btn .mode-name { font: 500 12px/1.2 var(--mono); letter-spacing: .02em; text-transform: lowercase; color: var(--ink); }
+:root[data-ui="alu"] .mode-btn small { font: 400 11px/1.3 var(--mono); text-transform: lowercase; }
+:root[data-ui="alu"] .mode-btn::after { content: ""; position: absolute; right: 8px; top: 8px; width: 6px; height: 6px; border-radius: 50%; background: var(--alu-keyg); }
+:root[data-ui="alu"] .mode-btn[aria-pressed="true"] { background: var(--panel2); color: var(--ink); border-color: var(--ink); }
+:root[data-ui="alu"] .mode-btn[aria-pressed="true"]::after { background: var(--alu-fill); }
+
+/* ---------- tabs: lowercase mono, the chosen one on the recess ---------- */
+:root[data-ui="alu"] .tabs { border-bottom: 1px solid var(--line); gap: 4px; }
+:root[data-ui="alu"] .tab { font: 400 12px/1 var(--mono); letter-spacing: .01em; text-transform: lowercase; color: var(--muted); border-radius: 5px 5px 0 0; border-bottom: 2px solid transparent; padding: 10px 12px; }
+:root[data-ui="alu"] .tab:hover { color: var(--ink); }
+:root[data-ui="alu"] .tab[aria-selected="true"] { color: var(--ink); background: var(--panel2); border-bottom-color: var(--ink); }
+
+/* ---------- segments and chips ---------- */
+:root[data-ui="alu"] .langs { border: 1px solid var(--ctl-line); border-radius: 5px; }
+:root[data-ui="alu"] .langs button { background: var(--alu-key); color: var(--ink); font: 400 11px/1 var(--mono); letter-spacing: .02em; text-transform: lowercase; border-left: 1px solid var(--ctl-line); }
+:root[data-ui="alu"] .langs button:first-child { border-left: 0; }
+:root[data-ui="alu"] .langs button[aria-pressed="true"] { background: var(--ink); color: var(--panel); }
+/* the theme tiles (D14): keys of the kit with a lowercase mono name; the pressed one keeps the 2 px ink border */
+:root[data-ui="alu"] .theme-tile { background: var(--alu-key); border-radius: 5px; }
+:root[data-ui="alu"] .tt-name { font: 400 11px/1.3 var(--mono); letter-spacing: .02em; text-transform: lowercase; }
+:root[data-ui="alu"] .theme-tile[aria-pressed="true"] .tt-name { font-weight: 500; }
+:root[data-ui="alu"] .chip { background: var(--chip-bg); border: 1px solid var(--chip-line); color: var(--ink); font: 400 11px/1.4 var(--mono); letter-spacing: .01em; text-transform: lowercase; }
+:root[data-ui="alu"] .chip[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--panel); }
+:root[data-ui="alu"] .chip:hover:not(:disabled, [aria-disabled="true"]) { border-color: var(--ink); }
+
+/* ---------- fields and menus ---------- */
+:root[data-ui="alu"] :is(select, input[type=text], input[type=number], input[type=search], textarea) { background: var(--alu-key); border: 1px solid var(--ctl-line); border-radius: 5px; color: var(--ink); font-family: var(--mono); font-size: 12px; }
+:root[data-ui="alu"] select:not([multiple]) {
+  -webkit-appearance: none; appearance: none; padding-right: 26px;
+  background-image: linear-gradient(45deg, transparent 50%, var(--ink) 50%), linear-gradient(135deg, var(--ink) 50%, transparent 50%);
+  background-position: calc(100% - 13px) 55%, calc(100% - 9px) 55%; background-size: 4px 4px, 4px 4px; background-repeat: no-repeat;
+}
+
+/* ---------- checks and radios (hw-checks D7): the ALU key, pressed and orange with a dark tick when on; a radio is a
+   round recess with an orange dot, the group's dots in one groove (the strip's layout is in style.css) ---------- */
+:root[data-ui="alu"] input[type=checkbox]:not(.dcl-sel) { width: 16px; height: 16px; border: 1px solid var(--ctl-line); border-radius: 4px; background: var(--alu-key); box-shadow: 0 2px 0 var(--alu-keyg) !important; transform: translateY(-1px); transition: transform .06s, background .1s; }
+:root[data-ui="alu"] input[type=checkbox]:not(.dcl-sel)::after { border-color: var(--alu-fill-ink); }
+:root[data-ui="alu"] input[type=checkbox]:not(.dcl-sel):checked { background: var(--alu-fill); border-color: var(--alu-fill-edge); transform: translateY(1px); box-shadow: 0 0 0 var(--alu-keyg) !important; }
+:root[data-ui="alu"] input[type=radio], :root[data-ui="alu"] input[type=radio]:checked { width: 14px; height: 14px; border: 1px solid var(--ctl-line); background: var(--panel2); }
+:root[data-ui="alu"] input[type=radio]::after { opacity: 1; width: 8px; height: 8px; background: transparent; }
+:root[data-ui="alu"] input[type=radio]:checked { border-color: var(--ink); background: var(--alu-key); }
+:root[data-ui="alu"] input[type=radio]:checked::after { background: var(--alu-fill); }
+:root[data-ui="alu"] :is(input[type=checkbox], input[type=radio]):hover:not(:disabled, [aria-disabled="true"]) { border-color: var(--ink); }
+:root[data-ui="alu"] .rx-group::before { background: var(--panel2); border: 1px solid var(--line); }
+
+/* ---------- sliders: a thin slot with a rectangular cap ---------- */
+:root[data-ui="alu"] input[type=range] { -webkit-appearance: none; appearance: none; background: transparent; height: 22px; accent-color: var(--ink); }
+:root[data-ui="alu"] input[type=range]::-webkit-slider-runnable-track { height: 2px; background: var(--ctl-line); border-radius: 0; }
+:root[data-ui="alu"] input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 12px; height: 20px; margin-top: -9px; border-radius: 2px; background: var(--ink); border: 1px solid var(--ink); box-shadow: 0 1px 0 var(--alu-keyg) !important; }
+:root[data-ui="alu"] input[type=range]::-moz-range-track { height: 2px; background: var(--ctl-line); }
+:root[data-ui="alu"] input[type=range]::-moz-range-thumb { width: 12px; height: 20px; border-radius: 2px; background: var(--ink); border: 1px solid var(--ink); }
+:root[data-ui="alu"] input[type=range]:focus-visible { outline: none; }
+:root[data-ui="alu"] input[type=range]:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--alu-fill); outline-offset: 2px; }
+
+/* ---------- toggles: a dark slot whose square slider turns orange ---------- */
+:root[data-ui="alu"] .led { width: 36px; height: 20px; border-radius: 4px; background: #1c1c1b; border: 1px solid var(--ctl-line); }
+:root[data-ui="alu"] .led::after { top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 2px; background: #8f8f89; }
+:root[data-ui="alu"] .led[aria-pressed="true"] { border-color: var(--ctl-line); }
+:root[data-ui="alu"] .led[aria-pressed="true"]::after { transform: translateX(16px); background: var(--alu-fill); }
+
+/* ---------- steps and the arranger ---------- */
+:root[data-ui="alu"] .step { --c: var(--ink); background: var(--alu-key); border: 1px solid var(--ctl-line); border-radius: 4px; }
+:root[data-ui="alu"] .step[aria-pressed="true"] { background: var(--alu-keyd); border-color: var(--alu-keyd); }
+:root[data-ui="alu"] .step.now { outline: 2px solid var(--alu-fill); outline-offset: -1px; }
+:root[data-ui="alu"] .mini { background: var(--alu-key); border-color: var(--ctl-line); color: var(--ink); font-family: var(--mono); font-weight: 500; text-transform: lowercase; }
+/* m and s on (Arrangement rows, the radio Mixer): mute lit like a pressed key, solo the orange key, so on reads apart
+   from off in both variants (the .mini rule above would hide the base fills) */
+:root[data-ui="alu"] .mini:is([data-mute], [data-mix-mute])[aria-pressed="true"] { background: var(--alu-keyd); border-color: var(--alu-keyd); color: var(--alu-keydi); font-weight: 700; }
+:root[data-ui="alu"] .mini[data-solo][aria-pressed="true"] { background: var(--alu-fill); border-color: var(--alu-fill-edge); color: var(--alu-fill-ink); font-weight: 700; }
+:root[data-ui="alu"] .trk-cell { background: color-mix(in srgb, var(--line) 45%, transparent); border-radius: 2px; font-family: var(--mono); font-weight: 400; }
+:root[data-ui="alu"] .trk-cell.on:not(.ncell, .xcell) { background: var(--alu-keyd); color: var(--alu-keydi); }
+:root[data-ui="alu"] .trk-cell[aria-current="true"] { background: var(--alu-fill); color: var(--alu-fill-ink); outline: 1px solid var(--ink); }
+
+/* ---------- screens (D4): the LCD-like readouts and the code on black glass ---------- */
+:root[data-ui="alu"] .comp-lcd { background: var(--alu-scr); color: var(--alu-scr-ink); border-radius: 4px; font: 500 11px var(--mono); letter-spacing: .02em; text-transform: lowercase; box-shadow: inset 0 0 0 1px #000, inset 0 0 0 2px var(--alu-scr-line) !important; }
+:root[data-ui="alu"] .edhost { border: 1px solid var(--alu-frame); border-radius: 6px; box-shadow: 0 0 0 3px var(--panel2) !important; }
+:root[data-ui="alu"] .codecol.full { border-radius: 8px; }
+
+/* ---------- the stage: a black screen in a thin frame (it draws as in neon) ---------- */
+:root[data-ui="alu"] .stagewrap:not(:fullscreen) { border: 1px solid #000; border-radius: 8px; box-shadow: 0 0 0 4px var(--panel2); }
+:root[data-ui="alu"] .stagewrap { --chip-bg: rgba(10, 10, 10, .75); --chip-line: #55554f; font-family: var(--mono); }
+:root[data-ui="alu"] .stagewrap :is(.chip, .look-pick) { border-radius: 5px; font: 400 11px/1.4 var(--mono); text-transform: lowercase; color: #f0f0ea; }
+:root[data-ui="alu"] .stagewrap .chip[aria-pressed="true"] { background: #f0f0ea; color: #0a0a0a; border-color: #f0f0ea; box-shadow: none; }
+:root[data-ui="alu"] .stagewrap select.look-pick { background-color: rgba(10, 10, 10, .75); border: 1px solid #55554f; padding: 4px 26px 4px 10px; min-height: 0;
+  background-image: linear-gradient(45deg, transparent 50%, #f0f0ea 50%), linear-gradient(135deg, #f0f0ea 50%, transparent 50%); }
+/* the stage's pop-up panel (Oscilloscope) is a module of the page */
+:root[data-ui="alu"] .stagewrap .pop-panel { font-family: var(--ui); box-shadow: 0 8px 24px rgba(0, 0, 0, .45); }
+:root[data-ui="alu"] .stagewrap .pop-panel :is(.langs button, .chip) { color: var(--ink); }
+:root[data-ui="alu"] .stagewrap .pop-panel .langs button[aria-pressed="true"] { color: var(--panel); }
+
+/* ---------- player bar: a module at the bottom, square keys, the play key orange, a red dot on air ---------- */
+:root[data-ui="alu"] .pbar { background: var(--panel); backdrop-filter: none; border-top: 1px solid var(--line); }
+:root[data-ui="alu"] .pb-btn { border-radius: 6px; }
+:root[data-ui="alu"] .pbar .stopbtn { border-radius: 6px; }
+:root[data-ui="alu"] .pb-title { font: 500 13px var(--mono); text-transform: lowercase; }
+:root[data-ui="alu"] :is(.pb-pos, .pb-bar) { font-family: var(--mono); }
+:root[data-ui="alu"] .pb-onair { font: 500 11px var(--mono); letter-spacing: .02em; text-transform: lowercase; border-radius: 4px; }
+:root[data-ui="alu"] .pb-onair.on { color: var(--ink); background: transparent; border-color: var(--ctl-line); }
+:root[data-ui="alu"] .pb-onair.on::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: #e3261c; vertical-align: -1px; }
+
+/* ---------- the radio's curves: the four role colours as text colours ---------- */
+:root[data-ui="alu"] :is(.curves, .curve-tip) [data-lane="density"] { --lane: var(--s1); }
+:root[data-ui="alu"] :is(.curves, .curve-tip) [data-lane="brightness"] { --lane: var(--s2); }
+:root[data-ui="alu"] :is(.curves, .curve-tip) [data-lane="tension"] { --lane: var(--s4); }
+:root[data-ui="alu"] :is(.curves, .curve-tip) [data-lane="voice"] { --lane: var(--s3); }
+:root[data-ui="alu"][data-alu="dark"] .radio-curve .past-shade { fill: #000; opacity: .3; }
+
+/* ---------- the free timeline's clips: dark blocks, the selected track's in orange (the study's arranger) ---------- */
+:root[data-ui="alu"] .clip { background: var(--alu-keyd); border-color: var(--alu-keyd); color: var(--alu-keydi); border-radius: 2px; font-family: var(--mono); font-weight: 400; }
+:root[data-ui="alu"] .clip.free { background: var(--alu-keyd); } /* the same full colour as the other clips (fix-30) */
+:root[data-ui="alu"] .trk-row[aria-current="true"] .clip { background: var(--alu-fill); border-color: var(--alu-fill-edge); color: var(--alu-fill-ink); }
+:root[data-ui="alu"] .trk-row[aria-current="true"] .trk-name { border-color: var(--ink); background: var(--panel2); }
+:root[data-ui="alu"] .chip[aria-pressed="true"] small { color: var(--panel2); }
+
+/* ================= phase A and B on the new interface (theme-alu D9, D10, #96 layouts) ================= */
+
+/* ---------- the stage bar and its frame: black and neutral (D9, decision 1); the hidden stage strip is the same
+   screen. Only the bar's tokens change: the drawing under it stays as in neon ---------- */
+:root[data-ui="alu"] .stagewrap { background: var(--alu-scr); }
+:root[data-ui="alu"] .stagewrap:not(:fullscreen) { border-color: #000; box-shadow: 0 0 0 4px var(--lt-panel2); }
+:root[data-ui="alu"] .stagebar {
+  --panel: var(--alu-scr); --panel2: #1b1b1a; --line: var(--alu-scr-line); --ink: var(--alu-scr-ink); --muted: var(--alu-scr-dim);
+  --a1: var(--alu-scr-ink); --a2: var(--alu-scr-ink); --chip-bg: var(--alu-scr); --chip-line: #77776f; --ctl-line: #77776f;
+  background: var(--alu-scr); border-bottom: 1px solid var(--alu-scr-line); color: var(--alu-scr-ink);
+}
+:root[data-ui="alu"] .stagebar .readout { color: var(--alu-scr-ink); font-family: var(--mono); }
+:root[data-ui="alu"] .stagebar :is(.chip, .look-pick, .btn) { color: var(--alu-scr-ink); border-color: #77776f; }
+:root[data-ui="alu"] .stagebar :is(.chip, .btn):hover:not(:disabled, [aria-disabled="true"]) { border-color: var(--alu-scr-ink); color: var(--alu-scr-ink); }
+:root[data-ui="alu"] .stagebar .btn { background: var(--alu-scr); box-shadow: none !important; }
+:root[data-ui="alu"] .stagebar :is(.chip, .btn)[aria-pressed="true"] { background: var(--alu-scr-ink); color: var(--alu-scr); border-color: var(--alu-scr-ink); }
+:root[data-ui="alu"] .stagebar .soul-note { color: var(--alu-scr-ink); border-color: #77776f; background: var(--alu-scr); }
+:root[data-ui="alu"][data-stage-hidden] .stage-strip { color: var(--alu-scr-ink); }
+:root[data-ui="alu"][data-stage-hidden] .stage-strip .ss-title { font-weight: 500; text-transform: lowercase; }
+:root[data-ui="alu"][data-stage-hidden] .stage-strip :is(.ss-time, .ss-bar) { color: var(--alu-scr-dim); }
+
+/* ---------- the resize handle: the control edge, 3:1 on the page in both themes ---------- */
+:root[data-ui="alu"] .lay-handle::before { background: var(--ctl-line); }
+
+/* ---------- section navigation: like the header's tabs, a step smaller, with the number by position (D9, D10) ---------- */
+:root[data-ui="alu"] .snav-list { counter-reset: alu-snav; }
+:root[data-ui="alu"] .snav-item:not([hidden]) { counter-increment: alu-snav; }
+:root[data-ui="alu"] .snav-item > .ico { display: none; }
+:root[data-ui="alu"] .snav-item::before { content: counter(alu-snav, decimal-leading-zero); flex: none; min-width: 18px; padding: 2px 3px; box-sizing: border-box; border-radius: 3px; background: var(--panel2); color: var(--muted); font: 500 10px/12px var(--mono); letter-spacing: 0; text-align: center; font-variant-numeric: tabular-nums; }
+:root[data-ui="alu"] .snav-item[aria-selected="true"]::before { background: var(--ink); color: var(--panel); }
+:root[data-ui="alu"] .snav[data-form="tabs"] .snav-item { gap: 6px; padding: 8px 10px; font: 400 11px/1.2 var(--mono); letter-spacing: .01em; text-transform: lowercase; color: var(--muted); border-radius: 5px 5px 0 0; }
+:root[data-ui="alu"] .snav[data-form="tabs"] .snav-item:hover { color: var(--ink); }
+:root[data-ui="alu"] .snav[data-form="tabs"] .snav-item[aria-selected="true"] { color: var(--ink); background: var(--panel2); border-bottom-color: var(--ink); }
+:root[data-ui="alu"] .snav[data-form="index"] .snav-item { gap: 10px; font: 400 12px/1.3 var(--mono); text-transform: lowercase; border-radius: 5px; }
+:root[data-ui="alu"] .snav[data-form="index"] .snav-item[aria-selected="true"] { border-left-color: var(--ink); font-weight: 500; }
+:root[data-ui="alu"] .snav[data-form="index"] .snav-status { font-family: var(--ui); text-transform: none; }
+:root[data-ui="alu"] .snav-phone.snav-all-open .snav-item { font: 400 12px/1.3 var(--mono); text-transform: lowercase; }
+:root[data-ui="alu"] .snav-phone.snav-all-open .snav-item[aria-selected="true"] { border-left-color: var(--ink); }
+:root[data-ui="alu"] .snav-all { font: 400 11px/1.2 var(--mono); letter-spacing: .01em; text-transform: lowercase; }
+:root[data-ui="alu"] .snav-all[aria-expanded="true"] { border-bottom-color: var(--ink); }
+:root[data-ui="alu"] :is(.snav-count, .snav-changed) { border-radius: 3px; font: 500 10px/16px var(--mono); min-width: 18px; padding: 0 4px; }
+:root[data-ui="alu"] .snav-changed { color: var(--alu-fill-ink); background: var(--alu-fill); }
+:root[data-ui="alu"] .snav-dot { background: var(--alu-fill); }
+:root[data-ui="alu"] .snav-item:focus-visible, :root[data-ui="alu"] .snav-all:focus-visible { outline-color: var(--ink); }
+
+/* ---------- states that showed only with the accent: the navigation switch off Automatic, an open help or «⋯» ---------- */
+:root[data-ui="alu"] :is(.snav-switch:not([data-nav-setting="auto"]), .snav-help[aria-expanded="true"], .code-more[aria-expanded="true"]):not(:disabled, [aria-disabled="true"]) {
+  color: var(--ink); border-color: var(--ink); background: var(--panel2); transform: translateY(2px); box-shadow: 0 0 0 var(--alu-keyg) !important;
+}
+
+/* ---------- strips and the code menu: the modules' corners; the menu's items from the left ---------- */
+:root[data-ui="alu"] :is(.sec-strip, .radio-strip, .code-menu, .rs-more) { border-radius: 8px; }
+:root[data-ui="alu"] .code-menu > :is(.btn, a.btn) { justify-content: flex-start; text-align: left; }
+
+/* ---------- the neon cyan marks: the pattern legend and the «used» ring in ALU's blue ---------- */
+:root[data-ui="alu"] { --mark: var(--alu-a2); }
+:root[data-ui="alu"] .pat-badge { color: var(--panel); border-radius: 2px; }
+
+/* ---------- the Settings search: one frame ---------- */
+:root[data-ui="alu"] .set-search { border-radius: 5px; background: var(--alu-key); }
+:root[data-ui="alu"] .set-search:focus-within { border-color: var(--ink); }
+:root[data-ui="alu"] .set-search input { border: 0; background: transparent; padding: 0; border-radius: 0; }
+
+/* ---------- chips: small square keys (decision 7) ---------- */
+:root[data-ui="alu"] :is(.chip, .vswitch) { border-radius: 4px; }
+
+/* ---------- switches: the voice and Attribution switches as the slide (the lamp becomes the slot) ---------- */
+:root[data-ui="alu"] .vswitch { background: var(--alu-key); border-color: var(--ctl-line); color: var(--ink); font: 400 11px/1.4 var(--mono); text-transform: lowercase; }
+:root[data-ui="alu"] .vswitch[aria-pressed="true"] { border-color: var(--ctl-line); color: var(--ink); }
+:root[data-ui="alu"] .vswitch .vs-lamp { position: relative; width: 22px; height: 12px; border-radius: 3px; background: #1c1c1b; border: 1px solid var(--ctl-line); flex: none; }
+:root[data-ui="alu"] .vswitch .vs-lamp::after { content: ""; position: absolute; top: 1px; left: 1px; width: 8px; height: 8px; border-radius: 1px; background: #8f8f89; transition: transform .12s; }
+:root[data-ui="alu"] .vswitch[aria-pressed="true"] .vs-lamp { background: #1c1c1b; }
+:root[data-ui="alu"] .vswitch[aria-pressed="true"] .vs-lamp::after { transform: translateX(10px); background: var(--alu-fill); }
+
+/* ---------- screens (D10): the radio's on-air readout and the player's middle on black glass; the player's bar
+   counter in dot-matrix digits (decision 10: only there) ---------- */
+:root[data-ui="alu"] .radio-strip .onair { align-self: stretch; display: inline-flex; align-items: center; margin-right: -12px; padding: 4px 4px 4px 10px; border: 0; border-radius: 5px 0 0 5px; background: var(--alu-scr); color: var(--alu-scr-ink); font: 500 11px/1 var(--mono); letter-spacing: .02em; text-transform: lowercase; animation: none; }
+:root[data-ui="alu"] .radio-strip .onair::before { content: ""; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: #55554f; flex: none; }
+:root[data-ui="alu"] .radio-strip .onair.on { background: var(--alu-scr); color: var(--alu-scr-ink); border: 0; }
+:root[data-ui="alu"] .radio-strip .onair.on::before { background: #e3261c; }
+:root[data-ui="alu"] .radio-strip .rs-now { align-self: stretch; align-items: center; padding: 5px 10px; border-radius: 0 5px 5px 0; background: var(--alu-scr); color: var(--alu-scr-ink); }
+:root[data-ui="alu"] .rs-n { color: var(--alu-scr-dim); text-transform: lowercase; letter-spacing: .02em; }
+:root[data-ui="alu"] .rs-title { font: 500 13px var(--mono); text-transform: lowercase; color: var(--alu-scr-ink); }
+:root[data-ui="alu"] :is(.rs-bar, .rs-idle) { color: var(--alu-scr-dim); }
+:root[data-ui="alu"] .rs-pend { border-radius: 3px; color: var(--alu-fill-ink); background: var(--alu-fill); }
+
+:root[data-ui="alu"] .pbar .pb-now { min-height: 26px; padding: 2px 10px; border-radius: 5px; background: var(--alu-scr); color: var(--alu-scr-ink); box-shadow: inset 0 0 0 1px #000, inset 0 0 0 2px var(--alu-scr-line) !important; }
+:root[data-ui="alu"] .pb-title { color: var(--alu-scr-ink); }
+:root[data-ui="alu"] .pb-pos { color: var(--alu-scr-dim); }
+:root[data-ui="alu"] .pb-bar { font: 700 15px/1 var(--alu-dot); letter-spacing: .02em; color: var(--alu-scr-ink); text-transform: lowercase; }
+:root[data-ui="alu"] .pb-onair { flex: none; border: 0; padding: 0; color: var(--alu-scr-dim); background: transparent; }
+:root[data-ui="alu"] .pb-onair.on { color: var(--alu-scr-ink); border: 0; }
+:root[data-ui="alu"] .pbar :is(.pb-src, .pb-here) { background: var(--alu-scr); border: 1px solid #77776f; border-radius: 4px; color: var(--alu-s1); font: 400 11px/1.3 var(--mono); text-transform: lowercase; }
+:root[data-ui="alu"] .pbar :is(.pb-src, .pb-here):hover { border-color: var(--alu-scr-ink); color: var(--alu-scr-ink); }
+:root[data-ui="alu"] .pb-src-w { color: var(--alu-scr-dim); }
+:root[data-ui="alu"] .pb-seek::-webkit-slider-runnable-track { border-radius: 0; background: linear-gradient(90deg, var(--alu-fill) var(--pos, 0%), var(--ctl-line) var(--pos, 0%)); height: 2px; }
+:root[data-ui="alu"] .pb-seek::-webkit-slider-thumb { width: 10px; height: 14px; margin-top: -6px; border-radius: 2px; background: var(--ink); box-shadow: none; }
+@media (max-width: 640px) {
+  /* on the phone only the dot, as in neon (the text sat over the bar counter) */
+  :root[data-ui="alu"] .pb-onair { font-size: 0; width: 10px; height: 10px; border-radius: 50%; background: #55554f; }
+  :root[data-ui="alu"] .pb-onair.on { background: #c4170e; color: #fff; }   /* (the hidden text still reads 6:1 on the dot) */
+  :root[data-ui="alu"] .pb-onair.on::before { display: none; }
+  :root[data-ui="alu"] .pbar .pb-now { gap: 8px; padding-inline: 8px; }
+  :root[data-ui="alu"] .pb-bar { font-size: 12px; letter-spacing: 0; }
+}
+
+/* ---------- panel numbers by position (D10, decision 9): each view's shown modules 01, 02… in the order they come.
+   A module is a panel with its own card or the card that groups several small panels (the radio's choices): that card
+   is a container (style containment), so the small panels inside could not carry on the view's count ---------- */
+:root[data-ui="alu"] :is([data-cp-view], .radio-view) { counter-reset: alu-panel; }
+:root[data-ui="alu"] :is([data-cp-view], .radio-view) > :is([data-panel], .radio-ctrls) { counter-increment: alu-panel; position: relative; }
+/* (the group card clipped its overflow for an older on-air strip that is gone; the number sits on its edge) */
+:root[data-ui="alu"] .radio-view > .radio-ctrls { overflow: visible; }
+:root[data-ui="alu"] :is([data-cp-view], .radio-view) > :is([data-panel], .radio-ctrls)::before { content: counter(alu-panel, decimal-leading-zero); position: absolute; z-index: 2; top: -8px; left: 12px; padding: 2px 4px; border-radius: 3px; background: var(--ink); color: var(--panel); font: 500 10px/12px var(--mono); letter-spacing: 0; pointer-events: none; font-variant-numeric: tabular-nums; }
+
+/* ---------- labels still in capitals: lowercase mono, as every other label (D9) ---------- */
+:root[data-ui="alu"] :is(.hand-last > summary, .arr-corner, .live-panel > legend, .sc-playing, .lane-name) { font-family: var(--mono); font-size: 11px; font-weight: 500; letter-spacing: .02em; text-transform: lowercase; }
+:root[data-ui="alu"] :is(.seq > .rowlbl, .timeline > .sec, .pn-ghead > h4, .pn-cbody > small, .g-row > dt, .cw-sec > summary) { font-family: var(--mono); letter-spacing: .01em; text-transform: lowercase; }
+/* badges (incluso, standard, crescendo…): small square marks, lowercase */
+:root[data-ui="alu"] .badge { border-radius: 3px; font: 500 10px/1.4 var(--mono); letter-spacing: .02em; text-transform: lowercase; }
+/* the round «?» of the tabs and the patterns' round play key: square like every key */
+:root[data-ui="alu"] :is(.g-help, .pn-cplay) { border-radius: 4px; }
+
+/* ---------- phase C (theme-alu D11): coloured knobs. The rack's compact row and the radio's four knobs carry
+   data-alu-knob on their range and data-kc (1-4, 0 neutral) on their control; src/hardware.js adds the .aknob ---------- */
+:root[data-ui="alu"] [data-kc] { --kcap: #3d3d3a; --kptr: #f0f0ea; --knum: var(--ink); }
+:root[data-ui="alu"][data-alu="dark"] [data-kc="0"] { --kcap: #8f8f89; --kptr: #111110; }
+:root[data-ui="alu"] [data-kc="1"] { --kcap: var(--alu-e1); --kptr: #fff; --knum: var(--s1); }
+:root[data-ui="alu"] [data-kc="2"] { --kcap: var(--alu-e2); --kptr: #fff; --knum: var(--s2); }
+:root[data-ui="alu"] [data-kc="3"] { --kcap: var(--alu-e3); --kptr: #111110; --knum: var(--s3); }
+:root[data-ui="alu"] [data-kc="4"] { --kcap: var(--alu-e4); --kptr: #fff; --knum: var(--s4); }
+:root[data-ui="alu"] :is([data-kc="1"], [data-kc="2"], [data-kc="3"], [data-kc="4"]) output { color: var(--knum); font-weight: 500; }
+@media (min-width: 561px) {
+  :root[data-ui="alu"] input[type=range][data-alu-knob] { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+  :root[data-ui="alu"] .aknob { display: block; position: relative; flex: none; width: 30px; height: 30px; margin: 4px 6px; border-radius: 50%; background: var(--kcap); cursor: ns-resize; touch-action: none;
+    transform: rotate(calc(-135deg + var(--p, 0) * 270deg));
+    box-shadow: inset 0 -2px 0 rgba(0, 0, 0, .2), inset 0 0 0 1px rgba(0, 0, 0, .45), 0 1px 0 rgba(0, 0, 0, .22), 0 0 0 3px var(--panel2) !important; }
+  :root[data-ui="alu"] .aknob::after { content: ""; position: absolute; left: 50%; top: 4px; width: 2.5px; height: 8px; margin-left: -1.25px; border-radius: 1px; background: var(--kptr); }
+  :root[data-ui="alu"] .aknob.dis { opacity: .45; cursor: default; }
+  :root[data-ui="alu"] :is(.ctrl, .dev-main):focus-within > .aknob { outline: 2px solid var(--ink); outline-offset: 4px; }
+  :root[data-ui="alu"] .aknob.turning { box-shadow: inset 0 -2px 0 rgba(0, 0, 0, .2), inset 0 0 0 1px rgba(0, 0, 0, .45), 0 0 0 3px var(--ink) !important; }
+  /* the rack row: the knob, then its number beside it */
+  :root[data-ui="alu"] .dev-main:has(> .aknob) { justify-content: flex-start; gap: 4px; }
+  :root[data-ui="alu"] .dev-main:has(> .aknob) > output { min-width: 4.5em; text-align: left; }
+  /* the radio's knobs: 40 px, the knob on the left, label and number on the right */
+  :root[data-ui="alu"] .ctrl:not(.dev-main):has(> .aknob) { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 10px; align-items: center; }
+  :root[data-ui="alu"] .ctrl:not(.dev-main):has(> .aknob) > .row { grid-column: 2; grid-row: 1; min-width: 0; }
+  :root[data-ui="alu"] .ctrl:not(.dev-main):has(> .aknob) > .aknob { grid-column: 1; grid-row: 1; width: 40px; height: 40px; margin: 6px; }
+  :root[data-ui="alu"] .ctrl:not(.dev-main):has(> .aknob) > .aknob::after { top: 5px; height: 11px; }
+  :root[data-ui="alu"] .ctrl:not(.dev-main):has(> .aknob) > :not(.row):not(.aknob):not(input) { grid-column: 1 / -1; }
+  /* (fix-30, ac5) the name beside the knob, the die and the number stacked on its right, so a knob group is narrow;
+     the three radio knobs take as many columns as fit (a group needs about 172 px), never past the section's edge */
+  :root[data-ui="alu"] .ctrls.three { grid-template-columns: repeat(auto-fit, minmax(172px, 1fr)); }
+  :root[data-ui="alu"] .ctrl:not(.dev-main):has(> .aknob) > .row { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; row-gap: 2px; align-items: center; }
+  :root[data-ui="alu"] .ctrl:not(.dev-main):has(> .aknob) > .row > * { grid-column: 1; }
+  :root[data-ui="alu"] .ctrl:not(.dev-main):has(> .aknob) > .row > .lbl { grid-row: 1 / span 2; align-self: center; min-width: 0; overflow-wrap: anywhere; }
+  :root[data-ui="alu"] .ctrl:not(.dev-main):has(> .aknob) > .row > .dice { grid-column: 2; grid-row: 1; justify-self: end; margin: 0; }
+  :root[data-ui="alu"] .ctrl:not(.dev-main):has(> .aknob) > .row > output { grid-column: 2; grid-row: 2; justify-self: end; }
+}
+.aknob { display: none; }
+/* phone: the slider stays, its cap in the knob's colour with a dark rim */
+@media (max-width: 560px) {
+  :root[data-ui="alu"] input[type=range][data-alu-knob]::-webkit-slider-thumb { width: 16px; height: 28px; margin-top: -13px; background: var(--kcap); border: 1px solid rgba(0, 0, 0, .6); }
+  :root[data-ui="alu"] input[type=range][data-alu-knob]::-moz-range-thumb { width: 16px; height: 28px; background: var(--kcap); border: 1px solid rgba(0, 0, 0, .6); }
+  :root[data-ui="alu"] input[type=range][data-alu-knob] { height: 32px; }
+}
+
+/* ---------- phase D (theme-alu D12): the console's commands as square keys, the letter bottom right ---------- */
+:root[data-ui="alu"] .steer-console .steer-btn:not(.arr-pm) { position: relative; display: inline-flex; align-items: flex-start; justify-content: flex-start; gap: 6px; min-width: 92px; min-height: 48px; padding: 6px 24px 16px 8px; text-align: left; line-height: 1.2; }
+:root[data-ui="alu"] .steer-console .steer-btn:not(.arr-pm) .steer-key { position: absolute; top: auto; right: 6px; bottom: 5px; min-width: 0; height: auto; margin: 0; padding: 0; border: 0; font: 500 12px/1 var(--mono); color: var(--muted); opacity: 1; }
+:root[data-ui="alu"] .steer-console .steer-btn:not(.arr-pm)[disabled] .steer-key { opacity: .6; }
+:root[data-ui="alu"] .arr-inst .arr-key { border-color: var(--ctl-line); color: var(--muted); opacity: 1; }
+
+/* ---------- phase E (theme-alu D13): the numbers the open track's knobs write, in the knobs' colours, on the Alu code
+   screen; the editor's .knob(n) slider of such a knob too. The colours are the code screen's (black in both themes) ---------- */
+:root[data-ui="alu"] #edhost[data-code-theme="alu"] .ck-n { font-weight: 500; text-decoration: underline 2px var(--ckc); text-underline-offset: 3px; }
+:root[data-ui="alu"] #edhost[data-code-theme="alu"] :is(.ck-n, .ck-n *) { color: var(--ckc) !important; }
+:root[data-ui="alu"] #edhost[data-code-theme="alu"] :is(.ck-1, .cm-knob[data-kc="1"]) { --ckc: #4d94ff; }
+:root[data-ui="alu"] #edhost[data-code-theme="alu"] :is(.ck-2, .cm-knob[data-kc="2"]) { --ckc: #2fd083; }
+:root[data-ui="alu"] #edhost[data-code-theme="alu"] :is(.ck-3, .cm-knob[data-kc="3"]) { --ckc: #f2f2ec; }
+:root[data-ui="alu"] #edhost[data-code-theme="alu"] :is(.ck-4, .cm-knob[data-kc="4"]) { --ckc: #ff6a2b; }
+/* the editor's knob slider on the black screen: a light cap (the ink cap of the page would vanish), coloured by its knob */
+:root[data-ui="alu"] #edhost[data-code-theme="alu"] .cm-knob { color: var(--ckc, #a5a59f); }
+:root[data-ui="alu"] #edhost[data-code-theme="alu"] .cm-knob input[type=range]::-webkit-slider-runnable-track { background: #55554f; }
+:root[data-ui="alu"] #edhost[data-code-theme="alu"] .cm-knob input[type=range]::-webkit-slider-thumb { background: var(--ckc, #f0f0ea); border-color: rgba(0, 0, 0, .6); box-shadow: none !important; }
+:root[data-ui="alu"] #edhost[data-code-theme="alu"] .cm-knob input[type=range]::-moz-range-thumb { background: var(--ckc, #f0f0ea); border-color: rgba(0, 0, 0, .6); }
+
+/* ---------- corners (fix-30): no element rounder than the theme allows for its size. Cards and strips 8, rows of keys 6
+   (the neon tokens --r-card 14 and --r-row 8 gave the combos, the instrument boxes, the drop zone and the growth
+   panel round corners), chips, small keys and anything up to 32 px tall 4, fields 5. Round by nature stays round:
+   knobs, LEDs, dots. Checked by an audit of every main view in L1-L3 at 1440 and 390 px ---------- */
+:root[data-ui="alu"] { --r-card: 8px; --r-row: 6px; }
+:root[data-ui="alu"] :is(.btn.small, .arr-pm, .dice-combo, .hand-last, .bpm button, .pb-now, .stagebar .chip, .mode-btn) { border-radius: 4px; }
+:root[data-ui="alu"] .out-combo { border-radius: 6px; }
+:root[data-ui="alu"] .radio-strip .onair { border-radius: 4px 0 0 4px; }
+:root[data-ui="alu"] .radio-strip .rs-now { border-radius: 0 4px 4px 0; }
+@media (max-width: 640px) {
+  :root[data-ui="alu"] :is(.pb-btn, .pbar .play, .pbar .stopbtn, .mode-btn, .bar .btn.icon) { border-radius: 4px; }
+}
+
+/* ---------- small fixes from the owner's tests (fix-30) ---------- */
+/* the legend's «in the song» mark is a label like the others: lowercase (the letters on the chips keep their case) */
+:root[data-ui="alu"] .pat-leg .pat-badge { text-transform: lowercase; letter-spacing: .02em; font-weight: 500; }
+/* phone: the rack switch keeps ALU's slot; neon's round frame behind it (the pill drawn by ::before) goes */
+@media (max-width: 560px) { :root[data-ui="alu"] .dev-row .led::before { display: none; } }

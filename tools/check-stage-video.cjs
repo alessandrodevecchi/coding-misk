@@ -2,7 +2,8 @@
 // Groups (--only a,b): look (menu, reload, a song's own look, the fallback), renders (every render on the video in neon,
 // hardware and light, 16:9 and 9:16 pictures, pass times), size (Fill, Fit with the theme's bands, Stretch), muted
 // (the element muted, the master output equal to Palco), time (pause, play on, a seek leaves a stage video alone, one
-// video per song and the bag), hidden (background tab, scrolled fully and half away, full-screen code, Soul display,
+// video per song and the bag), hidden (background tab, scrolled fully and half away, full-screen code, Soul display
+// override in L1 and in the stage's place in L2 and L3, the stage hidden by the person in each layout, a pinned stage,
 // a return within the grace), grace (60 s hidden, 30 s after another look, a return after the release from 0 with the
 // fallback look first), memory (Normal draw time at 1080p, the heap over 20 radio songs, one element and one URL, the
 // processes' memory with a paused element, the reopen time of the test files and a 4K file), audio (D9b: long tasks
@@ -10,6 +11,8 @@
 // folders in the origin private file system), track (the Decode track video), session (the session video).
 // Usage: PORT=5311 PLAYWRIGHT_CORE=... node tools/check-stage-video.cjs [shots-dir] [--only look,renders,…] [--json out]
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+const { follow } = require('./radio-view.cjs');
+const { pickUi } = require('./ui-menu.cjs');
 const fs = require('node:fs'), path = require('node:path'), { execFileSync } = require('node:child_process');
 const { tapOutput, outputPeak } = require('./output-peak.cjs');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -31,7 +34,7 @@ const FILE_RGB = { red: [200, 40, 50], green: [40, 170, 70], blue: [40, 80, 200]
 
 async function open(browser, store = {}, { width = 1400, height = 950 } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height } });
-  const page = await ctx.newPage(), errors = [], late = [];
+  const page = follow(await ctx.newPage()), errors = [], late = [];
   page.on('pageerror', e => errors.push(e.message));
   page.on('console', m => { if (m.text() === 'skip query: too late') late.push(Date.now()); });
   await page.goto(URL0); await sleep(1500);
@@ -82,7 +85,7 @@ const opfsWrite = (page, p, b64) => page.evaluate(async ([p, b]) => {
 const opfsClear = page => page.evaluate(async () => { const root = await navigator.storage.getDirectory(); for await (const k of root.keys()) await root.removeEntry(k, { recursive: true }); });
 const SVF = page => page.evaluate(() => globalThis.codingMiskStageVideo.folders());
 // the settings page, scrolled to the "Stage videos" card
-const openCard = async page => { await page.evaluate(() => { if (document.querySelector('#tab-impostazioni').hidden) document.querySelector('#open-settings').click(); }); await sleep(700); await page.locator('#set-stage-videos').scrollIntoViewIfNeeded(); await sleep(200); };
+const openCard = async page => { await page.evaluate(() => { if (document.querySelector('#tab-impostazioni').hidden) document.querySelector('#open-settings').click(); }); await sleep(700); await page.evaluate(() => document.querySelector('[data-set-nav="stage"]').click()); await sleep(200); await page.locator('#set-stage-videos').scrollIntoViewIfNeeded(); await sleep(200); };
 // the INIT patches in a page already open (a context made without them)
 const withFolders = async (ctx, page, LAYOUT) => {
   await page.evaluate(() => { localStorage.removeItem('coding-misk-stage-video'); indexedDB.deleteDatabase('coding-misk-stage-videos'); });
@@ -151,7 +154,7 @@ const play = async page => { if (!(await page.evaluate(() => document.querySelec
     const renders = await page.evaluate(() => [...document.querySelectorAll('#renders option')].map(o => o.value));
     const times = {};
     for (const ui of ['neon', 'hw', 'light']) {
-      await page.click(`[data-uitheme="${ui}"]`); await sleep(400);
+      await pickUi(page, ui); await sleep(400);
       for (const r of renders) {
         await page.selectOption('#renders', r); await sleep(r === 'normal' ? 600 : 900);
         const s = await S(page);
@@ -161,7 +164,7 @@ const play = async page => { if (!(await page.evaluate(() => document.querySelec
       }
     }
     // 9:16: the stage drawn into a vertical video target, shown fitted
-    await page.click('[data-uitheme="neon"]'); await sleep(300);
+    await pickUi(page, 'neon'); await sleep(300);
     for (const r of ['normal', 'led', 'ascii']) {
       await page.selectOption('#renders', r); await sleep(300);
       await page.evaluate(() => globalThis.codingMiskVisuals.setTarget({ w: 1080, h: 1920 })); await sleep(900);
@@ -268,7 +271,7 @@ const play = async page => { if (!(await page.evaluate(() => document.querySelec
     const opens0 = (await S(page)).stats.opens;
     // background tab: a headless browser keeps every page visible, so the page is told it is hidden (document.hidden
     // and the visibilitychange event, what the layer reads)
-    const other = await ctx.newPage(); await other.goto('about:blank'); await other.bringToFront(); await sleep(500);
+    const other = follow(await ctx.newPage()); await other.goto('about:blank'); await other.bringToFront(); await sleep(500);
     const realHidden = await page.evaluate(() => document.hidden);
     const setHidden = h => page.evaluate(h => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => h }); document.dispatchEvent(new Event('visibilitychange')); }, h);
     if (!realHidden) await setHidden(true);
@@ -304,6 +307,42 @@ const play = async page => { if (!(await page.evaluate(() => document.querySelec
       await page.click('.sb-panel [data-act="override"]'); await sleep(1800);
       check(!(await paused(page)), 'the override off: the video plays again');
     } else check(false, 'the Soul display override set by the check', soulOk);
+    // L2 and L3 (layouts-and-navigation D5, task 3.3): the column's stage counts as visible; the Soul display in the
+    // stage's place sends the stage to size zero, which the layout tells as hidden; closing it brings the video back
+    await page.evaluate(() => globalThis.codingMiskSoulDisplay.powerOff()); await sleep(4500);
+    for (const l of ['l2', 'l3']) {
+      await page.evaluate(l => globalThis.codingMiskLayout.setLayout(l), l); await sleep(900);
+      check(!(await paused(page)), `${l.toUpperCase()}: the stage in view, the video plays`);
+      await page.evaluate(() => globalThis.codingMiskSoulDisplay.reveal()); await sleep(1500);
+      await page.click('.soul-tab .st-open'); await sleep(2500);
+      s = await S(page);
+      const off = await page.evaluate(() => globalThis.codingMiskSoulDisplay.stageOff);
+      check(off && s.hidden && s.paused, `${l.toUpperCase()}: the Soul display in the stage's place, the stage at size zero counts as hidden and the video pauses`, JSON.stringify({ off, hidden: s.hidden, paused: s.paused }));
+      await sleep(3000); await page.evaluate(() => globalThis.codingMiskSoulDisplay.powerOff()); await sleep(4500);
+      s = await S(page);
+      check(!s.hidden && !s.paused, `${l.toUpperCase()}: the display closed, the video plays again`, JSON.stringify({ hidden: s.hidden, paused: s.paused }));
+    }
+    await page.evaluate(() => globalThis.codingMiskLayout.setLayout('l1')); await sleep(300);
+    // the stage hidden by the person (layouts-and-navigation 5.2): hidden for the video, back on show; a pinned stage
+    // (L1, L3) stays in view while the tab scrolls, so the video plays on
+    for (const l of ['l1', 'l2', 'l3']) {
+      await page.evaluate(l => globalThis.codingMiskLayout.setLayout(l), l); await sleep(700);
+      await page.click('#stage-hide'); await sleep(900);
+      s = await S(page);
+      check(s.hidden && s.paused, `${l.toUpperCase()}: the stage hidden by the person counts as hidden and the video pauses`, JSON.stringify({ hidden: s.hidden, paused: s.paused }));
+      await page.click('#stage-show'); await sleep(900);
+      s = await S(page);
+      check(!s.hidden && !s.paused && s.stats.opens === opens0, `${l.toUpperCase()}: shown again within the grace, the video goes on, not reopened`, JSON.stringify({ hidden: s.hidden, paused: s.paused, opens: s.stats.opens }));
+    }
+    for (const l of ['l1', 'l3']) {
+      await page.evaluate(l => globalThis.codingMiskLayout.setLayout(l), l); await sleep(500);
+      await page.evaluate(() => globalThis.codingMiskLayout.setPinned(true)); await sleep(500);
+      await page.evaluate(() => { document.body.style.minHeight = '4000px'; window.scrollTo(0, 2500); }); await sleep(900);
+      s = await S(page);
+      check(!s.hidden && !s.paused, `${l.toUpperCase()}: the stage pinned and the tab scrolled far down, the video plays`, JSON.stringify({ hidden: s.hidden, paused: s.paused, y: await page.evaluate(() => scrollY) }));
+      await page.evaluate(() => { globalThis.codingMiskLayout.setPinned(false); window.scrollTo(0, 0); }); await sleep(500);
+    }
+    await page.evaluate(() => globalThis.codingMiskLayout.setLayout('l1')); await sleep(300);
     check(!errors.length, 'hidden: no page errors', errors.join('; '));
     await ctx.close();
   }
@@ -383,16 +422,16 @@ const play = async page => { if (!(await page.evaluate(() => document.querySelec
     const heapRun = async l => {
       await pickLook(page, l); await page.click('#stop').catch(() => {});
       await page.evaluate(() => { document.querySelector('[data-tab="radio"]').click(); }); await sleep(800);
-      await page.click('#radio-start'); await sleep(6000);
+      await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(6000);
       const heaps = [];
       for (let i = 0; i < 20; i++) {
-        await page.click('#radio-skip'); await sleep(2500);
+        await page.click('#pb-next'); await sleep(2500);
         await cdp.send('HeapProfiler.collectGarbage');
         const m = await cdp.send('Performance.getMetrics').catch(() => null);
         heaps.push(m ? Math.round(m.metrics.find(x => x.name === 'JSHeapUsedSize').value / 1048576) : 0);
       }
       const st = await S(page);
-      await page.click('#radio-start').catch(() => {}); await sleep(800);
+      await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))).catch(() => {}); await sleep(800);
       return { heaps, st };
     };
     await cdp.send('Performance.enable');
@@ -469,8 +508,8 @@ const play = async page => { if (!(await page.evaluate(() => document.querySelec
       await page.evaluate(() => globalThis.codingMiskStageVideo.layer.setGraces({}));
       await page.click('#play'); await sleep(500);
       await page.evaluate(() => { document.querySelector('[data-tab="radio"]').click(); }); await sleep(600);
-      await act('radio'); await page.click('#radio-start'); await sleep(7000);
-      for (let i = 0; i < 20; i++) { await act('radio'); await page.click('#radio-skip'); await sleep(4000); }
+      await act('radio'); await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(7000);
+      for (let i = 0; i < 20; i++) { await act('radio'); await page.click('#pb-next'); await sleep(4000); }
       phase('end');
       const lt = (await page.evaluate(() => window.__lt)).filter(x => x.s >= acts[0].at && x.d > 50);
       const ev = video ? (await S(page)).stats.events.filter(e => ['open', 'ready', 'seek', 'release'].includes(e.what)).map(e => e.at) : [];
@@ -505,7 +544,7 @@ const play = async page => { if (!(await page.evaluate(() => document.querySelec
   if (ONLY.includes('folders')) {
     const ctx = await browser.newContext({ viewport: { width: 1300, height: 950 } });
     await ctx.addInitScript(INIT);
-    const page = await ctx.newPage(), errors = [];
+    const page = follow(await ctx.newPage()), errors = [];
     page.on('pageerror', e => errors.push(e.message));
     await page.goto(URL0); await sleep(1500);
     await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); localStorage.setItem('coding-misk-lang', '"en"'); });
@@ -584,7 +623,7 @@ const play = async page => { if (!(await page.evaluate(() => document.querySelec
     {
       const c2 = await browser.newContext({ viewport: { width: 1300, height: 950 } });
       await c2.addInitScript(INIT);
-      const p2 = await c2.newPage();
+      const p2 = follow(await c2.newPage());
       await p2.goto(URL0); await sleep(1000);
       await p2.evaluate(() => { sessionStorage.setItem('svNoFolders', '1'); localStorage.setItem('coding-misk-lang', '"en"'); });
       await p2.reload(); await sleep(2500);
@@ -671,7 +710,7 @@ const play = async page => { if (!(await page.evaluate(() => document.querySelec
     const diff = (a, b) => { let n = 0; for (let i = 0; i < Math.min(a.length, b.length); i++) n += Math.abs(a[i] - b[i]); return n / a.length; };
     const px = (buf, x, y) => [0, 1, 2].map(c => buf[(y * 64 + x) * 3 + c]);
     const ctx = await browser.newContext({ viewport: { width: 1300, height: 1000 }, acceptDownloads: true });
-    const page = await ctx.newPage(), errors = [], downloads = [];
+    const page = follow(await ctx.newPage()), errors = [], downloads = [];
     page.on('pageerror', e => errors.push(e.message)); page.on('download', d => downloads.push(d));
     await page.goto(URL0); await sleep(1500);
     await page.evaluate(() => { localStorage.clear(); for (const [k, v] of Object.entries({ 'coding-misk-look': 'video', 'coding-misk-export-speed': 'real', 'coding-misk-video': { layout: 'visual', quality: '720p30', card: 'never', soulPanel: false, render: 'led' } })) localStorage.setItem(k, JSON.stringify(v)); });
@@ -728,7 +767,7 @@ const play = async page => { if (!(await page.evaluate(() => document.querySelec
     const rms = a => Math.sqrt(a.reduce((n, v) => n + v * v, 0) / Math.max(1, a.length));
     const load = () => require('node:os').loadavg().map(x => x.toFixed(1)).join(' ');
     const ctx = await browser.newContext({ viewport: { width: 1300, height: 950 }, acceptDownloads: true });
-    const page = await ctx.newPage(), errors = [], downloads = [], logs = [];
+    const page = follow(await ctx.newPage()), errors = [], downloads = [], logs = [];
     page.on('pageerror', e => errors.push(e.message)); page.on('download', d => downloads.push(d));
     page.on('console', m => { if (/\[fast video\] Video/.test(m.text())) logs.push(m.text()); });
     await page.goto(URL0); await sleep(1500);

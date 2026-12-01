@@ -7,6 +7,7 @@
 // Sorprendimi repeatable by seed, the voice track off, Da zero, the Artists tab, hardware faders, 400 px.
 // Usage: PLAYWRIGHT_CORE=... [PORT=5173] node tools/check-new-song.cjs [shots-dir]   (dev server on PORT, default 5173)
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+const { follow } = require('./radio-view.cjs');
 const fs = require('node:fs'), path = require('node:path');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let failed = 0;
@@ -26,7 +27,7 @@ const secs = s => { const m = /(\d+):(\d\d)\s*$/.exec(s || ''); return m ? +m[1]
   let browser;
   try { browser = await chromium.launch({ channel: 'chrome', headless: true }); } catch (e) { browser = await chromium.launch({ headless: true }); }
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 1100 } });
-  const page = await ctx.newPage();
+  const page = follow(await ctx.newPage());
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.goto(`http://localhost:${PORT}/`); await sleep(2500);
@@ -85,6 +86,9 @@ const secs = s => { const m = /(\d+):(\d\d)\s*$/.exec(s || ''); return m ? +m[1]
   check(picked.length > 1, `a genre chip (${genre}) picks the styles of that genre`, picked.join());
   await page.evaluate(() => { const el = document.getElementById('ns-energy'); el.value = 0.9; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); });
   await fold('voices');
+  // (the section's head is the Voices group's collapsible head: no second head inside, ui-polish-help-voices-complexity D4)
+  const nsv = await page.evaluate(() => { const g = document.querySelector('#ns-voices'); return g && { tag: g.tagName, nested: !!document.querySelector('#ns-body-voices .fold-group'), blocks: g.querySelectorAll('.voice-block').length }; });
+  check(nsv && nsv.tag === 'DIV' && !nsv.nested && nsv.blocks === 2, 'the Voices section: the two blocks under the section\'s head, no second head inside', JSON.stringify(nsv));
   await page.click('#ns-voice [data-rvoice-switch="track"]'); await sleep(200);
   const r1 = await radioSaved(), p1 = await panel();
   check(r1.energy === 0.4 && !(r1.voices && r1.voices.track === false) && p1.energy === 0.9 && p1.voices.track === false, 'energy 0.9 and the voice track off in the panel leave the radio alone', JSON.stringify({ radio: r1.energy, panel: p1.energy }));

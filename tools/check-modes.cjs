@@ -2,6 +2,8 @@
 // remembered tab, a link across modes, code and settings in both modes, phone width.
 // Usage: PLAYWRIGHT_CORE=... node tools/check-modes.cjs [shots-dir]   (dev server on :5173)
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+const { follow } = require('./radio-view.cjs');
+const { pickLang } = require('./ui-menu.cjs');
 const fs = require('node:fs'), path = require('node:path');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let failed = 0;
@@ -11,14 +13,14 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
 
 (async () => {
   const browser = await chromium.launch({ channel: 'chrome', headless: true });
-  const page = await (await browser.newContext({ viewport: { width: 1300, height: 1000 } })).newPage();
+  const page = follow(await (await browser.newContext({ viewport: { width: 1300, height: 1000 } })).newPage());
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.goto(`http://localhost:${process.env.PORT || 5173}/`); await sleep(2500);
   // a tab remembered from before the modes existed
   await page.evaluate(() => { localStorage.clear(); localStorage.setItem('coding-misk-tab', JSON.stringify('stili')); });
   await page.reload(); await sleep(3500);
-  const visibleTabs = () => page.$$eval('.tabs .tab', xs => xs.filter(x => !x.hidden).map(x => x.dataset.tab).join());
+  const visibleTabs = () => page.$$eval('.tabs .tab, #lab-nav:not([hidden]) .snav-item', xs => xs.filter(x => !x.hidden).map(x => x.dataset.tab).join());
   const pressed = () => page.$$eval('.mode-btn', xs => xs.filter(x => x.getAttribute('aria-pressed') === 'true').map(x => x.dataset.mode).join());
   check((await pressed()) === 'lab' && await page.isVisible('#tab-stili'), 'an old remembered tab opens in its mode', await pressed());
   check((await visibleTabs()) === 'artisti,stili,generi,suoni,voci,pattern,guida,lezioni,riferimenti', 'Groove Lab tabs', await visibleTabs());
@@ -72,10 +74,12 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
   await page.click('#tab-generi [data-genre-style="phonk"]'); await sleep(400);
   check(await page.isVisible('#tab-stili') && /Phonk/.test(await page.innerText('#tab-stili')), 'a style chip opens the style');
   await page.click('[data-tab="generi"]'); await sleep(300);
-  await page.click('#tab-generi [data-genre-radio="trance"]'); await sleep(2500);
-  const r = await page.evaluate(() => ({ on: globalThis.codingMiskRadio.on, styles: globalThis.codingMiskRadio.options.styles }));
+  await page.click('#tab-generi [data-genre-radio="trance"]');
+  // (the radio's first song can take longer than 2.5 s to start on a loaded machine: wait up to 15 s for it)
+  let r = null;
+  for (let i = 0; i < 60; i++) { await sleep(250); r = await page.evaluate(() => ({ on: globalThis.codingMiskRadio.on, styles: globalThis.codingMiskRadio.options.styles })); if (i >= 9 && r.on) break; }
   check(await page.isVisible('#tab-radio') && r.on && r.styles.length && r.styles.every(id => /trance/.test(id)), 'listen to a genre in the radio', JSON.stringify(r));
-  await page.click('#radio-start'); await sleep(300);
+  await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(300);
 
   // the Guide (#48): its own tab next to the Strudel lessons; chips scroll; "Show me" opens the feature; "?" from a tab
   await page.click('[data-mode="lab"]'); await page.click('[data-tab="guida"]'); await sleep(400);
@@ -92,26 +96,31 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
   check(top >= -2 && top < 200, 'a chip scrolls to its card', `${Math.round(top)}`);
   if (shots) await page.screenshot({ path: path.join(shots, 'guide.png') });
   await page.click('#g-radio [data-g-show]'); await sleep(500);
-  check((await pressed()) === 'ascolta' && await page.isVisible('#tab-radio') && await page.$eval('#radio-start', el => el.classList.contains('g-flash')), '"Show me" opens the Radio and flashes On air');
+  check((await pressed()) === 'ascolta' && await page.isVisible('#tab-radio') && await page.$eval('#tab-radio .radio-onair', el => el.classList.contains('g-flash')), '"Show me" opens the Radio and flashes its Play this');
   await sleep(2200);
-  const help = await page.$('#tab-radio .g-help');
-  check(!!help, 'the Radio tab has a "?"');
-  if (help) { await help.click(); await sleep(500); check((await pressed()) === 'lab' && await page.isVisible('#tab-guida') && await page.$eval('#g-radio', el => el.classList.contains('g-flash')), '"?" opens the Guide on the Radio card'); }
+  // the help (ui-polish-help-voices-complexity D1, D2): the Radio's icon opens its popover, "Open in the Guide" the
+  // Guide on the Radio card; every tab has its help button (the navigation's icon, or the "?" of its intro or strip)
+  const help = await page.$('#radio-nav .snav-help');
+  check(!!help, 'the Radio has its help icon');
+  if (help) { await help.click(); await sleep(700); await page.click('#help-pop [data-hp-guide]'); await sleep(600); check((await pressed()) === 'lab' && await page.isVisible('#tab-guida') && await page.$eval('#g-radio', el => el.classList.contains('g-flash')), 'the help\'s "Open in the Guide" opens the Guide on the Radio card'); }
   for (const tb of ['componi', 'brani', 'decode', 'playlist', 'artisti', 'stili', 'generi', 'suoni', 'pattern', 'lezioni', 'riferimenti']) {
     await page.click(`[data-mode="${['componi', 'brani', 'decode', 'playlist'].includes(tb) ? 'ascolta' : 'lab'}"]`); await page.click(`[data-tab="${tb}"]`); await sleep(250);
-    if (!(await page.$(`#tab-${tb} .g-help`))) check(false, `the ${tb} tab has a "?"`);
+    const ok = await page.evaluate(id => { const nav = id === 'componi' ? '#cp-nav' : document.getElementById('lab-nav').hidden ? null : '#lab-nav'; const b = (nav && document.querySelector(`${nav} .snav-help`)) || document.querySelector(`#tab-${id} .sec-help`); return !!b && !!b.offsetParent; }, tb);
+    if (!ok) check(false, `the ${tb} tab has its help button`);
   }
   // Italian names (the English strings had slipped into the Italian ones)
-  await page.click('[data-lang="it"]'); await sleep(400);
-  check((await page.innerText('[data-tab="artisti"]')).toLowerCase() === 'artisti' && (await page.innerText('[data-tab="stili"]')).toLowerCase() === 'stili', 'Artists and Styles in Italian');
-  await page.click('[data-lang="en"]'); await sleep(300);
+  await pickLang(page, 'it'); await sleep(400);
+  check((await page.innerText('[data-tab="artisti"] .snav-name')).toLowerCase() === 'artisti' && (await page.innerText('[data-tab="stili"] .snav-name')).toLowerCase() === 'stili', 'Artists and Styles in Italian');
+  await pickLang(page, 'en'); await sleep(300);
 
   // phone
   await page.setViewportSize({ width: 390, height: 900 }); await sleep(400);
   for (const m of ['ascolta', 'lab']) {
     await page.click(`[data-mode="${m}"]`); await sleep(300);
     const sw = await page.evaluate(() => document.documentElement.scrollWidth);
-    const allIn = await page.$$eval('.tabs .tab', xs => xs.filter(x => !x.hidden).every(x => { const r = x.getBoundingClientRect(); return r.right <= innerWidth && r.width > 0; }));
+    // (Listen's tabs are one row in the header that scrolls sideways, layouts-and-navigation D3; the Groove Lab's row
+    // wraps under the header until its views come, task 2.4)
+    const allIn = await page.$$eval('.tabs .tab', xs => xs.filter(x => !x.hidden).every(x => { const r = x.getBoundingClientRect(), nav = x.closest('.tabs'), n = nav.getBoundingClientRect(); return r.width > 0 && (nav.classList.contains('head-tabs') ? n.right <= innerWidth && x.offsetLeft + x.offsetWidth <= nav.scrollWidth : r.right <= innerWidth); }));
     check(sw <= 392 && allIn, `phone: ${m} fits without horizontal scroll`, `${sw}px`);
   }
   if (shots) await page.screenshot({ path: path.join(shots, 'phone.png') });

@@ -14,15 +14,14 @@ Before starting work, read the last entries of `DEVLOG.md` (Italian) and run `gh
 ## Open changes
 
 <!-- generated:changes -->
-OpenSpec changes not archived: 135. With open tasks: 47. All tasks ticked, waiting to be archived: 88.
+OpenSpec changes not archived: 154. With open tasks: 47. All tasks ticked, waiting to be archived: 107.
 
 | Change | Open tasks | Tasks |
 | --- | --- | --- |
-| [ai-assistant](../../openspec/changes/ai-assistant/tasks.md) | 10 | 19 |
+| [ai-assistant](../../openspec/changes/ai-assistant/tasks.md) | 10 | 21 |
 | [code-now](../../openspec/changes/code-now/tasks.md) | 1 | 9 |
 | [code-widgets](../../openspec/changes/code-widgets/tasks.md) | 3 | 31 |
 | [console-add-ahead](../../openspec/changes/console-add-ahead/tasks.md) | 1 | 18 |
-| [console-track-card](../../openspec/changes/console-track-card/tasks.md) | 13 | 13 |
 | [crescendo](../../openspec/changes/crescendo/tasks.md) | 1 | 31 |
 | [crescendo-code](../../openspec/changes/crescendo-code/tasks.md) | 1 | 9 |
 | [decode-beat-tracker](../../openspec/changes/decode-beat-tracker/tasks.md) | 1 | 21 |
@@ -55,9 +54,10 @@ OpenSpec changes not archived: 135. With open tasks: 47. All tasks ticked, waiti
 | [radio-profiles](../../openspec/changes/radio-profiles/tasks.md) | 1 | 36 |
 | [radio-variation](../../openspec/changes/radio-variation/tasks.md) | 1 | 17 |
 | [random-sound-params](../../openspec/changes/random-sound-params/tasks.md) | 1 | 31 |
+| [render-lines](../../openspec/changes/render-lines/tasks.md) | 1 | 10 |
 | [settings-polish](../../openspec/changes/settings-polish/tasks.md) | 1 | 14 |
 | [song-library-meta](../../openspec/changes/song-library-meta/tasks.md) | 1 | 10 |
-| [sound-modulation](../../openspec/changes/sound-modulation/tasks.md) | 8 | 40 |
+| [sound-modulation](../../openspec/changes/sound-modulation/tasks.md) | 8 | 43 |
 | [switch-styles](../../openspec/changes/switch-styles/tasks.md) | 2 | 8 |
 | [track-to-code](../../openspec/changes/track-to-code/tasks.md) | 11 | 42 |
 | [varied-openings](../../openspec/changes/varied-openings/tasks.md) | 1 | 28 |
@@ -66,7 +66,7 @@ OpenSpec changes not archived: 135. With open tasks: 47. All tasks ticked, waiti
 | [voice-style-combos](../../openspec/changes/voice-style-combos/tasks.md) | 1 | 12 |
 | [widget-render-styles](../../openspec/changes/widget-render-styles/tasks.md) | 2 | 21 |
 
-Ticked and not archived: `added-tracks-play`, `after-tests-oct28`, `app-guide`, `arp-patterns`, `artists-and-styles`, `backfill-app-features`, `clear-names`, `code-follow-toggle`, `code-lanes`, `code-over-visual`, `code-themes`, `code-writing`, `console-add-waves`, `continue-in-radio`, `curve-look`, `decode-library`, `decode-round13`, `decode-round14`, `decode-round15`, `denser-renders`, `director-fold-ring`, `extend-song`, `fast-export`, `fast-video`, `faster-checks`, `fm-like-effects`, `fragment-extras`, `growth-in-background`, `human-typing`, `kick-variety`, `knowledge-base`, `level-headroom`, `light-start`, `lines-ahead-balanced`, `live-coder-growth`, `my-phrases`, `narrator-ghost-row`, `oscilloscope-smudge`, `pattern-followups`, `phrase-any-voice`, `pianoroll-one-row`, `playlists`, `poetic-steps`, `procedural-visuals`, `profile-options`, `radio-chooser-versions`, `radio-compilation`, `radio-curves`, `radio-fast-export`, `radio-invented-style-chip`, `radio-knob-locks`, `radio-phrase-speaker`, `radio-sessions-in-playlists`, `radio-steering`, `random-tools`, `real-voices`, `reused-lines`, `riser-grown-songs`, `saved-patterns-hide`, `saved-patterns-list`, `session-choice-prepared`, `session-video`, `shape-search`, `song-functions`, `song-own-settings`, `song-search`, `song-soul`, `song-transitions`, `song-trash`, `sound-guard`, `spoken-text-on-stage`, `stage-app-widgets`, `stage-video`, `strudel-catalog`, `takeover-pending-edit`, `test-fixes`, `timeline-growth`, `two-modes`, `typing-lines`, `typing-mistakes`, `vertical-clips`, `voice-controls`, `voice-full-controls`, `voice-function`, `voice-placement`, `voice-track-tuning`, `widgets-on-stage`, `written-like-coder`.
+Ticked and not archived: `added-tracks-play`, `after-tests-oct28`, `app-guide`, `arp-patterns`, `artists-and-styles`, `backfill-app-features`, `clear-names`, `code-follow-toggle`, `code-lanes`, `code-over-visual`, `code-themes`, `code-writing`, `console-add-waves`, `console-track-card`, `continue-in-radio`, `controls-polish`, `curve-look`, `decode-held-notes`, `decode-library`, `decode-round13`, `decode-round14`, `decode-round15`, `denser-renders`, `director-fold-ring`, `export-gear-playlist`, `extend-song`, `fast-export`, `fast-video`, `faster-checks`, `fm-like-effects`, `fragment-extras`, `growth-in-background`, `hardware-compact`, `header-menu`, `human-typing`, `hw-checks`, `kick-variety`, `knobs-in-note`, `knowledge-base`, `lazy-load`, `level-headroom`, `light-start`, `lines-ahead-balanced`, `live-coder-growth`, `mixer-views`, `my-phrases`, `narrator-ghost-row`, `neon-compact`, `oscilloscope-smudge`, `pattern-followups`, `phrase-any-voice`, `pianoroll-one-row`, `play-source`, `playlist-open-in-compose`, `playlists`, `poetic-steps`, `procedural-visuals`, `profile-options`, `rack-compact`, `rack-graphs`, `radio-chooser-versions`, `radio-compilation`, `radio-curves`, `radio-fast-export`, `radio-invented-style-chip`, `radio-knob-locks`, `radio-phrase-speaker`, `radio-sessions-in-playlists`, `radio-steering`, `random-tools`, `real-voices`, `reused-lines`, `riser-grown-songs`, `saved-patterns-hide`, `saved-patterns-list`, `session-choice-prepared`, `session-video`, `settings-index`, `shape-search`, `song-functions`, `song-own-settings`, `song-search`, `song-soul`, `song-transitions`, `song-trash`, `sound-guard`, `spoken-text-on-stage`, `stage-app-widgets`, `stage-video`, `strudel-catalog`, `takeover-pending-edit`, `test-fixes`, `theme-alu`, `timeline-growth`, `two-modes`, `typing-lines`, `typing-mistakes`, `ui-polish-help-voices-complexity`, `vertical-clips`, `voice-controls`, `voice-full-controls`, `voice-function`, `voice-placement`, `voice-track-tuning`, `voices-pick`, `widgets-on-stage`, `written-like-coder`.
 <!-- /generated -->
 
 Many open tasks are the owner's listening tests or short videos for the owner. They are not code to write: leave them open and mention them.

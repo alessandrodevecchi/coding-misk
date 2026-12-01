@@ -6,6 +6,7 @@
 // the same song and bar (luci-rosse, Crescendo, bar 38, the hook muted by hand), a phone and the Settings card.
 // Usage: PLAYWRIGHT_CORE=... PORT=5173 node tools/check-code-themes.cjs [shots-dir] [--lang it|en] [--no-song]
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+const { pickUi } = require('./ui-menu.cjs');
 const fs = require('node:fs'), path = require('node:path');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let failed = 0;
@@ -90,12 +91,12 @@ const rgb = h => { const m = /^#?([0-9a-f]{6})$/i.exec(h); if (!m) return h; con
 
   // ---------- Automatic follows the app theme, a chosen theme stays; Neon follows the look ----------
   await setTheme({ theme: 'auto' });
-  await page.click('[data-uitheme="hw"]'); await sleep(400);
+  await pickUi(page, 'hw'); await sleep(400);
   s = await state(); check(s.id === 'amber' && s.installed === 'amber', 'Automatic: HW gives Amber, without a reload', s.installed);
   await setTheme({ theme: 'contrast-dark' });
-  await page.click('[data-uitheme="neon"]'); await sleep(300); await page.click('[data-uitheme="hw"]'); await sleep(300);
+  await pickUi(page, 'neon'); await sleep(300); await pickUi(page, 'hw'); await sleep(300);
   s = await state(); check(s.installed === 'contrast-dark', 'a chosen theme stays when the app theme changes', s.installed);
-  await page.click('[data-uitheme="neon"]'); await sleep(300);
+  await pickUi(page, 'neon'); await sleep(300);
   await setTheme({ theme: 'auto' });
   const looks = await CT(() => [...document.querySelectorAll('#looks option')].map(o => o.value).filter(v => v !== 'soul'));
   const pick = async v => { await page.selectOption('#looks', v); await sleep(400); };
@@ -168,14 +169,14 @@ const rgb = h => { const m = /^#?([0-9a-f]{6})$/i.exec(h); if (!m) return h; con
     const P = [['01', 'neon', 'neon-palco', { look: 'palco' }], ['02', 'neon', 'neon-sonar', { look: 'sonar' }], ['03', 'amber', 'ambra-hw', { ui: 'hw' }], ['04', 'terminal', 'terminale'], ['05', 'contrast-dark', 'alto-contrasto-scuro'], ['06', 'contrast-light', 'chiaro-alto-contrasto'],
       ['07', 'strudelTheme', 'strudel-strudelTheme'], ['08', 'teletext', 'strudel-teletext'], ['09', 'blackscreen', 'strudel-blackscreen'], ['10', 'whitescreen', 'strudel-whitescreen'], ['10b', 'bluescreen', 'strudel-bluescreen']];
     for (const [n, id, name, o = {}] of P) {
-      await page.click(`[data-uitheme="${o.ui || 'neon'}"]`); await sleep(200);
+      await pickUi(page, o.ui || 'neon'); await sleep(200);
       await pick(o.look || 'palco');
       await setTheme({ theme: id });
       await CT(async () => { try { await document.querySelector('strudel-editor').editor.evaluate(false); } catch (e) {} document.querySelector('#edhost').scrollTop = 0; });
       await sleep(900);
       await page.locator('.codecol').screenshot({ path: path.join(shots, `fatto-${n}-${name}.png`) });
     }
-    await page.click('[data-uitheme="neon"]'); await sleep(200);
+    await pickUi(page, 'neon'); await sleep(200);
     await setTheme({ theme: 'auto', dim: false }); await sleep(400);
     await page.locator('.codecol').screenshot({ path: path.join(shots, 'fatto-12-neon-righe-mute-non-attenuate.png') });
     await setTheme({ dim: true });
@@ -208,9 +209,9 @@ const rgb = h => { const m = /^#?([0-9a-f]{6})$/i.exec(h); if (!m) return h; con
 
   // ---------- the Settings card ----------
   await setTheme({ theme: 'auto' });
-  await page.click('#open-settings'); await sleep(600);
+  await page.click('#open-settings'); await sleep(600); await page.click('[data-set-nav="code"]'); await sleep(200);
   const card = await CT(() => { const sel = document.querySelector('#set-code-theme'); if (!sel) return null; const row = sel.closest('.set-row'); return { value: sel.value, groups: sel.querySelectorAll('optgroup').length, options: sel.options.length, hint: row.querySelector('.hint') ? row.querySelector('.hint').textContent : '' }; });
-  check(card && card.value === 'auto' && card.groups === 2 && card.options === 11, 'Settings → Appearance: Code theme with Automatic, the app\'s themes and Strudel\'s', JSON.stringify(card));
+  check(card && card.value === 'auto' && card.groups === 2 && card.options === 12, 'Settings → Code: Code theme with Automatic, the app\'s themes and Strudel\'s', JSON.stringify(card));
   check(card && /Neon/.test(card.hint), 'the line under the menu names the theme Automatic uses', card && card.hint);
   await page.selectOption('#set-code-theme', 'terminal'); await sleep(400);
   s = await state(); check(s.installed === 'terminal' && s.S.theme === 'terminal', 'choosing Terminal in Settings installs it and saves it', `${s.installed} ${JSON.stringify(s.S)}`);
@@ -226,7 +227,7 @@ const rgb = h => { const m = /^#?([0-9a-f]{6})$/i.exec(h); if (!m) return h; con
     await page.click('#tab-impostazioni [data-set-code-size="medium"]'); await sleep(200);
     await page.click('#tab-impostazioni [data-set-code-dim="1"]'); await sleep(200);
     await page.selectOption('#set-code-font', 'jetbrains'); await sleep(300);
-    const c = page.locator('#tab-impostazioni .set-card').first(); await c.screenshot({ path: path.join(shots, `fatto-13-impostazioni-aspetto-${LANG}.png`) });
+    const c = page.locator('#set-code'); await c.screenshot({ path: path.join(shots, `fatto-13-impostazioni-aspetto-${LANG}.png`) });
     await page.click('#open-settings'); await sleep(300);
     // a phone: Compose with the code below
     await page.setViewportSize({ width: 400, height: 860 }); await sleep(800);
@@ -239,17 +240,18 @@ const rgb = h => { const m = /^#?([0-9a-f]{6})$/i.exec(h); if (!m) return h; con
   // "Lit notes" (code-over-visual D6): Filled drops Strudel's frame of the playing notes and fills them; Outline back
   {
     if (await page.evaluate(() => document.querySelector('#tab-impostazioni').hidden)) { await page.click('#open-settings'); await sleep(500); }
+    await page.click('[data-set-nav="code"]'); await sleep(200);
     const lit = page.locator('#tab-impostazioni [data-set-code-lit="fill"]');
     if (await lit.count()) {
       await lit.click(); await sleep(400);
       const fill = await CT(() => ({ rule: (document.getElementById('misk-code-theme-vars') || {}).textContent || '', S: globalThis.codingMiskCodeThemes.settings().lit }));
       check(fill.S === 'fill' && /\[style\^="outline: solid 2px"\][^}]*outline: none[^}]*background-color/.test(fill.rule), 'Lit notes: Filled replaces the frame with a fill in the editor', fill.S);
-      if (shots) { const c = page.locator('#tab-impostazioni .set-card').first(); await c.screenshot({ path: path.join(shots, `lit-notes-fill-${LANG}.png`) }); }
+      if (shots) { const c = page.locator('#set-code'); await c.screenshot({ path: path.join(shots, `lit-notes-fill-${LANG}.png`) }); }
       // Underlined (settings-polish D1): the frame goes, an inset shadow draws the line, nothing moves
       await page.click('#tab-impostazioni [data-set-code-lit="underline"]'); await sleep(400);
       const und = await CT(() => ({ rule: (document.getElementById('misk-code-theme-vars') || {}).textContent || '', S: globalThis.codingMiskCodeThemes.settings().lit }));
       check(und.S === 'underline' && /\[style\^="outline: solid 2px"\][^}]*outline: none[^}]*box-shadow: inset 0 -2px 0/.test(und.rule) && !/background-color: color-mix/.test(und.rule), 'Lit notes: Underlined replaces the frame with a line under the token', und.S);
-      if (shots) { const c = page.locator('#tab-impostazioni .set-card').first(); await c.screenshot({ path: path.join(shots, `lit-notes-underline-${LANG}.png`) }); }
+      if (shots) { const c = page.locator('#set-code'); await c.screenshot({ path: path.join(shots, `lit-notes-underline-${LANG}.png`) }); }
       await page.click('#tab-impostazioni [data-set-code-lit="outline"]'); await sleep(300);
       const back = await CT(() => ((document.getElementById('misk-code-theme-vars') || {}).textContent || '').includes('outline: none'));
       check(!back, 'Lit notes: Outline is Strudel\'s frame again');

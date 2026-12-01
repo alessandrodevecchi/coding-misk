@@ -2,6 +2,7 @@ import '@strudel/repl';
 import { DENSITY_KEY, densityOf } from './visuals/density.js';
 import './style.css';
 import './theme-light.css';
+import './theme-alu.css';
 import { ideaCode } from './music.js';
 import { ideaRows } from './song/ideas.js';
 import { METERS, meterSteps, fitSteps, channelSteps, GUITAR_TYPES, GUITAR_PATTERNS, HARMONIES, KEYS, PROGS, WAVES, MOVES, BASS, ARPS, HOOKS, MODES, VOWELS, PADS, TEXTURES, TEX_RHYTHMS, KITS, ROWS, GROOVES, LOOKS, PICK_LOOKS, HIDDEN_LOOKS, RENDERS, DEFAULT, withVisuals, chordName } from './music.js';
@@ -21,6 +22,8 @@ import { PROFILES, PROFILE_IDS, resolveProfile, songProfile, cleanOverrides, gro
 import { TRIALS_KEY, configOf, controlsOf, cleanTrials, setTrial, withConfig, compactConfig, plannedOf, normalConfig, setDuration } from './live/song-config.js';
 import { OPENINGS, LEAD_OPENINGS, PACES, DEVELOPMENTS, resolveShape, resolveLead, shapeFacts, canPlay, SHAPES_VERSION } from './song/shapes.js';
 import { liveCode } from './live/live-code.js';
+import { UIS, UI_KEY, OLD_KEYS, pickUi, uiAttrs } from './theme-pick.js';
+import { themeTiles } from './theme-tiles.js';
 import { installHelpers, useFns, FUNCTION_PRESETS, FUNCTION_OPTIONS, functionOptions, writeCode, levelsOf, busesOf, functionContext, tail, preludeText } from './song/writer.js';
 import { upgradeLibrary } from './library/code-upgrade.js';
 import { COMMENT_PRESETS } from './song/comments.js';
@@ -32,9 +35,15 @@ const today = () => new Date().toISOString().slice(0, 10);
 const stamp = (o, fresh = false) => { if (fresh || !o.created) o.created = today(); if (fresh || !o.appVersion) o.appVersion = APP_VERSION; return o; };
 import { validateSong } from './song/validate.js';
 import { cropCode } from './song/crop.js';
-import { FORMAT, VERSION, SETTING_FIELDS, SOUND_FIELDS, SECTION_DEFAULTS, VISUALS, VOICE_DEFAULT, VOICE_STYLES, styleOf, fromScenes, clipState } from './song/format.js';
-import { DEVICES, deviceArgs, newDevice, choiceLabel } from './song/rack.js';
-import { MOVE_TYPES, MOVE_MAX, SWEEP_DEFAULTS, PATH_PRESETS, pathPreset, pathPoints, pathSpan, pathAt } from './song/movement.js';
+import { voicesFoldSummary } from './radio/song-controls.js';
+import { FORMAT, VERSION, SETTING_FIELDS, SOUND_FIELDS, SECTION_DEFAULTS, VISUALS, VOICE_DEFAULT, VOICE_STYLES, voiceFxValue, styleOf, fromScenes, clipState } from './song/format.js';
+import { DEVICES, deviceArgs, newDevice, choiceLabel, deviceFits, mainArg, knobColours, knobNumber } from './song/rack.js';
+import { renderDeviceGraph, tickGraphs, gateStepAt, gateToggled, rackMapHtml, INFO_ICON } from './widgets/device-graphs.js';
+import { MOVE_TYPES, MOVE_MAX, SWEEP_DEFAULTS, PATH_PRESETS, pathPreset, pathPoints, pathAt, setLiveKnobs, liveKnobs, liveMap, hasLive, hasGesture, knobOf, moveKey, sweepOffsetAt, gesturePoints, recordedPath, pathBuses, PATH_MAX_SONG, MOVE_DEVICES, setKnob } from './song/movement.js';
+import { createLiveBus, installKnob, showKnob } from './sounds/live-bus.js';
+import { copiedCode, strudelCcCode } from './song/strudel-link.js';
+// the page's code carries the live knobs (knobs-in-note K1, K4); Node, the checks and the exports never do
+setLiveKnobs(true);
 import { guardDuck } from './sounds/duck-guard.js';
 import { createRadio, usableRecipes } from './radio/radio.js';
 import { inventStyle } from './endless/style-maker.js';
@@ -51,10 +60,8 @@ import { DIRECTOR_VERSION, SOUND_VERSION } from './endless/director.js';
 // the versions a saved radio session is compared with (#38, radio-profiles D11)
 const APP_VERSIONS = { director: DIRECTOR_VERSION, shapes: SHAPES_VERSION, growth: CRESCENDO_VERSION, choosers: Object.keys(AIR_CHOOSERS), sound: SOUND_VERSION };
 import { createPlaylistsTab } from './library/playlists-tab.js';
-import { createDecodeTab } from './decode/tab.js';
 import { BEAT_THIS_LOCAL, seedBeatThisLocal } from './decode/beat-this-store.js';
 import { pickJsonFiles } from './library/library.js';
-import { createSettings } from './settings/settings.js';
 import { createGenresTab } from './library/genres-tab.js';
 import { genresOf } from './library/song-filter.js';
 import { windowSong } from './endless/join.js';
@@ -75,7 +82,8 @@ import { MACHINES } from './sounds/machines.js';
 import { machineLabel, prettyName } from './sounds/catalog.js';
 import SONG_ORDER from '../songs/index.json';
 import { LESSONS, REFS, SONGS } from './content.js';
-import { GUIDE, guideText } from './guide.js';
+// the Guide's texts load with its tab (lazy-load D1); its "?" buttons read the tab map built from it (D3)
+import GUIDE_HELP from 'virtual:guide-help';
 import { startVisuals } from './visuals.js';
 import { createStageVideo } from './visuals/stage-video.js';
 import { createStageFolders } from './visuals/stage-video-folders.js';
@@ -105,7 +113,9 @@ import { createLiveLink } from './live/link.js';
 import { tempoClock } from './render/tempo.js';
 import { createSoulScene } from './soul/scene.js';
 import { createSoulDisplay } from './soul/display.js';
-import { FOLLOW, LOCK, DICE, REVERT, BIN, COMPOSE, RHYTHM, NOTES, LISTEN, KEEP, RESET_CONFIG, GROWING, FLASK, STOP, POWER, PLUS, CHEVRON, EYE_CLOSED, EYE_HALF, EYE_OPEN } from './icons.js';
+import { FOLLOW, LOCK, DICE, REVERT, BIN, COMPOSE, RHYTHM, NOTES, LISTEN, KEEP, RESET_CONFIG, VIEW_FREE, VIEW_SECTIONS, GROWING, FLASK, STOP, POWER, PLUS, CHEVRON, EYE_CLOSED, EYE_HALF, EYE_OPEN, KNOB_LIVE } from './icons.js';
+import { playHere } from './player/play-here.js';
+import { ICON_BY_NAME, iconLabel, PLAY, PAUSE, NEXT, PREV, ARROW_LEFT, ARROW_RIGHT, EXPORT, SCISSORS, RADIO, ARROW_UP, ARROW_DOWN, TARGET, RAMP, GEAR, CABLE_OFF } from './icons.js'; // controls-polish (P1)
 import { createPreview, previewOrbit } from './player/preview.js';
 import { createPatternsTab } from './library/patterns-tab.js';
 import { patternStore, savedFromTrack, fallbackStyles, addToSong as addPatternToSong, kindOfPreset, forRadio, soundKey, PATTERN_TYPES, KIND_DEFAULTS, KIND_TYPE, loopSong } from './library/patterns.js';
@@ -114,7 +124,6 @@ import { rollSound, DICE_GROUPS, DICE_KEYS, soundSnapshot, applySnapshot, keepCu
 import { t, tx, getLang, setLang } from './i18n.js';
 import { createPhrases } from './voices/service.js';
 import { textIn } from './voices/phrases.js';
-import { createVoicesTab } from './voices/voices-tab.js';
 import { createCombosStore } from './voices/combos-store.js';
 import { narratorPick } from './voices/mine.js';
 import { setNarratorMine } from './song/build.js';
@@ -126,6 +135,7 @@ import { createGrowthStore } from './live/growth-store.js';
 import GROWTH_HASH from 'virtual:growth-hash';
 import SONG_DURATIONS from './library/song-durations.json';
 import { startHardware } from './hardware.js';
+import { popPanel } from './pop-panel.js';
 import { CW_KEY, CW_VERSION, APP_KINDS_VERSION, widgetSettings, widgetMemory, widgetOptions, linkAnalysers, installWidgetDom, guardEditorRanges, recoverEditor, rollKeys, rollCodeStart, rollSpan, rollLook } from './live/widgets.js';
 import { SW_KEY, SW_VERSION, stageSettings, stageMapping, stageScopeInstruments, layerOn, toggleLayer, FULL_LOOKS } from './visuals/stage-settings.js';
 // the full-screen widget looks (widgets-on-stage D3)
@@ -137,8 +147,31 @@ import { withWidgets } from './video/layout.js';
 import { CO_KEY, codeOverSettings } from './video/code-over.js';
 import { AW_KEY, appWidgetSettings, noteOfHap, notesOfStore, commentAppWidgets, drawAppWidgets, widgetPalette } from './widgets/app-widgets.js';
 import { songNotesOfSegments } from './widgets/song-rows.js';
+import { createLayout } from './layout/layout.js';
+import { createNav, VIEWS_KEY, normalizeViews, viewToOpen } from './layout/nav.js';
+import { loadPlacement } from './layout/panels.js';
+import { LAB_ICONS, NAV_SWITCH, NAV_ALL, COMPOSE_ICONS, HELP_Q, CROSS } from './icons.js';
+import { createHelpPop } from './layout/help-pop.js';
+import { createComposeViews } from './layout/compose-views.js';
+import { STORE_KEY as PATTERNS_KEY, listPatterns as savedPatterns } from './library/patterns.js';
+import { createStageBar } from './layout/stage-bar.js';
+import { createCodeMenu } from './layout/code-menu.js';
 
 const $ = (s, r = document) => r.querySelector(s);
+// tabs that load their code on first open (lazy-load D1): one promise per module, kept; a failed load is tried again
+// on the next open. The tab's root is busy while it loads
+const lazyMods = {};
+function lazyMod(key, load, root = null) {
+  if (!lazyMods[key]) {
+    if (root) root.setAttribute('aria-busy', 'true');
+    lazyMods[key] = load().then(m => { if (root) root.removeAttribute('aria-busy'); return m; }, e => { delete lazyMods[key]; if (root) root.removeAttribute('aria-busy'); console.error(`[tabs] ${key} failed to load`, e); throw e; });
+  }
+  return lazyMods[key];
+}
+// a deep link into Settings: once its page is made and rendered, in the next frame (lazy-load D4)
+function afterSettings(fn) { loadSettings().then(() => requestAnimationFrame(fn), () => {}); }
+// tabs whose contents are built on first open and kept (lazy-load D2): a language change rebuilds only these
+const builtTabs = new Set();
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
 const clone = o => JSON.parse(JSON.stringify(o));
@@ -545,8 +578,9 @@ let capStage = null;
 let coLane = { on: false, side: 'left', width: 62 };
 const fitMeasure = document.createElement('canvas').getContext('2d');
 function fitLane(say) {
+  // (the lane sits in the stage's inner box since the layouts, #96: its size from that box, Code over from the stage)
   const wrap = say.parentElement, W = wrap.clientWidth, H = wrap.clientHeight, phone = matchMedia('(max-width: 480px)').matches;
-  const co = coLane.on && wrap.classList.contains('co-on');
+  const co = coLane.on && !!say.closest('.co-on');
   const room = (co && coLane.side !== 'whole' ? W * (100 - coLane.width - 3) / 100 : W - (phone ? 24 : 32)) - 30;
   const rows = [...say.querySelectorAll('.cap-row')], tag = say.querySelector('.cap-tag');
   const tall = co && coLane.side === 'whole' ? H * 0.13 : H * 0.45;
@@ -570,7 +604,9 @@ function fitLane(say) {
 // texts off for the next fast video only (Settings → Video, D7); the fragments menu has its own box
 let capsSkipNext = false;
 // a link to the "Testi sul palco" card from an export panel
-document.addEventListener('click', e => { const a = e.target.closest('[data-fm-caps], [data-cap-link]'); if (!a) return; e.preventDefault(); showTab('impostazioni'); setTimeout(() => { const c = $('#set-captions'); if (c) c.scrollIntoView({ block: 'start' }); }, 80); });
+document.addEventListener('click', e => { const a = e.target.closest('[data-fm-caps], [data-cap-link]'); if (!a) return; e.preventDefault(); showTab('impostazioni'); afterSettings(() => setTimeout(() => { const c = settingsCard('#set-captions'); if (c) c.scrollIntoView({ block: 'start' }); }, 80)); });
+// a card of Settings by selector: its section opens first (settings-index D9)
+function settingsCard(sel) { return settingsPage && settingsPage.reveal ? settingsPage.reveal(sel) : $(sel); }
 // a bar of a song in seconds (the fade of a caption, D5)
 const barSecOf = (meta, cyc) => { const b = meta && meta.bpm ? +meta.bpm[Math.max(0, Math.min(meta.bpm.length - 1, Math.floor(cyc)))] : 0; return b > 0 ? 240 / b : 2; };
 // the voice's name for a caption's tooltip (D12): the speaker, else the system's default voice
@@ -618,7 +654,12 @@ let T = prepare(draft && draft.T && (draft.T.sections || draft.T.scenes) ? draft
 let sel = Math.min(draft ? draft.sel || 0 : 0, T.sections.length - 1);
 let tk = Math.min(draft ? draft.tk || 0 : 0, Math.max(0, T.tracks.length - 1));
 let dirty = !!(draft && draft.dirty);
-let scope = 'track', editPat = null, panelView = store.get('coding-misk-panel', 'full');
+let scope = 'track', editPat = null, panelView = store.get('coding-misk-panel', 'one');
+// Compose's views (layouts-and-navigation D13): Arrangement opens on the selected track (owner decision 3); every track
+// of the section and the section summary stay in the track panel's switch, remembered as before. The first start with
+// the views (no Compose entry in coding-misk-section-views yet) opens on the selected track once.
+if (!normalizeViews(store.get(VIEWS_KEY, null)).compose) { panelView = 'one'; store.set('coding-misk-panel', panelView); }
+let composeViews = null;
 // vista dell'arrangiatore: 'sections' (celle per sezione) o 'timeline' (clip liberi); selClip = indice del clip scelto nella timeline
 let arrMode = store.get('coding-misk-arr-mode', 'timeline'), selClip = null;
 // the growth column of a grown song (timeline-growth D3): hidden (a narrow tab), compact (default) or open
@@ -793,10 +834,13 @@ const ready = new Promise(res => { const iv = setInterval(() => { if (el.editor)
 // is there (song-functions)
 ready.then(() => {
   codeThemes.attach(ed);
+  codeThemes.setKnobMarks(knobMarks);
   const plain = ed.evaluate.bind(ed);
   ed.evaluate = async (autostart = true) => {
     // the code shown when evaluated: what a takeover restores when it cannot complete an edit (takeover-pending-edit tk1)
     playedCode = ed.code || ''; framed = false;
+    // (knobs-in-note K1: a released knob's new notes read a fresh bus; the notes sounding keep the hand's offset)
+    try { liveBus.flushPending(sched() ? sched().now() : Infinity); } catch (e) {}
     globalThis.miskBuses = (song && song.buses) || {}; useFns((song && song.fns) || {});
     globalThis.miskWidgets = widgetGroups();
     renderPrelude();
@@ -819,7 +863,7 @@ ready.then(() => {
     await ed.repl.evaluate(evaluatedCode, autostart);
     if (cwLinks) cwLinks.refresh();
   };
-  const iv = setInterval(() => { if (typeof globalThis.register === 'function') { clearInterval(iv); installHelpers({ register: globalThis.register }); } }, 100);
+  const iv = setInterval(() => { if (typeof globalThis.register === 'function') { clearInterval(iv); installHelpers({ register: globalThis.register }); installKnob(globalThis.Pattern, { live: liveBus, onSlide: editorKnob, sliderOf: editorKnobInfo }); } }, 100);
   // #79: a widget whose id changes on a line redraws there at once (Strudel's editor kept the old canvas until a pause)
   const iw = setInterval(() => { if (installWidgetDom(globalThis.BlockWidget)) clearInterval(iw); }, 100);
   // #82: no widget of an evaluation placed past the end of the code shown
@@ -840,6 +884,10 @@ const soundRegister = createRegister({ version: soundfonts.version, store: local
 { const seen = new Set(), iv = setInterval(() => {
   if (!globalThis.soundMap || !globalThis.soundMap.listen || !globalThis.registerSound) return;
   clearInterval(iv);
+  // a sample map's `_base` key (the base path of its files) is not a sound, but Strudel's samples() registers it as one
+  // (a sample at "<base><base>" that never decodes): taken out of the sound map whenever a map is loaded
+  const dropBase = m => { if (m && '_base' in m) globalThis.soundMap.setKey('_base', undefined); };
+  dropBase(globalThis.soundMap.get()); globalThis.soundMap.listen(dropBase);
   guardSounds({ soundMap: globalThis.soundMap, registerSound: globalThis.registerSound, register: soundRegister, now: () => globalThis.getAudioContext().currentTime,
     onReplace: (name, from, to, midi) => { const k = `${name}:${from}→${to}`; if (seen.has(k)) return; seen.add(k);
       if (midi != null) { console.info(`[sounds] ${name} ${from} has no zone for MIDI ${midi}, playing ${to}`); return; }
@@ -1312,7 +1360,7 @@ $('#hand-resume').addEventListener('click', resumeHand);
 const toggleHandFrom = () => { handFromHere = !handFromHere; store.set('coding-misk-hand-from', handFromHere); $('#hand-from').setAttribute('aria-pressed', handFromHere); };
 $('#hand-from').addEventListener('click', toggleHandFrom);
 $('#hand-from-lbl').addEventListener('click', toggleHandFrom);
-$('#hand-copy').addEventListener('click', () => { try { navigator.clipboard.writeText(commentAppWidgets(lastHand || '')).then(() => toast(t('copied')), () => toast(t('copyNo'))); } catch (e) { toast(t('copyNo')); } });
+$('#hand-copy').addEventListener('click', () => { try { navigator.clipboard.writeText(copiedCode(lastHand || '')).then(() => toast(t('copied')), () => toast(t('copyNo'))); } catch (e) { toast(t('copyNo')); } });
 $('#hand-back').addEventListener('click', async () => {
   if (!lastHand || !song || !isPlaying()) return;
   typing = null; resumeTo = null; handFrom = Math.floor(sched().now()); setHand(true);
@@ -1413,9 +1461,126 @@ function resume() {
   paused = null;
   return play();
 }
-const decodeHere = () => !!(decodeTab && decodeTab.open && (decodeTab.playing || mode === 'decode' || (curTab === 'decode' && !isPlaying() && !paused && !(radio && radio.paused))));
-const togglePlay = () => decodeHere() ? decodeTab.toggle() : isPlaying() ? pause() : radio && radio.paused ? radio.resume() : paused ? resume() : play();
-async function stop() { if (decodeTab && (decodeTab.playing || mode === 'decode')) decodeTab.stop(); await ready; paused = null; ed.stop(); setHand(false); resumeTo = null; if (radio && radio.on) radio.stopped(); }
+// ---------- the bar's source (play-source) ----------
+// the bar controls what it last started, whatever tab is open (D1): the Decode file is in the bar when it plays or was
+// the last thing started; the stage still shows a file open in the tab while nothing plays (decodeShown)
+const decodeInBar = () => !!(decodeTab && decodeTab.open && (decodeTab.playing || mode === 'decode'));
+const decodeShown = () => !!(decodeTab && decodeTab.open && (decodeTab.playing || mode === 'decode' || (curTab === 'decode' && !isPlaying() && !paused && !(radio && radio.paused))));
+// nothing plays and nothing is paused (the radio's and the Decode file's pause included)
+const allStill = () => !isPlaying() && !paused && !(radio && radio.paused) && !(decodeTab && (decodeTab.playing || decodeTab.paused));
+// with the radio stopped and still the source, Play starts a new session (D1)
+const togglePlay = () => decodeInBar() ? decodeTab.toggle() : isPlaying() ? pause() : radio && radio.paused ? radio.resume() : paused ? resume() : mode === 'radio' && radio && !radio.on ? radio.begin() : play();
+async function stop() { if (decodeTab && (decodeTab.playing || mode === 'decode')) decodeTab.stop(); await ready; paused = null; ed.stop(); liveBus.zeroAll(10); setHand(false); resumeTo = null; if (radio && radio.on) radio.stopped(); }
+// the bar's Stop: the radio's own stop (the session ends, a recording stops), the Decode file back to its start, as the
+// tabs' Stop did (D1)
+function barStop() {
+  if (mode === 'radio' && radio && radio.on) return radio.end();
+  if (decodeInBar()) decodeTab.stopToStart();
+  return stop();
+}
+// the tab the bar's source comes from (D1)
+function sourceTab() {
+  if (decodeInBar() || mode === 'decode') return 'decode';
+  if (mode === 'radio') return 'radio';
+  if (mode === 'track') return 'componi';
+  if (mixActive() || (queue && queue.current !== null && queue.current === currentSongId())) return 'playlist';
+  return { song: 'brani', pattern: 'pattern', lesson: 'lezioni', sound: 'suoni' }[source.kind] || null;
+}
+// a Decode file that sounds stops before another object takes the bar (D3)
+const leaveDecode = () => { if (decodeTab && (decodeTab.playing || mode === 'decode')) decodeTab.stopToStart(); };
+// the object of a tab (D3): its name, whether it is the bar's source, and what «Suona questo» does; null for tabs
+// without one (lists with their own keys, previews, settings)
+function tabObject(tab = curTab) {
+  if (tab === 'componi') return { tab, id: 'sc-here-play', name: T.title, isSource: () => mode === 'track', play: () => { leaveDecode(); ended = null; return playSong(compiled, 0, 'track'); } };
+  if (tab === 'decode') return decodeTab && decodeTab.open ? { tab, id: 'dc-play', name: decodeTab.title, isSource: decodeInBar, play: () => decodeTab.play() } : null;
+  if (tab === 'playlist') {
+    const l = playlistsTab && playlistsTab.current;
+    if (!l || !l.songs.some(id => (isSession(id) ? !!playlists.session(id) : cardIndex(id) >= 0))) return null;
+    return { tab, id: 'pl-play', name: l.name, isSource: () => !!(queue && queue.listId === l.id && sourceTab() === 'playlist'), play: () => { leaveDecode(); playQueue(l.id, l.songs.slice()); } };
+  }
+  if (tab === 'radio') return radio ? { tab, id: 'radio-start', name: t('tabRadio'), isSource: () => mode === 'radio' && !decodeInBar() && radio.on, play: () => { leaveDecode(); radio.begin(); } } : null;
+  if (tab === 'pattern') {
+    const it = patternsTab && patternsTab.selected;
+    if (!it) return null;
+    const uid = () => (song && song.loop ? (loopNext ? loopNext.p.uid : song.uid) : null);
+    return { tab, attr: 'data-pn-toggle', name: it.name, isSource: () => mode === 'free' && source.kind === 'pattern' && uid() === it.uid, play: () => { leaveDecode(); patternsTab.playSelected(); } };
+  }
+  return null;
+}
+const tabName = tab => { const b = $(`.tab[data-tab="${tab}"]`); return b ? b.textContent.trim() : tab; };
+// «Suona questo» (and the bar's «Suona da qui», and Space with nothing playing): the tab's object takes the bar
+function playFrom(tab) {
+  const o = tabObject(tab);
+  if (!o || (o.isSource() && !allStill())) return;
+  initAudioOnce();
+  return o.play();
+}
+// the block in the tab (D3): the button while the object does not sound from the bar, else its name and state there
+const EQ = '<span class="ph-eq" aria-hidden="true"><i></i><i></i><i></i></span>';
+function playHereHtml(tab) {
+  const o = tabObject(tab);
+  if (!o) return '';
+  if (o.isSource() && !allStill()) {
+    const on = isPlaying() || !!(decodeTab && decodeTab.playing && o.tab === 'decode');
+    if (PH_CTL[tab]) return phControls(tab, o, on);
+    return `<div class="ph-on" role="status"><span class="lbl">${esc(t('phInBar'))}</span><b class="ph-name">${esc(o.name)}</b><span class="ph-state${on ? ' on' : ''}">${on ? EQ : ''}${esc(t(on ? 'phPlaying' : 'phPaused'))}</span></div>`;
+  }
+  const now = !allStill() && !o.isSource() ? pbTitle : '';
+  return `<button class="btn primary ph-play" ${o.attr || `id="${o.id}"`} data-ph-play="${tab}" title="${esc(t('phPlayTip', { name: o.name }))}">${iconLabel(PLAY, t('phPlay'))}</button>${now ? `<span class="hint ph-hint">${esc(t('phReplaces', { name: now }))}</span>` : ''}`;
+}
+// the section's own transport (ly: section transport controls): in Compose, Radio and Decode, while what plays in the
+// bar is that section's, small icon keys take the place of «Play this», with the playing mark and no label; each key
+// does what the bar's key does for that source, so the two stay in step (both drawn from the same state)
+const PH_CTL = { componi: ['toggle', 'stop'], radio: ['prev', 'toggle', 'stop', 'next'], decode: ['back', 'toggle', 'stop', 'fwd'] };
+function radioPastFirstBar() {
+  const rs = radio && radio.on ? radio.state : null, it = rs && rs.stream[rs.onAir];
+  if (!it) return false;
+  const cyc = isPlaying() && mode === 'radio' ? sched().now() : rs.paused !== undefined ? rs.paused : it.start;
+  return cyc - it.start >= 1;
+}
+function phControls(tab, o, on) {
+  const key = (k, icon, label, off = false) => `<button class="btn ph-key" data-ph-ctl="${k}" data-ph-tab="${tab}" aria-label="${esc(label)}" title="${esc(label)}"${off ? ' disabled' : ''}>${icon}</button>`;
+  const dec = tab === 'decode' && decodeTab, grid = !!(dec && decodeTab.hasGrid);
+  const keys = PH_CTL[tab].map(k => {
+    if (k === 'toggle') return key(k, on ? PAUSE : PLAY, t(on ? 'phPause' : 'phResume'));
+    if (k === 'stop') return key(k, STOP, t('phStop'));
+    if (k === 'next') return key(k, NEXT, t('phNext'), !!(radio && radio.paused));
+    // the radio has no earlier song to go back to: Previous starts the song on air again, as the bar's does, once it
+    // is past its first bar (always there, disabled before, so the strip keeps its width: fix-30)
+    if (k === 'prev') return key(k, PREV, t('phRestart'), !radioPastFirstBar());
+    if (k === 'back') return key(k, ARROW_LEFT, t('phBarBack'), !grid);
+    if (k === 'fwd') return key(k, ARROW_RIGHT, t('phBarFwd'), !grid);
+    return '';
+  }).join('');
+  const state = `<span class="ph-state${on ? ' on' : ''}" role="img" aria-label="${esc(t(on ? 'phPlaying' : 'phPaused'))}" title="${esc(t(on ? 'phPlaying' : 'phPaused'))}">${on ? EQ : '<span class="ph-eq ph-eq-still" aria-hidden="true"><i></i><i></i><i></i></span>'}</span>`;
+  return `<div class="ph-ctl" role="group" aria-label="${esc(t('phCtlGroup', { name: o.name }))}">${keys}${state}</div>`;
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('[data-ph-ctl]');
+  if (!b || b.disabled) return;
+  const k = b.dataset.phCtl;
+  if (k === 'toggle') togglePlay();
+  else if (k === 'stop') barStop();
+  else if (k === 'next') goNeighbour(1);
+  else if (k === 'prev') goNeighbour(-1);
+  else if ((k === 'back' || k === 'fwd') && decodeTab) decodeTab.stepBar(k === 'back' ? -1 : 1);
+  refreshPlayHere();
+});
+playHere.html = playHereHtml;
+// on each frame: the visible blocks whose state changed
+function refreshPlayHere() {
+  for (const el of document.querySelectorAll('.play-here[data-ph]')) {
+    // (an empty slot has no box: skip only a slot inside a hidden tab)
+    if (el.closest('[hidden]')) continue;
+    const h = playHereHtml(el.dataset.ph);
+    if (el.dataset.h !== h) {
+      const a = document.activeElement, f = a && el.contains(a), k = f && a.dataset ? a.dataset.phCtl : null;
+      el.innerHTML = h; el.dataset.h = h;
+      if (f) { const b = (k && el.querySelector(`[data-ph-ctl="${k}"]:not(:disabled)`)) || el.querySelector('button:not(:disabled)'); if (b) b.focus(); }
+    }
+  }
+}
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-ph-play]'); if (b) playFrom(b.dataset.phPlay); });
 
 // ogni modifica alla composizione: brano non salvato, codice ricompilato, rivalutato se sta suonando
 function changed() {
@@ -1515,8 +1680,10 @@ const shareLink = code => {
 };
 // code leaving the app (copy, the strudel.cc link): the app widgets' calls stay, commented out, so it runs in another
 // Strudel (code-over-visual cv7)
-const leavingCode = () => commentAppWidgets(currentCode());
-function updateShare() { $('#share').href = shareLink(leavingCode()); }
+// knobs-in-note K2, K5: Copy keeps the app's calls commented out (the live knobs too); the strudel.cc link leaves out
+// what strudel.cc cannot run, with one comment line saying so (src/song/strudel-link.js)
+const leavingCode = () => copiedCode(currentCode());
+function updateShare() { $('#share').href = shareLink(strudelCcCode(currentCode())); }
 $('#share').addEventListener('pointerdown', updateShare);
 $('#share').addEventListener('focus', updateShare);
 
@@ -1536,11 +1703,14 @@ function toast(msg, action = null, { ms = 0 } = {}) {
   }
   clearTimeout(toastT); toastT = setTimeout(() => box.hidden = true, ms || (acts.length ? 5000 : 2600));
 }
-// conferma in due tocchi
-const armed = {};
-function confirmTwice(key, msg) {
-  if (armed[key] && Date.now() - armed[key] < 4000) { delete armed[key]; return true; }
-  armed[key] = Date.now(); toast(msg || t('confirmAgain')); return false;
+// conferma in due tocchi; again: what the second touch would do, also offered as a button in the toast (fix-32: the
+// toast stays 8 s, and the button runs the same action without hurrying to touch it again)
+const armed = {}, ARM_MS = 8000;
+function confirmTwice(key, msg, again = null) {
+  if (armed[key] && Date.now() - armed[key] < ARM_MS) { delete armed[key]; return true; }
+  armed[key] = Date.now();
+  toast(msg || t('confirmAgain'), again ? { label: t('confirmGo'), run: () => { armed[key] = Date.now(); again(); } } : null, { ms: ARM_MS });
+  return false;
 }
 
 $('#copy').addEventListener('click', () => {
@@ -1557,16 +1727,17 @@ $('#save-code').addEventListener('click', () => {
 });
 
 $('#play').addEventListener('click', togglePlay);
-$('#stop').addEventListener('click', stop);
+$('#stop').addEventListener('click', barStop);
 document.addEventListener('keydown', e => {
   const inEditor = e.target.closest && e.target.closest('strudel-editor');
   // barra spaziatrice: play/pausa, tranne mentre si scrive o su un pulsante
-  if (e.code === 'Space' && !e.ctrlKey && !e.metaKey && !inEditor && !e.target.closest('input, select, textarea, button, [contenteditable]')) { e.preventDefault(); togglePlay(); return; }
+  // (play-source D5: with nothing playing or paused, in a tab whose object is not in the bar, Space is «Suona questo»)
+  if (e.code === 'Space' && !e.ctrlKey && !e.metaKey && !inEditor && !e.target.closest('input, select, textarea, button, [contenteditable]')) { e.preventDefault(); const o = tabObject(curTab); if (o && allStill() && !o.isSource()) playFrom(curTab); else togglePlay(); return; }
   // Decode (decode-refine D8): T taps the tempo while the track plays, also with a button focused (a T never presses it)
   if (e.code === 'KeyT' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && !inEditor && !e.target.closest('input, select, textarea, [contenteditable]') && curTab === 'decode' && decodeTab && decodeTab.playing) { e.preventDefault(); if (!e.repeat) decodeTab.tap(); return; }
   if (!(e.ctrlKey || e.metaKey)) return;
   if (e.key === 'Enter' && !inEditor) { e.preventDefault(); play(); }
-  if (e.key === '.' && !inEditor) { e.preventDefault(); stop(); }
+  if (e.key === '.' && !inEditor) { e.preventDefault(); barStop(); }
 });
 
 // ---------- esportazione audio ----------
@@ -1777,7 +1948,15 @@ globalThis.codingMiskExport = { encode, get looks() { return [...exportLooks]; }
 const outKind = () => outKindOf(store.get(OUT_KEY, 'audio'));
 const outLabel = () => outText(outKind(), exportFormat(), (store.get('coding-misk-video', {}) || {}).quality || VIDEO_DEFAULTS.quality, mp3Rate());
 const outKindButton = () => `<button class="out-kind" data-out-kind title="${esc(t('outKindTip'))}" aria-label="${esc(t('outKindTip'))}"><span class="comp-lcd" data-out-lcd>${esc(outLabel())}</span></button>`;
-const outCombo = btn => `<span class="out-combo">${btn}${outKindButton()}</span>`;
+// the gear after the display, on every export row (export-gear-playlist D1): Settings → Video and export, at the card
+// the display names
+const exportGear = () => `<button class="combo-gear" data-export-gear aria-label="${esc(t('tipVideoSettings'))}" title="${esc(t('tipVideoSettings'))}">${GEAR}</button>`;
+function openExportSettings() {
+  const sel = outKind() === 'video' ? '#set-video' : '#set-audio';
+  showTab('impostazioni'); afterSettings(() => { const c = settingsCard(sel); if (c) { c.scrollIntoView({ block: 'start', behavior: 'smooth' }); c.classList.add('flash'); setTimeout(() => c.classList.remove('flash'), 1200); } });
+}
+const outCombo = btn => `<span class="out-combo">${btn}${outKindButton()}${exportGear()}</span>`;
+document.addEventListener('click', e => { const b = e.target.closest('[data-export-gear]'); if (!b || b.disabled) return; openExportSettings(); });
 document.addEventListener('click', e => { const b = e.target.closest('[data-out-kind]'); if (!b || b.disabled) return; store.set(OUT_KEY, outKind() === 'video' ? 'audio' : 'video'); });
 function saveBlob(name, blob) {
   const url = URL.createObjectURL(blob), a = document.createElement('a');
@@ -2288,11 +2467,13 @@ function openFragMenu(source, anchor) {
   const chk = (id, on, label) => `<label class="rx-opt"><input type="checkbox" id="${id}"${on ? ' checked' : ''}> <span>${esc(label)}</span></label>`;
   el.innerHTML = `<div class="tp-head"><b>${esc(t('fragTitle'))}</b><button class="chip" data-fm="close" aria-label="${esc(t('close'))}">✕</button></div>
     <div class="fm-body"><div class="fm-form">
+    <div class="rx-group" role="radiogroup" aria-label="${esc(t('fragTitle'))}">
     <label class="rx-opt"><input type="radio" name="fm-kind" value="random" checked> <span>${esc(t('fragRandom'))}</span>
       <input type="number" id="fm-n" min="1" max="20" value="3" aria-label="${esc(t('fragCount'))}" data-no-knob> × <input type="number" id="fm-len" min="5" max="180" value="${o.vLength}" aria-label="${esc(t('fragLength'))}" data-no-knob> s
       ${[15, 30, 60].map(x => `<button class="chip" data-fm-len="${x}">${x}</button>`).join('')}</label>
     <label class="rx-opt"><input type="radio" name="fm-kind" value="between"> <span>${esc(t('fragBetween'))}</span>
       <input id="fm-from" placeholder="1:20" aria-label="${esc(t('fragFrom'))}" data-no-knob size="6"> – <input id="fm-to" placeholder="1:50" aria-label="${esc(t('fragTo'))}" data-no-knob size="6"></label>
+    </div>
     <label class="rx-opt"><span>${esc(t('fragFormat'))}</span>${sel('fm-format', Object.keys(F_FORMATS), o.format, k => t(`fragFormat:${k}`))}</label>
     <label class="rx-opt"><span>${esc(t('fragShow'))}</span>${sel('fm-show', F_SHOWS, o.show, k => t(`fragShow:${k}`))}</label>
     <label class="rx-opt"><span>${esc(t('fragAspect'))}</span>${sel('fm-aspect', F_ASPECTS, o.aspect, k => t(`fragAspect:${k}`))}</label>
@@ -2385,7 +2566,7 @@ async function exportSession(id) {
   return recordSession(id, asVideo);
 }
 $('#tr-export').addEventListener('click', () => exportTrack(compiled, 'track', outKind() === 'video'));
-$('#tr-out').innerHTML = outKindButton();
+$('#tr-out').innerHTML = outKindButton() + exportGear();
 // Continue in radio (#29): the song in Compose is song 0 of a new radio session, from the bar it is at
 const continuable = sg => (sg.tracks || []).some(x => x.type !== 'code' && x.type !== 'voice');
 function continueInRadio(sg, from = 0) {
@@ -2466,7 +2647,10 @@ function renderTrackPick() {
 function renderArranger() {
   const total = T.sections.reduce((a, s) => a + s.bars, 0);
   $('#arranger').classList.toggle('tl-mode', arrMode === 'timeline');
-  $$('[data-arr-mode]').forEach(b => b.setAttribute('aria-pressed', b.dataset.arrMode === arrMode));
+  // one key for the view (fix-30, A1): the icon and name of the view in use; pressed, the other view
+  { const b = $('#arr-mode-btn'), tl = arrMode === 'timeline', go = t('arrSwitchTo', { view: t(tl ? 'viewSections' : 'viewTimeline') });
+    b.dataset.mode = arrMode; b.title = go; b.setAttribute('aria-label', go);
+    const h = `${tl ? VIEW_FREE : VIEW_SECTIONS}<span>${esc(t(tl ? 'viewTimeline' : 'viewSections'))}</span>`; if (b.dataset.h !== h) { b.innerHTML = h; b.dataset.h = h; } }
   $('#arr-mode-hint').textContent = arrMode === 'timeline' ? t('timelineHint') : '';
   const own = hasBuild(T), lt = $('#live-toggle'), lv = liveOf(T), crescendo = lv.on && lv.style === 'crescendo';
   lt.setAttribute('aria-pressed', own || lv.on); lt.disabled = own && !crescendo; lt.title = own && !crescendo ? t('liveOwn') : t('liveHint');
@@ -2608,9 +2792,9 @@ function xCell(tr, i, a, b, kind) {
 }
 const xCells = (P, tr, i, which) => (which === 'grow' ? (P.G ? xCell(tr, i, 0, P.G, 'grow') : '') : P.ending ? xCell(tr, i, P.ending.start, P.ending.start + P.ending.bars, 'ending') : '');
 // ---------- the narrator in the timeline (narrator-ghost-row) ----------
-// the name of the narrator track a first sound edit adds (voice-full-controls D2), and of the ghost row in both
-// languages (Q2), so nothing is renamed when the ghost becomes the track
-const NARRATOR_NAME = 'Narrator';
+// the name of the ghost row and of the narrator track a first sound edit adds (voice-full-controls D2), in the page's
+// language (ly50: Narratore in Italian), so nothing is renamed when the ghost becomes the track
+const narratorName = () => t('narratorName');
 // where the narrator speaks in the build that plays (D2): what is heard, from the schedule the code is written from;
 // kept per compiled build, language and samples manifest (the arranger is drawn often)
 const nmarkMemo = new WeakMap();
@@ -2640,26 +2824,28 @@ const ghostTip = g => [t(g.pending ? 'ghostTipPending' : 'ghostTip', { n: g.mark
 // section: its first line), or to the cell's start without one
 function nCell(marks, a, b, kind, name) {
   const at = marks.filter(x => x.at >= a && x.at < b), w = Math.max(1, b - a), sec = kind === 'sec';
-  const tip = [`${NARRATOR_NAME} · ${name}`, ...at.map(nLine), at.length ? t(sec ? 'ghostReadSec' : 'ghostReadNear') : t('ghostNone')].join('\n');
+  const tip = [`${narratorName()} · ${name}`, ...at.map(nLine), at.length ? t(sec ? 'ghostReadSec' : 'ghostReadNear') : t('ghostNone')].join('\n');
   const body = sec ? (at.length ? `❝ ${at.length}` : '') : at.map(x => `<i class="x-step n-step" style="left:${(x.at - a) / w * 100}%"></i>`).join('');
   return `<button class="trk-cell ncell${sec ? '' : ` xcell x-${kind}`}${at.length ? ' on' : ''}" data-ncell="${kind}" data-a="${a}" data-b="${b}" data-ticks="${at.map(x => x.at).join(',')}" title="${esc(tip)}">${body}</button>`;
 }
 // the round marks of the narrator's lines on a timeline lane of the written bars (from bar g of the played song)
-const nDots = (marks, g, total) => marks.filter(x => x.at >= g && x.at < g + total).map(x => `<button class="n-mark" data-nmark="${x.at}" style="left:${(x.at - g) / total * 100}%" title="${esc(nLine(x))}" aria-label="${esc(`${NARRATOR_NAME} · ${nLine(x)}`)}"></button>`).join('');
+const nDots = (marks, g, total) => marks.filter(x => x.at >= g && x.at < g + total).map(x => `<button class="n-mark" data-nmark="${x.at}" style="left:${(x.at - g) / total * 100}%" title="${esc(nLine(x))}" aria-label="${esc(`${narratorName()} · ${nLine(x)}`)}"></button>`).join('');
 // the ghost row: always the last row, a dashed head with no Mute or Solo, the growth and ending cells aligned (D4)
 function ghostRow(P, cols, view, total, lines = '') {
   const g = ghostInfo(); if (!g) return '';
-  const head = `<div class="trk-head ghost-head"><button class="trk-name ghost-name" data-nghost title="${esc(ghostTip(g))}"><span class="trk-type">${TYPE_ICON.voice}</span><i>${esc(NARRATOR_NAME)}</i></button></div>`;
+  const head = `<div class="trk-head ghost-head"><button class="trk-name ghost-name" data-nghost title="${esc(ghostTip(g))}"><span class="trk-type">${TYPE_ICON.voice}</span><i>${esc(narratorName())}</i></button></div>`;
   const grow = P.G ? nCell(g.marks, 0, P.G, 'grow', growName()) : '', end = P.ending ? nCell(g.marks, P.ending.start, P.ending.start + P.ending.bars, 'ending', P.ending.label || t('endCol')) : '';
   const inW = g.marks.filter(x => x.at >= P.G && x.at < P.G + total);
   const mid = view === 'timeline'
-    ? `<div class="trk-lane n-lane" data-ncell="lane" data-a="${P.G}" data-b="${P.G + total}" data-ticks="${inW.map(x => x.at).join(',')}" style="--bars:${total}" title="${esc([NARRATOR_NAME, ...inW.map(nLine), t('ghostReadNear')].join('\n'))}">${lines}${nDots(g.marks, P.G, total)}</div>`
+    ? `<div class="trk-lane n-lane" data-ncell="lane" data-a="${P.G}" data-b="${P.G + total}" data-ticks="${inW.map(x => x.at).join(',')}" style="--bars:${total}" title="${esc([narratorName(), ...inW.map(nLine), t('ghostReadNear')].join('\n'))}">${lines}${nDots(g.marks, P.G, total)}</div>`
     : T.sections.map((s, j) => nCell(g.marks, secStart(j), secStart(j) + s.bars, 'sec', s.name)).join('');
   return `<div class="trk-row ghost${g.off ? ' silent' : ''}" data-ghost style="grid-template-columns:${cols}">${head}${grow}${mid}${end}</div>`;
 }
 // the ghost row's name (D5): Voice: narrator in view in the Voices group, its Sound unfolded and focused
 function openNarratorSound() {
   const row = $('#live-narrator-row'); if (!row) return;
+  // (the narrator's block is in Compose's Voices view, layouts-and-navigation D13)
+  if (composeViews) composeViews.reveal(row);
   const d = row.querySelector('details.vs-part');
   if (d) d.open = true;
   row.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
@@ -2728,6 +2914,45 @@ function renderTimeline(total) {
         return `<button class="clip${isWhole(c) ? '' : ' free'}" data-clip="${i}:${k}" aria-current="${i === tk && k === selClip}" style="left:${a / total * 100}%;width:${(b - a) / total * 100}%" aria-label="${esc(`${trackLabel(tr)} · ${t('cBars', { from: a + 1, to: b })} · ${t('cPattern', { p: c.pattern })}`)}">${clipLabel(c)}<span class="clip-grip" data-grip aria-hidden="true"></span></button>`;
       }).join('')}</div>${xCells(P, tr, i, 'ending')}</div>`).join('') + ghostRow(P, cols, 'timeline', total, lines) + '<span class="head"></span>';
 }
+// unsaved changes (ly49): the song's own edits (dirty). A configuration trial is not one: it is stored at once and
+// undone by ↺ Original configuration (song-own-settings). The last saved version is the user's stored copy (a
+// built-in song saved over included), else the built-in song as written
+const unsavedNow = () => dirty;
+const lastSavedOf = id => user.tracks.find(u => u.id === id) || builtinOf(id) || null;
+// ↺ Last saved version (a song of the user's, next to Delete song) and the strip's small ↺ next to Save (any song, only
+// while there are unsaved changes); disabled, with its tooltip, when there is nothing to discard or nothing saved
+function renderRevert() {
+  const builtin = isBuiltin(T.id), saved = lastSavedOf(T.id), on = unsavedNow() && !!saved;
+  const b = $('#tr-revert');
+  b.hidden = builtin;
+  if (!builtin) {
+    b.innerHTML = `${RESET_CONFIG}<span>${esc(t('lastSaved'))}</span>`;
+    b.setAttribute('aria-disabled', String(!on));
+    b.title = saved ? t('lastSavedTip') : t('lastSavedNever');
+  }
+  const q = $('#tr-revert-quick');
+  q.hidden = !on;
+  $('#dirty-mark').hidden = !dirty;
+  if (!q.querySelector('.ico')) q.innerHTML = RESET_CONFIG;
+  const tip = t(builtin && !user.tracks.some(u => u.id === T.id) ? 'revertQuickOrig' : 'revertQuick');
+  q.title = tip; q.setAttribute('aria-label', tip);
+}
+// back to the last saved version: the song's edits go, the song opens as stored (its trial stays)
+function revertToSaved() {
+  const id = T.id, saved = lastSavedOf(id);
+  if (!saved || !unsavedNow()) return;
+  leaveSong({ ...saved, kind: 'composed' });
+  renderSongs();
+  toast(t('lastSavedDone'));
+}
+function askRevert(trigger, anchor) {
+  const id = T.id, saved = lastSavedOf(id);
+  if (!saved || !unsavedNow()) return;
+  const orig = !user.tracks.some(u => u.id === id);
+  confirmInline({ anchor, trigger, key: 'tr-revert', t, esc,
+    msg: t(orig ? 'restoreAsk' : 'lastSavedAsk'), ok: t(orig ? 'songOrig' : 'lastSaved'),
+    onConfirm: () => { if (T.id === id) revertToSaved(); } });
+}
 function renderSectionPanel(total) {
   const sc = SEC();
   syncSectionFields();
@@ -2746,16 +2971,20 @@ function renderSectionPanel(total) {
   // Disabled (aria-disabled, so the tooltip still shows) when the song itself is as written: a configuration trial
   // alone is undone by ↺ Original configuration
   if (builtin) $('#tr-del').innerHTML = `${RESET_CONFIG}<span>${esc(t('songOrig'))}</span>`; else $('#tr-del').textContent = t('deleteTrack');
-  $('#tr-del').title = builtin ? t('restoreOrigTip') : '';
   $('#tr-del').classList.toggle('cfg-reset', builtin);
   $('#tr-del').disabled = false;
-  $('#tr-del').setAttribute('aria-disabled', String(builtin && !overridden && !dirty));
+  $('#tr-del').setAttribute('aria-disabled', String(builtin && !overridden && !unsavedNow()));
+  $('#tr-del').title = builtin ? t('restoreOrigTip') : '';
+  renderRevert();
   renderTrialMark();
   $('#arr-total').textContent = t('arrTotal', { scenes: T.sections.length, bars: total, time: clock(compiled.meta.seconds) });
+  // the number of tracks playing in the chosen section, in view beside Play from section (D13, from P8 b)
+  { const n = T.tracks.filter(tr => tr.type !== 'voice' && cellOf(tr, sel)).length, all = T.tracks.filter(tr => tr.type !== 'voice').length; $('#sc-playing').textContent = t('secPlaying', { n, total: all, name: sc.name }); }
+  if (composeViews) composeViews.render();
   $('#sc-loop').checked = loopIdx >= 0 && mode === 'track';
   renderTrackPick();
 }
-const TYPE_ICON = { drums: '◉', bass: '▁', guitar: '⚡', arp: '⋰', hook: '♪', pad: '▒', texture: '∿', riser: '↗', code: '{}', voice: '❝', spoken: '❞' };
+const TYPE_ICON = { drums: '◉', bass: '▁', guitar: 'ϟ', arp: '⋰', hook: '♪', pad: '▒', texture: '∿', riser: '↗', code: '{}', voice: '❝', spoken: '❞' };
 
 // clic sulla griglia: nome traccia, mute, solo, cella (seleziona sezione e traccia; se suona salta lì)
 $('#arr-grid').addEventListener('click', e => {
@@ -2925,10 +3154,23 @@ function resetTrial(id) {
 // ↺ Original configuration sits in the song actions next to ↺ Original song (outside the live build panel: the original
 // configuration may be the Live build off, with the panel closed); disabled, with its tooltip, when there is no trial
 $('#cfg-reset').addEventListener('click', () => { if ($('#cfg-reset').getAttribute('aria-disabled') !== 'true') resetTrial(T.id); });
+// the small ↺ beside the "configuration changed" mark in the strip (fix-30): the same action, no confirmation (as ↺ Original configuration)
+$('#cfg-reset-quick').addEventListener('click', () => resetTrial(T.id));
 // the "configuration changed" mark and the ↺ in the song actions of Compose
+// the Compose navigation's extras (D6): the tracks of the song (grey counter) and its length on Arrangement, the
+// profile on Growth, a dot on Voices while the narrator speaks
+function composeViewInfo(id) {
+  try {
+    if (id === 'arrangement') { const n = T.tracks.length; return { count: n || null, countTip: n ? t('cpTracks', { n }) : '', status: $('#arr-total') ? $('#arr-total').textContent : '' }; }
+    if (id === 'growth') { const lv = liveOf(T), on = hasBuild(T) || lv.on; return { status: on ? t(`profile:${lv.ctl.id}`) : t('cpGrowthOff') }; }
+    if (id === 'voices') { const lv = liveOf(T), on = (hasBuild(T) || lv.on) && lv.ctl.narrator !== false; return { live: on, liveTip: on ? t('cpNarratorOn') : '' }; }
+  } catch (e) { /* the song not loaded yet */ }
+  return {};
+}
 function renderTrialMark() {
   const on = !!trialOf(T);
-  $('#cfg-changed').hidden = !on;
+  $('#cfg-changed').hidden = !on; $('#cfg-mark').hidden = !on;
+  const q = $('#cfg-reset-quick'); if (!q.querySelector('.ico')) q.innerHTML = RESET_CONFIG;
   $('#cfg-reset').innerHTML = `${RESET_CONFIG}<span>${esc(t('configBackLbl'))}</span>`;
   $('#cfg-reset').setAttribute('aria-disabled', String(!on));
 }
@@ -2973,10 +3215,10 @@ $('#live-toggle').addEventListener('click', () => {
   renderArranger(); if (!$('#tab-brani').hidden) renderSongs();
   wakeGrowWait();
 });
-$$('[data-arr-mode]').forEach(b => b.addEventListener('click', () => {
-  arrMode = b.dataset.arrMode === 'timeline' ? 'timeline' : 'sections'; store.set('coding-misk-arr-mode', arrMode);
+$('#arr-mode-btn').addEventListener('click', () => {
+  arrMode = arrMode === 'timeline' ? 'sections' : 'timeline'; store.set('coding-misk-arr-mode', arrMode);
   selClip = null; renderArranger(); renderTrackPanel();
-}));
+});
 
 // ---------- barra di riproduzione: tempo continuo, clic o trascinamento per spostarsi ----------
 // la posizione si calcola sui blocchi delle sezioni, così funziona in entrambe le viste
@@ -3151,7 +3393,7 @@ $('#arr-strip').addEventListener('click', e => {
 $('#track-title').addEventListener('input', e => { T.title = e.target.value; changed(); renderSource(); });
 $('#track-pick').addEventListener('change', e => {
   const tr = composedTracks().find(x => x.id === e.target.value);
-  if (!tr || !loadTrack(tr)) { e.target.value = T.id; return; }
+  if (!tr || !loadTrack(tr, () => { e.target.value = tr.id; e.target.dispatchEvent(new Event('change')); })) { e.target.value = T.id; return; }
   songLook(tr.look);
   if (mode !== 'track') backToTrack(); else if (ed) { if (isPlaying()) playSong(compiled, 0, 'track'); else ed.setCode(compiled.code); }
 });
@@ -3193,8 +3435,6 @@ const moveScene = d => {
 $('#sc-left').addEventListener('click', () => moveScene(-1));
 $('#sc-right').addEventListener('click', () => moveScene(1));
 $('#sc-play').addEventListener('click', () => playSong(compiled, sceneStart(sel), 'track'));
-$('#sc-pause').addEventListener('click', togglePlay);
-$('#sc-stop').addEventListener('click', stop);
 $('#sc-loop').addEventListener('change', e => {
   loopIdx = e.target.checked ? sel : -1;
   $$('[data-loop]').forEach(x => x.checked = false);
@@ -3222,9 +3462,11 @@ function addTrack(type) {
 }
 $('#tk-add').addEventListener('click', () => addTrack($('#tk-type').value));
 
-function loadTrack(tr) {
-  if (tr.id !== T.id && dirty && !confirmTwice('load', t('loadConfirm'))) return false;
-  if (tr.id !== T.id) { T = prepare(tr); dirty = false; }
+// again: the caller's action, run again by the toast's button when unsaved changes ask first; confirmed: asked already
+// replace: the song replaces the one open even with the same id (a radio song opened again after more knob moves, #96)
+function loadTrack(tr, again = null, confirmed = false, replace = false) {
+  if (!confirmed && tr.id !== T.id && dirty && !confirmTwice('load', t('loadConfirm'), again)) return false;
+  if (replace || tr.id !== T.id) { T = prepare(tr); dirty = false; }
   sel = 0; tk = 0; editPat = null; selClip = null; paused = null;
   composeCompiled(); wakeGrowWait();
   saveDraft(); syncAll(); renderArranger(); renderTrackPanel(); renderSource();
@@ -3253,10 +3495,15 @@ $('#tr-saveas').addEventListener('click', () => {
   saveLibrary(); saveDraft(); renderArranger(); renderSongs(); renderSource(); toast(t('trackSaved'));
 });
 // Nuovo brano opens and closes the New song panel (new-song-panel D3); Da zero in it makes the empty song of before
-$('#tr-new').addEventListener('click', () => { if (newSong) newSong.setOpen(!newSong.open); });
+// New song (D13): the strip's button opens the Song view with the panel open; in the Song view it opens and closes it
+$('#tr-new').addEventListener('click', () => {
+  if (!newSong) return;
+  if (composeViews && composeViews.view !== composeViews.viewOf($('#new-song'))) { composeViews.reveal('#new-song'); newSong.setOpen(true); $('#new-song').scrollIntoView({ block: 'nearest' }); return; }
+  newSong.setOpen(!newSong.open);
+});
 // Da zero (D4): the empty song, one drum track, no configuration of its own; it reads no value of the panel
 function newEmptySong() {
-  if (dirty && !confirmTwice('new', t('loadConfirm'))) return;
+  if (dirty && !confirmTwice('new', t('loadConfirm'), newEmptySong)) return;
   const name = t('newScene', { n: 1 });
   T = prepare({ id: 'u-' + Date.now(), title: t('newTrackTitle'), look, sections: [{ name, bars: 8, bpm: 128, key: 'A', chords: 'epica', meter: '4/4' }],
     tracks: [{ id: 'drums', name: t('drums'), type: 'drums', settings: baseSettings('drums'), patterns: { A: DEFAULT_PATTERN.drums() }, clips: [{ section: name, pattern: 'A' }] }] });
@@ -3272,13 +3519,19 @@ const songSpoken = () => T.tracks.find(x => x.type === 'spoken') || null;
 const VOICE_FOLDS = 'coding-misk-voice-folds';
 const foldOpen = id => !!(store.get(VOICE_FOLDS, {}) || {})[id];
 document.addEventListener('toggle', e => {
-  const d = e.target; if (!d || !d.dataset || !d.dataset.vfold) return;
+  const d = e.target; if (!d || !d.dataset) return;
+  if (!d.dataset.vfold) return;
   // (parts folded because the Live build is off keep the state the user left them in)
   if (d.closest('.no-live')) return;
   const f = store.get(VOICE_FOLDS, {}) || {};
-  if (d.open) f[d.dataset.vfold] = true; else delete f[d.dataset.vfold];
+  // (a group's collapsible head, data-vfold-closed, is stored when closed: it opens the first time, ui-polish D3)
+  const keep = 'vfoldClosed' in d.dataset ? !d.open : d.open;
+  if (keep) f[d.dataset.vfold] = true; else delete f[d.dataset.vfold];
   store.set(VOICE_FOLDS, f);
 }, true);
+// (the Voices group of Compose folds as a whole with the radio's collapsible head, voices-pick D6: the chevron, and
+// open unless it was left closed; data-vfold-closed stores the closed state)
+{ const f = $('#live-voices-fold'); if (f) { f.querySelector('summary').insertAdjacentHTML('afterbegin', CHEVRON); f.open = !foldOpen('compose-voices'); } }
 function drawPart(box, sig, html, sync = null) {
   if (!box) return;
   if (box.dataset.sig === sig) { if (sync) sync(box); return; }
@@ -3333,8 +3586,15 @@ function vinstSongHtml(sp, off) {
   return `<p class="hint muted small">${esc(t('vinstSongHint2'))} <button class="plain link" data-vinst-open="${ti}">${esc(t('vinstOpenTrack'))}</button></p>${voicePanel(trackVoice(sp), { t, esc, mode: 'track', track: sp.id, only: 'main', off })}`;
 }
 // the Voce: traccia block: title row with its switch (the track's mute), presets, the folded Phrases and Sound parts
+// the Voices fold's closed head (voices-pick): whether the narrator speaks and the voice track plays
+function composeVoicesSum() {
+  const el = $('#live-voices-sum'), row = $('#live-narrator-row'); if (!el || !row) return;
+  const sp = songSpoken(), text = voicesFoldSummary(!row.classList.contains('off'), sp ? !sp.mute : null, t);
+  if (el.textContent !== text) el.textContent = text;
+}
 function renderSongVoice() {
   const box = $('#live-vinst'); if (!box) return;
+  composeVoicesSum();
   const sp = songSpoken();
   if (!sp) {
     box.classList.remove('off');
@@ -3446,7 +3706,7 @@ setInterval(async () => {
   } catch (e) { /* the helper went away */ }
 }, 60000);
 // opens the Voci tab on a section (links from Compose, the radio and Settings, D9)
-function openVoices(section) { showTab('voci'); if (voicesTab) voicesTab.show(section); }
+function openVoices(section) { showTab('voci'); loadVoices().then(v => v.show(section), () => {}); }
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-open-voices]'); if (b) { e.preventDefault(); openVoices(b.dataset.openVoices); } });
 // hears a line with a speaker and a voice style (the Voci tab): its sample, made first by the helper when missing (a
 // line nobody saved: temporary), played once through the voice's settings
@@ -3467,7 +3727,9 @@ async function hearLine({ text, lang, speaker = '', settings = null, temp = fals
   const v = { ...VOICE_DEFAULT, ...(settings || {}) };
   try {
     const ctx = globalThis.getAudioContext();
-    globalThis.superdough({ s: s.b, n: s.n, gain: v.gain, speed: v.tempo, ...(v.cutoff < 18000 ? { cutoff: v.cutoff } : {}), ...(v.hpf > 0 ? { hcutoff: v.hpf } : {}), ...(v.drive > 0 ? { distort: v.drive } : {}), ...(v.room > 0 ? { room: v.room } : {}), ...(v.delay > 0 ? { delay: v.delay, delaytime: 0.25, delayfeedback: 0.4 } : {}), orbit: 12 }, ctx.currentTime + 0.05, 4);
+    // (the chain the radio and Compose write, voiceFxValue: pitch and tempo with the phase vocoder, the delay on 3/16 of
+    // a cycle at the default tempo; postgain as the code's, voices-pick)
+    globalThis.superdough({ s: s.b, n: s.n, ...voiceFxValue(v), postgain: v.gain, orbit: 12 }, ctx.currentTime + 0.1, 4, DEFAULT.bpm / 240);
   } catch (e) { toast(t('phNoSample')); }
 }
 // the kind and tag of a narrator line the user wrote (D2): explaining, the step's moment; poetic, the entering track
@@ -3719,13 +3981,13 @@ function forceVoices() { $$('[data-pl-track]').forEach(b => { const p = b.closes
 for (const host of ['#live-voices', '#track-panel']) for (const type of ['click', 'change']) $(host).addEventListener(type, e => { if (phraseListEvent(e)) e.stopPropagation(); }, true);
 const phrasesSummary = sp => [String((sp.clips || []).length), ...trackVoice(sp).where.map(w => t(`vinstWhere:${w}`))].join(' · ');
 // One value per control (voice-full-controls D1): every place that shows a voice's sound writes its track's settings
-// here. A song without a narrator track gets one, named Narrator, on the first edit (D2), with Undo.
-// (NARRATOR_NAME: the track's name, the ghost row's too, defined with the narrator in the timeline)
+// here. A song without a narrator track gets one, named Narrator (Narratore in Italian), on the first edit (D2), with
+// Undo. (narratorName(): the track's name, the ghost row's too, defined with the narrator in the timeline)
 function newNarratorTrack() {
   const ids = new Set(T.tracks.map(x => x.id));
   let id = 'narrator', k = 2;
   while (ids.has(id)) id = `narrator-${k++}`;
-  return { id, name: NARRATOR_NAME, type: 'voice', settings: { ...VOICE_DEFAULT }, patterns: {}, clips: [] };
+  return { id, name: narratorName(), type: 'voice', settings: { ...VOICE_DEFAULT }, patterns: {}, clips: [] };
 }
 function setVoiceSetting(voice, patch, { undo = false } = {}) {
   let tr = voice === 'narrator' ? voiceOf(T) : songSpoken();
@@ -3770,7 +4032,7 @@ function songVoiceEvent(el) {
   const box = el.closest('[data-vinst-track]'), add = el.closest('[data-vinst-add]'), open = el.closest('[data-vinst-open]');
   if (el.closest('[data-vinst-switch]')) return switchSongVoice();
   if (add) return applySongVoice(null, { phrases: '1', kind: 'different' });
-  if (open) { panelView = 'one'; store.set('coding-misk-panel', panelView); selectTrack(+open.dataset.vinstOpen); $('#track-panel').scrollIntoView({ block: 'nearest' }); return; }
+  if (open) { panelView = 'one'; store.set('coding-misk-panel', panelView); if (composeViews) composeViews.reveal('#track-panel'); selectTrack(+open.dataset.vinstOpen); $('#track-panel').scrollIntoView({ block: 'nearest' }); return; }
   if (!box) return;
   const tr = T.tracks.find(x => x.id === box.dataset.vinstTrack && x.type === 'spoken');
   if (!tr) return;
@@ -3789,7 +4051,7 @@ function renderArtistPick() { if (newSong) newSong.render(); }
 // length as the song's own configuration (no trial mark); the panel stays open and shows the seed used
 // confirmed: the press twice for unsaved changes was asked already (Sorprendimi, the Artists tab)
 function generateNew(seed = '', confirmed = false) {
-  if (!confirmed && dirty && !confirmTwice('new', t('loadConfirm'))) return false;
+  if (!confirmed && dirty && !confirmTwice('new', t('loadConfirm'), () => generateNew(seed))) return false;
   let g;
   try { g = generateSong({ recipes: RECIPES, options: newSongOptions, seed: seed || null }); }
   catch (e) { console.warn('[new song]', e); toast(t('nsFailed')); return false; }
@@ -3805,7 +4067,7 @@ function generateNew(seed = '', confirmed = false) {
 }
 // Sorprendimi (D13): every value of the panel drawn from a new seed, then Genera with that seed
 function surpriseNew() {
-  if (dirty && !confirmTwice('new', t('loadConfirm'))) return;
+  if (dirty && !confirmTwice('new', t('loadConfirm'), surpriseNew)) return;
   const seed = freshSeed();
   newSongOptions.set(surpriseValues(seed, RECIPES, artistsTab ? artistsTab.usable() : []));
   generateNew(seed, true);
@@ -3813,7 +4075,7 @@ function surpriseNew() {
 // a new song by an artist (#35), also from the artist's sheet in the Artists tab (#42): the panel opens with the artist
 // picked and generates as before
 function newSongFromArtist(a) {
-  if (dirty && !confirmTwice('new', t('loadConfirm'))) return;
+  if (dirty && !confirmTwice('new', t('loadConfirm'), () => newSongFromArtist(a))) return;
   newSong.pickArtist(a.id);
   generateNew('', true);
 }
@@ -3841,6 +4103,11 @@ $('#tr-del').addEventListener('click', e => {
       toast(orig ? t('restored') : t('trackDeleted'));
     } });
 });
+$('#tr-revert').addEventListener('click', e => {
+  if (e.currentTarget.getAttribute('aria-disabled') === 'true') return;
+  askRevert(e.currentTarget, e.currentTarget.closest('.actions'));
+});
+$('#tr-revert-quick').addEventListener('click', e => askRevert(e.currentTarget, $('#cp-strip')));
 // a song of the user's (composed, or a hand-coded version) to the trash: it leaves every playlist, Compose moves off it;
 // a song playing keeps playing, the queue skips it
 function trashUserSong(id) {
@@ -3938,11 +4205,31 @@ function settingHtml([type, key, label, o]) {
   if (type === 'select') return `<div class="ctrl" data-ctl="${key}"><label class="lbl" for="${id}">${t(label)}</label><select id="${id}" data-set="${key}"></select></div>`;
   const opt = typeof o === 'object' ? o : {};
   const attrs = type === 'cutoff' ? 'data-cut="1" min="0" max="100" step="1"' : `min="${opt.min || 0}" max="${opt.max || 1}" step="${opt.step || .01}"${opt.fmt ? ` data-fmt="${opt.fmt}"` : ''}`;
-  const slider = (sid, k) => `<input type="range" id="${sid}" data-set="${k}" ${attrs}>`;
+  // hardware theme (hardware-compact D8): a knob in its cluster on desktop, a fader row on a phone
+  const slider = (sid, k) => `<input type="range" id="${sid}" data-set="${k}" ${attrs} data-fader="phone">`;
   const pin = `<button type="button" class="pin" data-pin="${key}" hidden>📌</button>`;
-  const ramp = opt.ramp ? `<button type="button" class="ramp" data-set-ramp="${key}" aria-label="${esc(t('rampToggle'))}" title="${esc(t('rampToggle'))}">↗</button>` : '';
+  const ramp = opt.ramp ? `<button type="button" class="ramp" data-set-ramp="${key}" aria-label="${esc(t('rampToggle'))}" title="${esc(t('rampToggle'))}">${RAMP}</button>` : '';
   const end = opt.ramp ? `<div class="end" data-end-for="${key}" hidden><div class="row"><label class="lbl" for="${id}End">${esc(t('endOf', { name: t(label) }))}</label><output id="${id}End-o"></output></div>${slider(id + 'End', key + 'End')}</div>` : '';
   return `<div class="ctrl" data-ctl="${key}"><div class="row"><label class="lbl" for="${id}">${t(label)}</label>${pin}${ramp}<output id="${id}-o"></output></div>${slider(id, key)}${end}</div>`;
+}
+// the track panel's controls grouped by meaning (hardware-compact D8, R1): a menu stays next to the value it modifies.
+// Outside the hardware theme a group is display: contents and --o keeps each control in its old place.
+const CTRL_GROUP = { gain: 'sound', cutoff: 'filter', move: 'filter', reso: 'filter', hpf: 'filter', pitch: 'voice', tempo: 'voice',
+  drive: 'colour', grit: 'colour', fm: 'colour', vowel: 'colour', room: 'space', delay: 'space', width: 'space' };
+const GROUP_ORDER = ['sound', 'voice', 'filter', 'colour', 'space'];
+function ctrlGroupsHtml(type) {
+  const list = (type === 'voice' || type === 'spoken' ? [['vstyle']] : []).concat(CONTROLS[type] || []);
+  const groups = {};
+  list.forEach((c, n) => {
+    const html = (c[0] === 'vstyle' ? vstyleHtml() : settingHtml(c)).replace('<div class="ctrl"', `<div class="ctrl" style="--o:${n}"`);
+    // in a group the menus come first, then the values (the filter's movement right after the filter)
+    const g = CTRL_GROUP[c[1]] || 'sound', menu = c[0] === 'select' || c[0] === 'vstyle';
+    (groups[g] = groups[g] || []).push({ html, menu: menu && g === 'sound' });
+  });
+  // --g: the control's place in the grouped order (neon-compact N1); the group's name (shown as its label in neon and
+  // light) and --n, its number of controls, which sizes the group's box on desktop (neon-compact N7)
+  let k = 0;
+  return GROUP_ORDER.filter(g => groups[g]).map(g => `<div class="cgrp" data-grp="${g}" role="group" aria-label="${esc(t('ctrlGrp:' + g))}" style="--n:${groups[g].length}">${[...groups[g].filter(x => x.menu), ...groups[g].filter(x => !x.menu)].map(x => x.html.replace(/style="--o:(\d+)"/, (m, o) => `style="--o:${o};--g:${k++}"`)).join('')}</div>`).join('');
 }
 // the voice style picker of a voice track's panel (voice-full-controls D3): the same list as the Voices group, the
 // style the settings match, else Custom
@@ -3956,48 +4243,103 @@ const noteTokens = (s, n) => { const tk = (s || '').trim().split(/\s+/).filter(B
 
 // un modulo del rack: nome, acceso/spento, codice Strudel che aggiunge, valori, ordine
 const devValue = (name, v) => name === 'time' ? `${+(v * 16).toFixed(2)}/16` : name === 'recover' ? `${v} s` : name === 'phase' ? `${Math.round(v * 100)}%` : String(v);
-function deviceHtml(d, i, tr) {
+// drawn icons of a device row (rack-compact D1): up, down, details, remove
+const DEV_ICO = {
+  up: '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M4 10l4-4 4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  down: '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  det: '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3 5h10M3 8h10M3 11h6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
+  x: '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+};
+// which devices of a track are open (rack-compact D4): one flag per rack index, per song and track, in the browser
+const RACK_OPEN = 'coding-misk-rack-open';
+const rackOpenKey = tr => `${T.id}:${tr.id}`;
+const rackOpen = tr => { const a = (store.get(RACK_OPEN, {}) || {})[rackOpenKey(tr)]; return Array.isArray(a) ? a : []; };
+function setRackOpen(tr, flags) {
+  const all = store.get(RACK_OPEN, {}) || {}, v = Array.from({ length: (tr.rack || []).length }, (_, k) => !!flags[k]);
+  if (v.some(Boolean)) all[rackOpenKey(tr)] = v; else delete all[rackOpenKey(tr)];
+  store.set(RACK_OPEN, all);
+}
+// the rack's open and closed devices as remembered, without drawing the panel again
+function showRackOpen(tr, rack) {
+  if (!rack) return;
+  const fl = rackOpen(tr);
+  rack.querySelectorAll('[data-dev]').forEach(el => {
+    const i = +el.dataset.dev, o = !!fl[i], body = el.querySelector('.dev-body'), btn = el.querySelector('[data-dev-open]');
+    el.classList.toggle('open', o); if (body) body.hidden = !o; if (btn) btn.setAttribute('aria-expanded', String(o));
+  });
+  const all = rack.querySelector('[data-rack-all]');
+  if (all) all.textContent = t((tr.rack || []).every((_, k) => fl[k]) ? 'rackCloseAll' : 'rackOpenAll');
+}
+// one value of a device as a control: a slider for a number, a menu for a choice; main: the row's control (no label
+// shown, the name in aria-label; a movement device's knob keeps its drawn mark)
+// (kc: the main control's knob colour in ALU and GRAFITE, theme-alu D11, from knobColours: 1-4, 0 neutral)
+function devArgHtml(d, i, spec, a, x, main = false, kc = 0) {
+  const [name, kind, , lo, hi, step] = x, id = `dev-${i}-${name}`, label = t(name === 'amount' && d.device === 'path' ? 'arg_pathAmount' : 'arg_' + name);
+  const knob = spec.knob === name;
+  const tip = knob ? ` title="${esc(t(hasLive(d) ? 'moveKnobLiveTip' : 'moveKnobTip'))}"` : name === 'phase' ? ` title="${esc(t(d.device === 'pump' ? 'phaseTipPump' : d.device === 'gate' ? 'phaseTipGate' : 'phaseTip'))}"` : '';
+  const aria = main ? ` aria-label="${esc(t('devMain', { name: tx(spec.label), arg: label }))}"` : '';
+  const input = kind === 'choice'
+    ? `<select id="${id}" data-dev-arg="${i}:${name}"${aria}>${lo.map(v => `<option value="${v}"${v === a[name] ? ' selected' : ''}>${esc(x[4] ? choiceLabel(x, v, getLang()) : devValue(name, v))}</option>`).join('')}</select>`
+    : `<input type="range" id="${id}" data-dev-arg="${i}:${name}" min="${lo}" max="${hi}" step="${step}" value="${a[name]}"${aria} data-fader="h"${main ? ' data-alu-knob' : ''}>`;
+  const out = kind === 'choice' ? '' : `<output data-dev-out="${i}:${name}"></output>`;
+  if (main) return `<div class="ctrl dev-main${knob ? ' dev-knob' : ''}${kind === 'choice' ? ' dev-main-choice' : ''}"${kind === 'choice' ? '' : ` data-kc="${kc}"`}${tip}>${knob ? `<span class="dev-mark">${KNOB_LIVE}</span>` : ''}${input}${out}</div>`;
+  if (kind === 'choice') return `<div class="ctrl"${tip}><label class="lbl" for="${id}">${esc(label)}</label>${input}</div>`;
+  return `<div class="ctrl"${tip}><div class="row"><label class="lbl" for="${id}">${esc(label)}</label>${out}</div>${input}</div>`;
+}
+// a device (rack-compact D1-D3): one row (switch, name, small graph, main control, tools) and its details under it
+// (large graph, the other values, the code). The record dot of the live bus belongs first in .dev-tools.
+function deviceHtml(d, i, tr, open = false) {
   const spec = DEVICES[d.device]; if (!spec) return '';
-  const a = deviceArgs(d), n = (tr.rack || []).length;
-  // a movement device (sound-modulation): its main knob first, always shown and larger, heard from the next note; the
-  // from and to of a Sweep take the range of its target
-  const args = spec.knob ? [...spec.args.filter(x => x[0] === spec.knob), ...spec.args.filter(x => x[0] !== spec.knob)].map(x => { const r = spec.argRange && spec.argRange(x[0], a); return r ? [x[0], x[1], x[2], ...r] : x; }) : spec.args;
-  return `<div class="device${d.on === false ? ' off' : ''}" data-dev="${i}">
-    <div class="dev-head"><button class="led" data-dev-on="${i}" aria-pressed="${d.on !== false}" aria-label="${esc(t('onoff', { name: tx(spec.label) }))}"></button>
-      <b>${esc(tx(spec.label))}</b><code data-dev-code="${i}"></code>
-      <span class="dev-tools"><button class="mini" data-dev-move="${i}:-1" ${i === 0 ? 'disabled' : ''} aria-label="${esc(t('moveUp'))}">▲</button><button class="mini" data-dev-move="${i}:1" ${i === n - 1 ? 'disabled' : ''} aria-label="${esc(t('moveDown'))}">▼</button><button class="mini" data-dev-del="${i}" aria-label="${esc(t('remove'))}">✕</button></span></div>
-    ${d.device === 'path' ? pathCardHtml(d, i, tr) : args.length ? `<div class="dev-args">${args.map(([name, kind, , lo, hi, step], k) => kind === 'steps'
-      // a Gate's pattern (sound-modulation D13): 16 toggles in the pattern editor's step row and a menu of presets
-      ? `<div class="ctrl dev-steps"><div class="row"><label class="lbl" for="dev-${i}-${name}">${esc(t('arg_' + name))}</label><select id="dev-${i}-${name}" data-dev-preset="${i}:${name}"><option value="">${esc(t('gatePreset'))}</option>${Object.entries(lo).map(([v, l]) => `<option value="${v}"${v === a[name] ? ' selected' : ''}>${esc(l[getLang()] || l.en)}</option>`).join('')}</select></div><div class="steps">${String(a[name]).split('').map((c, j) => `<button class="step" data-g="${Math.floor(j / 4)}" data-dev-step="${i}:${name}:${j}" aria-pressed="${c === 'x'}" aria-label="${esc(t('gateStep', { n: j + 1 }))}"></button>`).join('')}</div></div>`
-      : kind === 'choice'
-      ? `<div class="ctrl"><label class="lbl" for="dev-${i}-${name}">${esc(t('arg_' + name))}</label><select id="dev-${i}-${name}" data-dev-arg="${i}:${name}">${lo.map(v => `<option value="${v}"${v === a[name] ? ' selected' : ''}>${esc(args[k][4] ? choiceLabel(args[k], v, getLang()) : devValue(name, v))}</option>`).join('')}</select></div>`
-      : `<div class="ctrl${spec.knob === name ? ' dev-knob' : ''}"${spec.knob === name ? ` title="${esc(t('moveKnobTip'))}"` : name === 'phase' ? ` title="${esc(t(d.device === 'pump' ? 'phaseTipPump' : d.device === 'gate' ? 'phaseTipGate' : 'phaseTip'))}"` : ''}><div class="row"><label class="lbl" for="dev-${i}-${name}">${esc(t('arg_' + name))}</label><output data-dev-out="${i}:${name}"></output></div><input type="range" id="dev-${i}-${name}" data-dev-arg="${i}:${name}" min="${lo}" max="${hi}" step="${step}" value="${a[name]}"></div>`).join('')}</div>` : ''}
+  const a = deviceArgs(d), n = (tr.rack || []).length, label = tx(spec.label), main = mainArg(d.device);
+  // a Sweep's from and to take the range of its target
+  const args = spec.args.map(x => { const r = spec.argRange && spec.argRange(x[0], a); return r ? [x[0], x[1], x[2], ...r] : x; });
+  const mainX = args.find(x => x[0] === main), rest = args.filter(x => x !== mainX);
+  // the device's graph (rack-graphs D3): small in the row, large in the details; drawn by syncRack
+  const graph = `<div class="dgraph dgraph-card${d.device === 'gate' ? ' dgraph-gate' : ''}" data-dev-graph="${i}" data-dg-size="card"${d.device === 'gate' ? ` title="${esc(t('gateGraphTip'))}"` : ''}></div>`;
+  const body = d.device === 'path' ? pathCardHtml(d, i, tr) : rest.length ? `<div class="dev-args">${rest.map(x => (x[1] === 'steps'
+    // a Gate's pattern (sound-modulation D13): 16 toggles in the pattern editor's step row and a menu of presets
+    ? `<div class="ctrl dev-steps"><div class="row"><label class="lbl" for="dev-${i}-${x[0]}">${esc(t('arg_' + x[0]))}</label><select id="dev-${i}-${x[0]}" data-dev-preset="${i}:${x[0]}"><option value="">${esc(t('gatePreset'))}</option>${Object.entries(x[3]).map(([v, l]) => `<option value="${v}"${v === a[x[0]] ? ' selected' : ''}>${esc(l[getLang()] || l.en)}</option>`).join('')}</select></div><div class="steps">${String(a[x[0]]).split('').map((c, j) => `<button class="step" data-g="${Math.floor(j / 4)}" data-dev-step="${i}:${x[0]}:${j}" aria-pressed="${c === 'x'}" aria-label="${esc(t('gateStep', { n: j + 1 }))}"></button>`).join('')}</div></div>`
+    : devArgHtml(d, i, spec, a, x))).join('')}</div>` : '';
+  return `<div class="device${d.on === false ? ' off' : ''}${open ? ' open' : ''}" data-dev="${i}">
+    <div class="dev-row"><button class="led" data-dev-on="${i}" aria-pressed="${d.on !== false}" aria-label="${esc(t('onoff', { name: label }))}"></button>
+      <b class="dev-name" title="${esc(label)}">${esc(label)}</b>
+      <div class="dgraph dgraph-mini dev-mini" data-dev-mini="${i}" data-dg-size="mini" aria-hidden="true"></div>
+      ${mainX ? devArgHtml(d, i, spec, a, mainX, true, knobColours(tr.rack)[i]) : `<span class="dev-none">${esc(t('devNoValues'))}</span>`}
+      <span class="dev-tools">${gestTagHtml(d, i)}${recDotHtml(d, i, tr)}<button class="mini dev-ico dev-up" data-dev-move="${i}:-1" ${i === 0 ? 'disabled' : ''} aria-label="${esc(t('moveUp'))}" title="${esc(t('moveUp'))}">${DEV_ICO.up}</button><button class="mini dev-ico dev-down" data-dev-move="${i}:1" ${i === n - 1 ? 'disabled' : ''} aria-label="${esc(t('moveDown'))}" title="${esc(t('moveDown'))}">${DEV_ICO.down}</button><button class="mini dev-ico dev-det" data-dev-open="${i}" aria-expanded="${open}" aria-controls="devb-${i}" aria-label="${esc(t('devDetails', { name: label }))}" title="${esc(t('devDetailsTip'))}">${DEV_ICO.det}</button><button class="mini dev-ico dev-x" data-dev-del="${i}" aria-label="${esc(t('remove'))}" title="${esc(t('remove'))}">${DEV_ICO.x}</button></span></div>
+    <div class="dev-body" id="devb-${i}"${open ? '' : ' hidden'}>
+      ${graph}${knobRecHtml(d, i, tr)}${body}
+      <div class="dev-order"><button class="btn small" data-dev-move="${i}:-1" ${i === 0 ? 'disabled' : ''}>${DEV_ICO.up}<span>${esc(t('moveUp'))}</span></button><button class="btn small" data-dev-move="${i}:1" ${i === n - 1 ? 'disabled' : ''}>${DEV_ICO.down}<span>${esc(t('moveDown'))}</span></button></div>
+      <code class="dev-code" data-dev-code="${i}"></code>
+    </div>
   </div>`;
 }
 // a Path's card (sound-modulation D14): read-only, its target, points, bars and a small drawn curve, and presets that
 // replace it; editing the points by hand comes with the knobs
 const trackSpan = tr => { const sp = (tr.clips || []).map(c => spanOf(tr, c)); return sp.length ? [Math.min(...sp.map(x => x.s)), Math.max(...sp.map(x => x.e))] : [0, songBars()]; };
 function pathCardHtml(d, i, tr) {
-  const spec = DEVICES.path, a = deviceArgs(d), pts = pathPoints(a), [lo, hi] = pathSpan(pts), total = Math.max(songBars(), 1);
+  const spec = DEVICES.path, a = deviceArgs(d), pts = pathPoints(a);
   const tgt = choiceLabel(spec.args[0], a.target, getLang()), smooth = choiceLabel(spec.args[2], a.smooth, getLang());
-  const W = 240, H = 40, x = b => (b / total * W).toFixed(1), y = v => (H - 3 - (hi > lo ? (v - lo) / (hi - lo) : 0.5) * (H - 6)).toFixed(1);
-  // the curve over the whole song: the first value before the first point, the last after the last, steps or lines
-  const xs = [...new Set([0, ...pts.flatMap(p => (a.smooth === 'step' ? [p[0] - 1e-6, p[0]] : [p[0]])), total])].filter(b => b >= 0 && b <= total).sort((p, q) => p - q);
-  const line = pts.length ? xs.map(b => `${x(b)},${y(pathAt(pts, b, a.smooth))}`).join(' ') : '';
-  const fmt = v => (a.target === 'filter' || a.target === 'hpf' ? `${Math.round(v)} Hz` : String(Math.round(v * 100) / 100));
+  // (the curve is the device's graph since rack-graphs: as written dashed, as the Strength knob makes it solid)
+  // (the Strength knob, live knobs D16, is the main control of the row: rack-compact D2)
   return `<div class="dev-args dev-path">
     <div class="ctrl"><label class="lbl" for="dev-${i}-ppreset">${esc(t('pathPresetLbl'))}</label><select id="dev-${i}-ppreset" data-dev-ppreset="${i}"><option value="">${esc(t('gatePreset'))}</option>${Object.entries(PATH_PRESETS).map(([k, l]) => `<option value="${k}">${esc(tx(l))}</option>`).join('')}</select></div>
     <p class="dev-path-sum" title="${esc(t('pathReadOnly'))}">${esc(t('pathSummary', { target: tgt, n: pts.length, from: pts.length ? Math.floor(pts[0][0]) + 1 : 1, to: pts.length ? Math.ceil(pts[pts.length - 1][0]) : 1, smooth }))}</p>
-    <svg class="dev-path-curve" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${esc(t('pathCurve', { target: tgt, lo: fmt(lo), hi: fmt(hi) }))}"><rect x="0" y="0" width="${W}" height="${H}" rx="3"></rect>${line ? `<polyline points="${line}"></polyline>` : ''}</svg>
   </div>`;
 }
+// what a device's graph needs from the song (rack-graphs D2): the track type, the song's bars and tempo, where the
+// track's clips start (a Sweep starts with each clip)
+const graphCtx = tr => ({ type: tr.type, bars: Math.max(1, songBars()), bpm: (T.sections[0] && T.sections[0].bpm) || 120, starts: [...new Set((tr.clips || []).map(c => (spanOf(tr, c) || { s: 0 }).s))] });
 function syncRack(tr, host = document) {
   (tr.rack || []).forEach((d, i) => {
     const spec = DEVICES[d.device]; if (!spec) return;
     const a = deviceArgs(d), code = host.querySelector(`[data-dev-code="${i}"]`);
     if (code) code.textContent = spec.code(a, tr.type);
-    for (const [name] of spec.args) { const o = host.querySelector(`[data-dev-out="${i}:${name}"]`); if (o) o.textContent = devValue(name, a[name]); }
+    for (const [name] of spec.args) { const o = host.querySelector(`[data-dev-out="${i}:${name}"]`); if (o) o.textContent = d.device === 'path' && name === 'amount' ? `×${a[name]}` : devValue(name, a[name]); }
+    renderDeviceGraph(host.querySelector(`[data-dev-graph="${i}"]`), d, graphCtx(tr));
+    renderDeviceGraph(host.querySelector(`[data-dev-mini="${i}"]`), d, graphCtx(tr));
+    if (d.path && d.device !== 'path') renderDeviceGraph(host.querySelector(`[data-dev-gesture="${i}"]`), gestureGraph(d), graphCtx(tr));
   });
+  knobMarksChanged();
 }
 // selezionando una traccia, il suo blocco nel codice viene evidenziato e portato in vista
 function highlightTrack() {
@@ -4026,7 +4368,7 @@ function clipBlock(tr) {
 }
 const viewSwitch = () => `<div class="tp-view chips" role="group" aria-label="${esc(t('panelView'))}"><button class="chip" data-view="full" aria-pressed="${panelView === 'full'}">${esc(t('viewFull', { name: SEC().name }))}</button><button class="chip" data-view="one" aria-pressed="${panelView === 'one'}">${t('viewOne')}</button><button class="chip" data-view="all" aria-pressed="${panelView === 'all'}">${t('viewAll')}</button></div>`;
 // ogni pannello traccia ha identificativi propri (p<indice>_nome): nella vista estesa ce ne sono molti insieme
-const pfx = (ti, html) => html.replace(/\b(id|for)="([^"]+)"/g, (m, a, v) => `${a}="p${ti}_${v}"`);
+const pfx = (ti, html) => html.replace(/\b(id|for|aria-controls)="([^"]+)"/g, (m, a, v) => `${a}="p${ti}_${v}"`);
 const role = el => ((el && el.id) || '').replace(/^p\d+_/, '');
 // controlli principali di una scheda compatta (i primi disponibili per il tipo)
 const QUICK = ['gain', 'cutoff', 'drive', 'room', 'delay'];
@@ -4054,7 +4396,7 @@ function renderSectionRack() {
         ${hits ? `<div class="hits" style="grid-template-columns:repeat(${hits.length}, minmax(0, 1fr))">${[...hits].map((h, k) => `<i class="${h === 'x' ? 'on' : ''}" data-g="${Math.floor(k / 4) % 4}"></i>`).join('')}</div>` : ''}
         <div class="ctrls">${ctls.map(([type, key, label]) => {
           const attrs = type === 'cutoff' ? 'data-cut="1" min="0" max="100" step="1"' : 'min="0" max="1" step="0.01"';
-          return `<div class="ctrl"><div class="row"><label class="lbl" for="cs-${i}-${key}">${t(label)}</label><output data-cs-out="${i}:${key}"></output></div><input type="range" id="cs-${i}-${key}" data-cset="${i}:${key}" ${attrs}${type !== 'cutoff' && key === 'drive' ? ' max="4" step="0.1"' : ''}></div>`;
+          return `<div class="ctrl"><div class="row"><label class="lbl" for="cs-${i}-${key}">${t(label)}</label><output data-cs-out="${i}:${key}"></output></div><input type="range" id="cs-${i}-${key}" data-cset="${i}:${key}" data-fader="h" ${attrs}${type !== 'cutoff' && key === 'drive' ? ' max="4" step="0.1"' : ''}></div>`;
         }).join('')}</div>
         ${(tr.rack || []).length ? `<p class="rack-sum">Rack: ${tr.rack.map(d => esc(tx((DEVICES[d.device] || { label: d.device }).label)) + (d.on === false ? ' (off)' : '')).join(' → ')}</p>` : ''}
       </div>`;
@@ -4082,6 +4424,37 @@ function renderTrackPanel() {
     ? list.map(i => `<div class="tp-host${panelView === 'full' ? ' tp-full' : ''}" data-ptrk="${i}" aria-current="${i === tk}">${panelHtml(i)}</div>`).join('')
     : `<p class="note">${t('nothingPlays')}</p>`);
   $$('#track-panel [data-ptrk]').forEach(fillPanel);
+  knobMarksChanged();
+}
+// ---------- code numbers in the knobs' colours (theme-alu D13) ----------
+// In the open track's block of the code (its "// ===== name · type =====" header to the next one), each coloured knob's
+// device code as the rack writes it, and in it the knob's number: ranges with the knob's colour for the code panel's
+// marks (src/code-themes/install.js; drawn only in ALU and GRAFITE on the Alu code theme). A block written another way
+// (functions, the hidden mixer) finds nothing. The same ranges can come later from the Live coder's slider(...).
+function knobMarks(doc) {
+  const tr = mode === 'track' ? curTrack() : null;
+  if (!tr || !(tr.rack || []).length) return [];
+  const cols = knobColours(tr.rack);
+  if (!cols.some(Boolean)) return [];
+  const head = `// ========== ${[...new Set([tr.name || tr.id, tr.type])].join(' · ')} ==========`, from = doc.indexOf(head);
+  if (from < 0) return [];
+  const next = doc.indexOf('\n// ========== ', from + head.length), block = doc.slice(from, next < 0 ? doc.length : next), out = [];
+  tr.rack.forEach((d, i) => {
+    const m = cols[i] && d.on !== false ? knobNumber(d, tr.type) : null;
+    if (!m) return;
+    for (let at = block.indexOf(m.code); at >= 0; at = block.indexOf(m.code, at + m.code.length)) out.push({ from: from + at + m.at, to: from + at + m.at + m.len, c: cols[i] });
+  });
+  return out.sort((x, y) => x.from - y.from);
+}
+// the open track or its rack changed: the marks and the editor's .knob(n) sliders take the new colours
+function knobMarksChanged() {
+  try { codeThemes.marksChanged(); } catch (e) {}
+  for (const el of (globalThis.miskKnobSliders || new Map()).values()) { const c = knobSliderColour(+el.dataset.n); if ((el.dataset.kc || '') !== (c ? String(c) : '')) el.dataset.kc = c ? String(c) : ''; }
+}
+// the colour of knob n's slider in the editor: its device's knob colour when the device is on the open track
+function knobSliderColour(n) {
+  const e = mode === 'track' ? liveKnobs(T.tracks).find(x => x.n === n) : null;
+  return e && e.track === tk ? knobColours(T.tracks[tk].rack)[e.device] || 0 : 0;
 }
 // Compose a part (material-generator, D11): a new pattern from the song's key, chords, meter and style; the seed is
 // <song id>:<track id>:<number>, so the same number gives the same part. With a preset: keep its rhythm or its notes.
@@ -4097,7 +4470,7 @@ function composeRow(tr, pat) {
       <button class="btn small" id="pt-compose" title="${esc(t('composeTip'))}">${COMPOSE}<span>${esc(t('composePart'))}</span></button>
       <label class="tp-cnum" for="pt-cnum"><span class="lbl">#</span><input type="number" id="pt-cnum" min="1" max="9999" step="1" value="${composeNumOf(tr)}" aria-label="${esc(t('composeNum'))}" title="${esc(t('composeTip'))}"></label>
       ${tr.type === 'guitar' ? `<label class="tp-cguitar" for="pt-cguitar" title="${esc(t('composeGuitarTip'))}"><span class="lbl">${esc(t('composeGuitar'))}</span><select id="pt-cguitar">${['riff', 'chords'].map(k => `<option value="${k}"${composeGuitar === k ? ' selected' : ''}>${esc(t(`composeGuitar_${k}`))}</option>`).join('')}</select></label>` : ''}
-      <div class="ctrl tp-cen" title="${esc(t('composeEnergyTip'))}"><div class="row"><label class="lbl" for="pt-cenergy">${esc(t('composeEnergy'))}</label><output id="pt-cenergy-o">${Math.round(composeEnergy * 100)}%</output></div><input type="range" id="pt-cenergy" min="0" max="1" step="0.05" value="${composeEnergy}"></div>
+      <div class="ctrl tp-cen" title="${esc(t('composeEnergyTip'))}"><div class="row"><label class="lbl" for="pt-cenergy">${esc(t('composeEnergy'))}</label><output id="pt-cenergy-o">${Math.round(composeEnergy * 100)}%</output></div><input type="range" id="pt-cenergy" data-fader="h" min="0" max="1" step="0.05" value="${composeEnergy}"></div>
       ${varies ? `<button class="btn small" id="pt-keep-rhythm" title="${esc(t('keepRhythmTip'))}">${RHYTHM}<span>${esc(t('keepRhythm'))}</span></button><button class="btn small" id="pt-keep-notes" title="${esc(t('keepNotesTip'))}">${NOTES}<span>${esc(t('keepNotes'))}</span></button>` : ''}
     </div>`;
 }
@@ -4397,8 +4770,8 @@ function panelHtml(ti) {
       <span class="trk-type big">${esc(TYPE_ICON[tr.type] || '·')}</span>
       <div class="ctrl grow"><label class="lbl" for="tk-name">${t('trackName')} · ${esc(t(tr.type))}</label><input id="tk-name" type="text" maxlength="40" autocomplete="off"></div>
       <div class="actions">
-        <button class="btn icon" id="tk-up" aria-label="${esc(t('moveUp'))}" ${ti === 0 ? 'disabled' : ''}>▲</button>
-        <button class="btn icon" id="tk-down" aria-label="${esc(t('moveDown'))}" ${ti === T.tracks.length - 1 ? 'disabled' : ''}>▼</button>
+        <button class="btn icon" id="tk-up" aria-label="${esc(t('moveUp'))}" ${ti === 0 ? 'disabled' : ''}>${ARROW_UP}</button>
+        <button class="btn icon" id="tk-down" aria-label="${esc(t('moveDown'))}" ${ti === T.tracks.length - 1 ? 'disabled' : ''}>${ARROW_DOWN}</button>
         <button class="btn" id="tk-dup">${t('duplicate')}</button>
         <button class="btn danger" id="tk-del">${t('removeTrack')}</button>
       </div>
@@ -4412,11 +4785,22 @@ function panelHtml(ti) {
     <div class="tp-scope"${tr.type === 'voice' ? ' hidden' : ''}><span class="lbl">${t('settingsScope')}</span>
       <div class="chips"><button class="chip" data-scope="track" aria-pressed="${scope === 'track'}">${t('scopeTrack')}</button><button class="chip" data-scope="section" aria-pressed="${scope === 'section'}" ${focusClip(tr) ? '' : 'disabled'}>${esc(arrMode === 'timeline' && selClip !== null ? t('scopeClip') : t('scopeSection', { name: SEC().name }))}</button></div></div>
     ${diceRow(tr)}
-    <div class="ctrls">${tr.type === 'voice' || tr.type === 'spoken' ? vstyleHtml() : ''}${(CONTROLS[tr.type] || []).map(settingHtml).join('')}</div>
-    <div class="tp-rack"><div class="row"><span class="lbl">Rack</span><span class="hint">${t('rackHint')}</span></div>
-      <div class="rack-list">${(tr.rack || []).map((d, i) => deviceHtml(d, i, tr)).join('') || `<p class="note">${t('noDevices')}</p>`}</div>
-      <div class="rack-add"><select id="rk-type" aria-label="${esc(t('addDevice'))}">${['note', 'sound', ...(MOVE_TYPES.includes(tr.type) ? ['move'] : [])].map(kind => `<optgroup label="${esc(t(kind === 'note' ? 'devNote' : kind === 'move' ? 'devMove' : 'devSound'))}">${Object.entries(DEVICES).filter(([, d]) => d.kind === kind).map(([k, d]) => `<option value="${k}">${esc(tx(d.label))}</option>`).join('')}</optgroup>`).join('')}</select><button class="btn" id="rk-add">${t('addDevice')}</button></div>
-    </div>`);
+    <div class="ctrls">${ctrlGroupsHtml(tr.type)}</div>
+    ${rackHtml(tr)}`);
+}
+// the rack of a track (rack-compact): its header with the map and Open all / Close all, the map, one row per device
+// and the add menu; an empty rack is one line (D5)
+function rackHtml(tr) {
+  const list = tr.rack || [], open = rackOpen(tr);
+  const add = `<div class="rack-add"><select id="rk-type" aria-label="${esc(t('addDevice'))}">${['note', 'sound', ...(MOVE_TYPES.includes(tr.type) ? ['move'] : [])].map(kind => `<optgroup label="${esc(t(kind === 'note' ? 'devNote' : kind === 'move' ? 'devMove' : 'devSound'))}">${Object.entries(DEVICES).filter(([k, d]) => d.kind === kind && deviceFits(k, tr.type)).map(([k, d]) => `<option value="${k}">${esc(tx(d.label))}</option>`).join('')}</optgroup>`).join('')}</select><button class="btn" id="rk-add">${t('addDevice')}</button></div>`;
+  const mapBtn = `<button type="button" class="mini rack-map-btn" data-rack-map aria-expanded="false" aria-label="${esc(t('rackMapBtn'))}" title="${esc(t('rackMapBtn'))}">${INFO_ICON}</button>`;
+  if (!list.length) return `<div class="tp-rack rack-empty"><div class="row"><span class="lbl">Rack</span>${mapBtn}<span class="hint">${esc(t('rackEmpty'))}</span>${add}</div>${rackMapHtml()}</div>`;
+  const all = list.every((_, k) => open[k]);
+  return `<div class="tp-rack"><div class="row"><span class="lbl">Rack</span>${mapBtn}<span class="hint">${t('rackHint')}</span><button type="button" class="btn small rack-all" data-rack-all>${esc(t(all ? 'rackCloseAll' : 'rackOpenAll'))}</button></div>
+      ${rackMapHtml()}
+      <div class="rack-list">${list.map((d, i) => deviceHtml(d, i, tr, !!open[i])).join('')}</div>
+      ${add}
+    </div>`;
 }
 // the line of a voice instrument's pattern (voice-instrument): how it speaks, its text (own, or drawn from the
 // vocabulary), the values of its way, and where it speaks in the song with the words it says now
@@ -4532,7 +4916,22 @@ function hostTrack(e) {
 $('#track-panel').addEventListener('input', e => {
   if (e.target.dataset.cset) { const [i, key] = e.target.dataset.cset.split(':'); const v = e.target.dataset.cut ? rangeToCut(+e.target.value) : +e.target.value; setSetting(key, v, T.tracks[+i]); changed(); syncSectionRack(); return; }
   if (!hostTrack(e)) return;
-  if (e.target.dataset.devArg && e.target.type === 'range') { const [i, name] = e.target.dataset.devArg.split(':'); curTrack().rack[+i][name] = +e.target.value; changed(); syncRack(curTrack(), e.target.closest('[data-ptrk]')); return; }
+  // a device's slider (a movement device's knob among them, sound-modulation D16): the value at once on the card, the
+  // song compiled again at most every 120 ms while the hand moves, evaluated 150 ms after the last change while playing
+  if (e.target.dataset.devArg && e.target.type === 'range') {
+    const [i, name] = e.target.dataset.devArg.split(':'), tr = curTrack(), d = tr.rack[+i], host = e.target.closest('[data-ptrk]');
+    // (knobs-in-note K1: the knob of a Sweep or an LFO while the song plays moves the notes sounding, the song waits for
+    // the hand to let go; the card shows the value meanwhile)
+    if (DEVICES[d.device].knob === name && knobMove(tk, +i, +e.target.value)) {
+      const o = host && host.querySelector(`[data-dev-out="${i}:${name}"]`); if (o) o.textContent = devValue(name, +e.target.value);
+      if (host) for (const g of ['graph', 'mini']) renderDeviceGraph(host.querySelector(`[data-dev-${g}="${i}"]`), { ...d, [name]: +e.target.value }, graphCtx(tr));
+      const en = knobEntry(tk, +i), k = knobOf(d); if (en && k) showKnob(en.n, (+e.target.value - k.value) / ((k.max - k.min) || 1));
+      return;
+    }
+    d[name] = +e.target.value; syncRack(tr, host);
+    if (d.device === 'path' && host) { const box = document.createElement('div'); box.innerHTML = pathCardHtml(d, +i, tr); for (const sel of ['.dev-path-sum']) { const old = host.querySelector(`[data-dev="${i}"] ${sel}`), nw = box.querySelector(sel); if (old && nw) old.replaceWith(nw); } }
+    devArgSoon(); return;
+  }
   const k = e.target.dataset.set;
   if (k) { let v = e.target.value; if (e.target.type === 'range') v = e.target.dataset.cut ? rangeToCut(+v) : +v; setSetting(k, v); changed(); syncTrackPanel(); return; }
   if (role(e.target) === 'tk-name') { curTrack().name = e.target.value; changed(); return; }
@@ -4544,7 +4943,161 @@ $('#track-panel').addEventListener('input', e => {
   if (role(e.target) === 'pt-notes') { const v = e.target.value.trim(); if (!v || /^[-\d~\s[\]<>]+$/.test(v)) editPattern(p => { if (v) p.notes = v; else delete p.notes; }); }
 });
 let codeTimer = 0;
+// changed() for a device's slider: at once, then at most every 120 ms while it moves, and once after the last move
+let devArgAt = 0, devArgTimer = 0;
+function devArgSoon() {
+  clearTimeout(devArgTimer);
+  const wait = 120 - (performance.now() - devArgAt);
+  if (wait <= 0) { devArgAt = performance.now(); changed(); return; }
+  devArgTimer = setTimeout(() => { devArgAt = performance.now(); changed(); }, wait);
+}
+// ---------- knobs inside the note (knobs-in-note, step 6 of #95) ----------
+// While the song plays in Compose, the knob of a Sweep on a filter or of an LFO on the filter or the pitch moves the
+// notes already sounding through its live bus (K1, src/sounds/live-bus.js): the song is not touched while the hand
+// moves. When the hand lets go (the range's change, or 400 ms after its last move as D16) the value is written into the
+// song and evaluated, and the new notes read a fresh bus; with the device's record dot on, the gesture is saved as the
+// device's path of offsets instead (K3) and the set value stays. Stopped, or another device: as in step 5 (D16).
+// A hand on a knob whose device has a gesture wins over it: the live offset is the hand's value minus the gesture's.
+const liveBus = createLiveBus();
+// (for the checks: tools/check-knobs-in-note.cjs)
+globalThis.miskLiveBusState = () => liveBus.state;
+// the record dot of a device: off by default on every device (open question 2 of knobs-in-note, owner 2026-11-26);
+// kept per track and device while the page is open, never in the song
+const REC_DOT_DEFAULT = false;
+const recDots = new Map();
+const recKey = (tr, d) => `${tr.id}|${moveKey(d)}`;
+const recOn = (tr, d) => (recDots.has(recKey(tr, d)) ? recDots.get(recKey(tr, d)) : REC_DOT_DEFAULT);
+let knobHold = null;
+const composeLive = () => isPlaying() && !seeking && !!song && song === compiled && mode === 'track' && !hand && !rec;
+const knobEntry = (ti, di) => liveKnobs(T.tracks).find(x => x.track === ti && x.device === di) || null;
+const nowBar = () => { try { return sched() ? sched().now() : 0; } catch (e) { return 0; } };
+const trackStarts = tr => [...new Set((tr.clips || []).map(c => (spanOf(tr, c) || { s: 0 }).s))].sort((a, b) => a - b);
+// the gesture's offset at song bar `bar` (0 without one)
+const gestureAt = (d, bar) => { const pts = gesturePoints(d); return pts.length ? pathAt(pts, bar, d.path.smooth === 'step' ? 'step' : 'linear') : 0; };
+// the live bus's value for the hand at `value` (in the bus's unit: the knob's for an LFO, the control's over da for a
+// Sweep, whose change depends on where the sweep is)
+function handOffset(tr, d, value, bar) {
+  const lm = liveMap(d), k = knobOf(d);
+  if (!lm || !k) return 0;
+  const rec = gestureAt(d, bar), dv = value - k.value;
+  if (!lm.sweep) return dv - rec;
+  const a = deviceArgs(d), st = trackStarts(tr);
+  return (sweepOffsetAt(a, bar, st, dv) - sweepOffsetAt(a, bar, st, rec)) / lm.da;
+}
+// the hand moved device di of track ti to `value`: true when the live bus took it (else the caller writes the value)
+function knobMove(ti, di, value) {
+  const tr = T.tracks[ti], d = tr && tr.rack && tr.rack[di];
+  if (!d || !hasLive(d) || !composeLive()) return false;
+  const e = knobEntry(ti, di);
+  if (!e) return false;
+  if (knobHold && (knobHold.ti !== ti || knobHold.di !== di)) knobRelease();
+  if (!knobHold) knobHold = { ti, di, n: e.n, value, samples: [], rec: recOn(tr, d), old: d.path || null, set: knobOf(d).value, timer: 0 };
+  knobHold.value = value;
+  liveBus.set(e.n, handOffset(tr, d, value, nowBar()));
+  knobSample();
+  clearTimeout(knobHold.timer); knobHold.timer = setTimeout(knobIdle, 400);
+  return true;
+}
+// (#96, kn1/kn2: a hand that holds still on the knob has not let go: the release re-draws the card, and a drag going on
+// would lose its knob. With a pointer down on a device's knob the release waits for the pointer to go up.)
+let knobPointer = false;
+const knobIdle = () => { if (!knobPointer) knobRelease(); };
+$('#track-panel').addEventListener('pointerdown', e => {
+  const c = e.target.closest && e.target.closest('.ctrl');
+  if (c && c.querySelector('input[type=range][data-dev-arg]') && e.target.closest('input[type=range], .knob, .fader, .aknob')) knobPointer = true;
+}, true);
+const knobLetGo = () => { if (!knobPointer) return; knobPointer = false; if (knobHold) knobRelease(); };
+window.addEventListener('pointerup', knobLetGo, true); window.addEventListener('pointercancel', knobLetGo, true);
+// a sample of the gesture at the sixteenth: the value heard (the hand's) as an offset from the set value
+function knobSample() {
+  const h = knobHold;
+  if (!h || !h.rec) return;
+  h.samples.push([Math.floor(nowBar() * 16) / 16, h.value - h.set]);
+}
+function knobRelease() {
+  const h = knobHold;
+  if (!h) return;
+  knobHold = null; clearTimeout(h.timer);
+  const tr = T.tracks[h.ti], d = tr && tr.rack && tr.rack[h.di];
+  if (!d) { liveBus.zero(h.n); return; }
+  if (h.rec && h.samples.length) {
+    // a first gesture takes one of the song's 8 path buses (K3): refused with a note when none is left
+    if (!d.path && pathBuses(T.tracks).length >= PATH_MAX_SONG) { toast(t('gestureFull', { n: PATH_MAX_SONG })); liveBus.zero(h.n); renderTrackPanel(); return; }
+    const path = recordedPath(h.old, h.samples);
+    if (path) d.path = path; else delete d.path;
+  } else tr.rack = setKnob(tr.rack, moveKey(d), h.value);
+  liveBus.release(h.n);
+  changed(); renderTrackPanel();
+}
+// every frame: a Sweep's offset follows the song's bar, the gesture's samples, a released hand when the song stops;
+// ten times a second the knobs of devices with a gesture follow it (the card's and the editor's)
+let knobShown = 0;
+function knobTick() {
+  const h = knobHold;
+  if (h) {
+    const tr = T.tracks[h.ti], d = tr && tr.rack && tr.rack[h.di];
+    if (!d || !composeLive()) knobRelease();
+    else { if ((liveMap(d) || {}).sweep) liveBus.set(h.n, handOffset(tr, d, h.value, nowBar())); knobSample(); }
+  }
+  if (performance.now() - knobShown < 100 || !isPlaying() || song !== compiled) return;
+  knobShown = performance.now();
+  const tr = curTrack(), host = $('#track-panel');
+  if (!tr || !host) return;
+  const bar = nowBar();
+  (tr.rack || []).forEach((d, i) => {
+    if (!d.path || (knobHold && knobHold.di === i && knobHold.ti === tk)) return;
+    const k = knobOf(d), inp = k && host.querySelector(`input[data-dev-arg="${i}:${k.arg}"]`);
+    if (!inp || document.activeElement === inp) return;
+    const v = Math.max(k.min, Math.min(k.max, k.value + gestureAt(d, bar)));
+    inp.value = String(v);
+    const o = host.querySelector(`[data-dev-out="${i}:${k.arg}"]`); if (o) o.textContent = devValue(k.arg, Math.round(v * 100) / 100);
+    const e = knobEntry(tk, i); if (e) showKnob(e.n, (v - k.value) / ((k.max - k.min) || 1));
+  });
+}
+// the editor's slider of `.knob(n)` (K4): a device's knob moves like the card's (-1 to 1 of its range around the set
+// value); a knob typed by hand in the code moves its bus and stays where it is left
+function editorKnob(n, u, released) {
+  const e = song === compiled ? liveKnobs(T.tracks).find(x => x.n === n) : null;
+  const d = e && T.tracks[e.track].rack[e.device];
+  if (!d) { liveBus.set(n, u); return; }
+  const k = knobOf(d);
+  if (knobMove(e.track, e.device, Math.max(k.min, Math.min(k.max, k.value + u * (k.max - k.min)))) && released) knobRelease();
+}
+function editorKnobInfo(n) {
+  const e = liveKnobs(T.tracks).find(x => x.n === n), tr = e && T.tracks[e.track], d = tr && tr.rack[e.device];
+  if (!d) return null;
+  return { label: `${tr.name || t(tr.type)} · ${tx(MOVE_DEVICES[d.device].label)}`, c: knobSliderColour(n), u: knobHold && knobHold.n === n ? (knobHold.value - knobOf(d).value) / ((knobOf(d).max - knobOf(d).min) || 1) : 0 };
+}
+// the record dot of a device's knob (K3): one small button, the first of the card's tools; only on a device whose knob
+// moves a held note
+function recDotHtml(d, i, tr) {
+  if (!hasLive(d)) return '';
+  return `<button type="button" class="mini rec-dot" data-dev-rec="${i}" aria-pressed="${recOn(tr, d)}" aria-label="${esc(t('recDot'))}" title="${esc(t('recDotTip'))}"></button>`;
+}
+// on the row: a device with a recorded gesture says so without opening its details (#96, fx31-4); a click opens them
+function gestTagHtml(d, i) {
+  if (!hasGesture(d)) return '';
+  return `<button type="button" class="mini dev-gest" data-dev-gest="${i}" title="${esc(t('gestureTagTip', { n: gesturePoints(d).length }))}">${esc(t('gestureTag'))}</button>`;
+}
+// under the knob's graph: what the dot does, or the recorded gesture's curve and its clear button
+function knobRecHtml(d, i, tr) {
+  if (!hasLive(d)) return '';
+  const on = recOn(tr, d), n = d.path ? gesturePoints(d).length : 0;
+  return `<div class="dev-rec" data-dev-recrow="${i}"><span class="hint">${esc(n ? t('gestureSum', { n }) : t(on ? 'recArmed' : 'recHint'))}</span>${n ? `<button type="button" class="mini" data-dev-recclear="${i}">${esc(t('gestureClear'))}</button>` : ''}</div>${n ? `<div class="dgraph dgraph-card" data-dev-gesture="${i}" data-dg-size="card"></div>` : ''}`;
+}
+// the gesture drawn as a path of the knob's values over the song (rack-graphs' path graph)
+function gestureGraph(d) {
+  const k = knobOf(d), pts = gesturePoints(d);
+  return { device: 'path', target: d.device === 'sweep' ? deviceArgs(d).target : 'volume', points: pts.map(([b, o]) => [b, Math.max(k.min, Math.min(k.max, k.value + o))]), smooth: d.path.smooth === 'step' ? 'step' : 'linear', tag: t('gestureTag'), label: t('gestureTag') };
+}
+$('#track-panel').addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  const map = e.target.closest('.tp-rack') && e.target.closest('.tp-rack').querySelector('.rack-map:not([hidden])');
+  if (!map) return;
+  map.hidden = true; const btn = map.closest('.tp-rack').querySelector('[data-rack-map]'); btn.setAttribute('aria-expanded', 'false'); btn.focus(); e.stopPropagation();
+});
 $('#track-panel').addEventListener('change', e => {
+  if (e.target.dataset.devArg && e.target.type === 'range' && knobHold) { knobRelease(); return; }
   if (!hostTrack(e)) return;
   const tr = curTrack(), r = role(e.target);
   if (r === 'pt-dnum') return applyDiceNum(tr, e.target);
@@ -4594,8 +5147,31 @@ $('#track-panel').addEventListener('change', e => {
   if (r === 'pt-groove') { const g = GROOVES[e.target.value]; if (g) editPattern(p => { p.rows = Object.fromEntries(Object.entries(g[1]).filter(([, v]) => v.includes('x')).map(([k, v]) => [k, fitSteps(v, meterSteps(secFull().meter))])); }); e.target.value = ''; }
   if (r === 'tk-name' && !tr.name.trim()) { tr.name = t(tr.type); changed(); renderArranger(); }
 });
+// a Gate's step: open or closed; a pattern needs one of each (sound-modulation D13). From the step row or a click on
+// the Gate's graph (rack-graphs D3)
+function gateToggle(tr, i, name, j) {
+  const d = tr.rack[i], next = gateToggled(deviceArgs(d)[name], j);
+  if (!next) { toast(t('gateOneEach')); return; }
+  d[name] = next; changed(); renderTrackPanel();
+}
 $('#track-panel').addEventListener('click', e => {
+  const gg = e.target.closest('.dgraph-gate[data-dev-graph]');
+  if (gg) {
+    if (!hostTrack(e)) return;
+    const tr = curTrack(), i = +gg.dataset.devGraph, j = gateStepAt(gg, e.clientX);
+    if (tr && tr.rack && tr.rack[i] && tr.rack[i].device === 'gate' && j >= 0) gateToggle(tr, i, 'pattern', j);
+    return;
+  }
   const b = e.target.closest('button'); if (!b) return;
+  // the movement map (rack-graphs D4): opens under the rack's title, Escape or × closes it
+  if (b.dataset.rackMap !== undefined || b.dataset.rackMapClose !== undefined) {
+    const rack = b.closest('.tp-rack'), map = rack && rack.querySelector('.rack-map'), btn = rack && rack.querySelector('[data-rack-map]');
+    if (!map) return;
+    const open = b.dataset.rackMap !== undefined ? map.hidden : false;
+    map.hidden = !open; btn.setAttribute('aria-expanded', String(open));
+    (open ? map.querySelector('[data-rack-map-close]') : btn).focus();
+    return;
+  }
   if (b.dataset.view) { panelView = b.dataset.view; store.set('coding-misk-panel', panelView); renderTrackPanel(); return; }
   if (b.dataset.editTrk !== undefined) { panelView = 'one'; store.set('coding-misk-panel', panelView); tk = +b.dataset.editTrk; editPat = null; saveDraft(); renderArranger(); renderTrackPanel(); highlightTrack(); return; }
   if (b.dataset.cmute !== undefined) { const x = T.tracks[+b.dataset.cmute]; x.mute = !x.mute || undefined; changed(); renderTrackPanel(); return; }
@@ -4633,20 +5209,29 @@ $('#track-panel').addEventListener('click', e => {
       const [s0, e0] = trackSpan(tr), taken = new Set((tr.rack || []).filter(x => x.device === 'path' || x.device === 'sweep').map(x => x.target || 'filter'));
       const name = ['fadein', 'open'].find(k => !taken.has(pathPreset(k, s0, e0).target));
       if (!name) { toast(t('movePathTarget')); return; }
-      tr.rack = [...(tr.rack || []), pathPreset(name, s0, e0)]; changed(); renderTrackPanel(); return;
+      tr.rack = [...(tr.rack || []), pathPreset(name, s0, e0)]; setRackOpen(tr, { [tr.rack.length - 1]: true }); changed(); renderTrackPanel(); return;
     }
-    tr.rack = [...(tr.rack || []), newDevice(kind)]; changed(); renderTrackPanel(); return;
+    // a device just added opens and the others close (rack-compact D4)
+    tr.rack = [...(tr.rack || []), newDevice(kind)]; setRackOpen(tr, { [tr.rack.length - 1]: true }); changed(); renderTrackPanel(); return;
   }
-  if (b.dataset.devStep !== undefined) {
-    // a Gate's step: open or closed; a pattern needs one of each (sound-modulation D13)
-    const [i, name, j] = b.dataset.devStep.split(':'), d = tr.rack[+i], cur = String(deviceArgs(d)[name]).split('');
-    cur[+j] = cur[+j] === 'x' ? '.' : 'x';
-    if (!cur.includes('x') || !cur.includes('.')) { toast(t('gateOneEach')); return; }
-    d[name] = cur.join(''); changed(); renderTrackPanel(); return;
-  }
+  if (b.dataset.devStep !== undefined) { const [i, name, j] = b.dataset.devStep.split(':'); return gateToggle(tr, +i, name, +j); }
+  // the record dot and the gesture's clear button (knobs-in-note K3)
+  if (b.dataset.devRec !== undefined) { const d = tr.rack[+b.dataset.devRec]; recDots.set(recKey(tr, d), !recOn(tr, d)); renderTrackPanel(); return; }
+  if (b.dataset.devRecclear !== undefined) { const d = tr.rack[+b.dataset.devRecclear]; delete d.path; changed(); renderTrackPanel(); return; }
   if (b.dataset.devOn !== undefined) { const d = tr.rack[+b.dataset.devOn]; if (d.on === false) delete d.on; else d.on = false; changed(); renderTrackPanel(); return; }
-  if (b.dataset.devDel !== undefined) { tr.rack.splice(+b.dataset.devDel, 1); if (!tr.rack.length) delete tr.rack; changed(); renderTrackPanel(); return; }
-  if (b.dataset.devMove) { const [i, d] = b.dataset.devMove.split(':').map(Number), j = i + d; if (j < 0 || j >= tr.rack.length) return; [tr.rack[i], tr.rack[j]] = [tr.rack[j], tr.rack[i]]; changed(); renderTrackPanel(); return; }
+  if (b.dataset.devDel !== undefined) { const fl = rackOpen(tr).slice(); fl.splice(+b.dataset.devDel, 1); tr.rack.splice(+b.dataset.devDel, 1); setRackOpen(tr, fl); if (!tr.rack.length) delete tr.rack; changed(); renderTrackPanel(); return; }
+  if (b.dataset.devMove) {
+    const [i, d] = b.dataset.devMove.split(':').map(Number), j = i + d; if (j < 0 || j >= tr.rack.length) return;
+    const fl = rackOpen(tr).slice(); [fl[i], fl[j]] = [!!fl[j], !!fl[i]];
+    [tr.rack[i], tr.rack[j]] = [tr.rack[j], tr.rack[i]]; setRackOpen(tr, fl); changed(); renderTrackPanel();
+    // the focus follows the device to its new place
+    const host = $(`#track-panel [data-ptrk="${tk}"] [data-dev="${j}"] [data-dev-move="${j}:${d}"]`) || $(`#track-panel [data-ptrk="${tk}"] [data-dev="${j}"] [data-dev-open]`); if (host) host.focus();
+    return;
+  }
+  // details of a device and Open all / Close all (rack-compact D3, D4): shown in place, remembered per song and track
+  if (b.dataset.devGest !== undefined) { const i = +b.dataset.devGest, fl = rackOpen(tr).slice(); fl[i] = true; setRackOpen(tr, fl); showRackOpen(tr, b.closest('.tp-rack')); return; }
+  if (b.dataset.devOpen !== undefined) { const i = +b.dataset.devOpen, fl = rackOpen(tr).slice(); fl[i] = !fl[i]; setRackOpen(tr, fl); showRackOpen(tr, b.closest('.tp-rack')); return; }
+  if (b.dataset.rackAll !== undefined) { const all = (tr.rack || []).every((_, k) => rackOpen(tr)[k]); setRackOpen(tr, (tr.rack || []).map(() => !all)); showRackOpen(tr, b.closest('.tp-rack')); return; }
   if (b.dataset.setRamp) { const k = b.dataset.setRamp + 'End', ev = eff(tr); setSetting(k, ev[k] == null ? ev[b.dataset.setRamp] : null); changed(); syncTrackPanel(); return; }
   if (b.dataset.scope) { scope = b.dataset.scope; renderTrackPanel(); return; }
   // the pattern row (after-tests-oct28 D9): a chip chooses what to edit and preview, the song does not change; editing
@@ -4711,20 +5296,30 @@ $('#track-panel').addEventListener('click', e => {
   if (r === 'tk-del') { if (!confirmTwice('track', t('confirmRemoveTrack', { name: trackLabel(tr) }))) return; T.tracks.splice(tk, 1); tk = Math.max(0, Math.min(tk, T.tracks.length - 1)); editPat = null; changed(); renderTrackPanel(); }
 });
 
-// tema dell'interfaccia: neon (predefinito), chiaro (light-theme: una variante chiara del neon, il palco resta scuro)
-// o hardware con manopole, display e LED. "Segui il sistema" (spento di base) sceglie chiaro o neon dalla preferenza
-// del sistema; premere un tema lo spegne.
-const UIS = ['neon', 'light', 'hw'];
-let uiPick = store.get('coding-misk-ui', 'neon'); if (!UIS.includes(uiPick)) uiPick = 'neon';
-let uiFollow = store.get('coding-misk-ui-follow', false) === true;
-const sysLight = globalThis.matchMedia ? matchMedia('(prefers-color-scheme: light)') : { matches: false };
-const resolveUi = () => (uiFollow ? (sysLight.matches ? 'light' : 'neon') : uiPick);
-let ui = resolveUi();
-const applyUi = () => { ui = resolveUi(); syncAll(); if (globalThis.codingMiskSoulDisplay) globalThis.codingMiskSoulDisplay.themeChanged(); };
-const setUi = v => { uiPick = UIS.includes(v) ? v : 'neon'; store.set('coding-misk-ui', uiPick); if (uiFollow) { uiFollow = false; store.set('coding-misk-ui-follow', false); } applyUi(); };
-const setUiFollow = on => { uiFollow = !!on; store.set('coding-misk-ui-follow', uiFollow); applyUi(); };
-if (sysLight.addEventListener) sysLight.addEventListener('change', () => { if (uiFollow) applyUi(); });
+// tema dell'interfaccia: neon (predefinito), chiaro (light-theme: una variante chiara del neon, il palco resta scuro),
+// hardware con manopole, display e LED, ALU e GRAFITE (theme-alu D8: l'ALU scuro, data-ui="alu" con data-alu="dark").
+// Si sceglie sempre direttamente: "Segui il sistema" e la variante ALU non ci sono più; chi li aveva passa una volta
+// al tema che il sistema indicava in quel momento (src/theme-pick.js).
+let ui = 'neon';
+{
+  const sysLight = globalThis.matchMedia ? matchMedia('(prefers-color-scheme: light)').matches : false;
+  const picked = pickUi(k => store.get(k, null), sysLight);
+  ui = picked.ui;
+  if (picked.migrated) { store.set(UI_KEY, ui); for (const k of OLD_KEYS) { try { localStorage.removeItem(k); } catch (e) { /* storage off */ } } }
+}
+const applyUi = () => { syncAll(); if (globalThis.codingMiskSoulDisplay) globalThis.codingMiskSoulDisplay.themeChanged(); };
+const setUi = v => { ui = UIS.includes(v) ? v : 'neon'; store.set(UI_KEY, ui); applyUi(); };
+// hw-checks D5: HW only, stored apart from the theme: check boxes as keys or levers, and «Tutto ambra»
+const HW_CHECKS = ['keys', 'levers'];
+let hwChecks = store.get('coding-misk-hw-checks', 'keys'); if (!HW_CHECKS.includes(hwChecks)) hwChecks = 'keys';
+let hwAmber = store.get('coding-misk-hw-amber', false) === true;
+const setHwChecks = v => { hwChecks = HW_CHECKS.includes(v) ? v : 'keys'; store.set('coding-misk-hw-checks', hwChecks); syncAll(); };
+const setHwAmber = on => { hwAmber = !!on; store.set('coding-misk-hw-amber', hwAmber); syncAll(); };
+// the ☰ panel's theme tiles (theme-alu D14), the same component as Settings → Appearance; the names translate in renderStatic
+$('#ui-menu-tiles').outerHTML = themeTiles({ attr: 'data-uitheme', cur: ui, t, labelledby: 'ui-menu-theme', i18n: true }).replace('class="theme-tiles"', 'class="theme-tiles" id="ui-menu-tiles"');
 $$('[data-uitheme]').forEach(b => b.addEventListener('click', () => setUi(b.dataset.uitheme)));
+// theme and language in a small panel opened from the top bar (header-menu D2); focus starts on the pressed theme
+popPanel({ button: $('#open-menu'), panel: $('#ui-menu'), close: $('#ui-menu-close'), focus: () => $('#ui-menu [data-uitheme][aria-pressed="true"]') || $('#ui-menu [data-uitheme]') });
 const setLook = l => {
   if (HIDDEN_LOOKS.includes(l)) l = 'palco'; if (!LOOKS.some(([k]) => k === l)) return;
   // the look that keeps drawing while the first video picture loads (stage-video D9)
@@ -4831,11 +5426,10 @@ function syncWidgetsBtn() {
 $('#sw-btn').addEventListener('click', () => { store.set(SW_KEY, stageSettings(toggleLayer(stageSettings(store.get(SW_KEY, null))))); syncWidgetsBtn(); if (settingsPage) settingsPage.render(); });
 // the Oscilloscope look's settings on the stage (oscilloscope-smudge D8): a button shown only with the look, a panel
 // with the same controls as the Settings card; the stage reads the settings each frame, so a change shows on the next
-function oscPanel(open) {
-  const b = $('#osc-btn'), p = $('#osc-panel'); if (!b || !p) return;
-  p.hidden = !open; b.setAttribute('aria-expanded', String(open)); b.setAttribute('aria-pressed', String(open));
-  if (open) { $('#osc-panel-body').innerHTML = oscRows(oscSettings(store.get(OSC_KEY, null)), t); p.dataset.lang = getLang(); oscPanelPlace(); }
-}
+// (the button, Close, Escape and a click outside through the shared panel helper, header-menu D1)
+const oscPop = popPanel({ button: $('#osc-btn'), panel: $('#osc-panel'), close: $('#osc-panel-close'),
+  onOpen: () => { $('#osc-panel-body').innerHTML = oscRows(oscSettings(store.get(OSC_KEY, null)), t, { fader: true }); $('#osc-panel').dataset.lang = getLang(); oscPanelPlace(); } });
+function oscPanel(open) { if (open) oscPop.open(); else oscPop.close(); }
 // the panel starts under the toolbar, wherever its rows end (one row on a desktop, two on a phone, full screen)
 function oscPanelPlace() {
   const p = $('#osc-panel'), row = $('#osc-btn').closest('.hud-row'); if (!p || p.hidden || !row) return;
@@ -4851,12 +5445,8 @@ function syncOscBtn() {
   if (!on && !p.hidden) oscPanel(false);
   else if (!p.hidden && p.dataset.lang !== getLang()) oscPanel(true);
 }
-$('#osc-btn').addEventListener('click', () => oscPanel($('#osc-panel').hidden));
-$('#osc-panel-close').addEventListener('click', () => { oscPanel(false); $('#osc-btn').focus(); });
 for (const ev of ['input', 'change', 'click']) $('#osc-panel-body').addEventListener(ev, e => { if (oscHandle(e, store, 'panel') && ev === 'click') oscSync($('#osc-panel-body'), store); });
 document.addEventListener(OSC_EVENT, e => { if (e.detail && e.detail.from !== 'panel' && !$('#osc-panel').hidden) oscSync($('#osc-panel-body'), store); });
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#osc-panel').hidden) { oscPanel(false); $('#osc-btn').focus(); } });
-document.addEventListener('pointerdown', e => { const p = $('#osc-panel'); if (!p.hidden && !p.contains(e.target) && !$('#osc-btn').contains(e.target)) oscPanel(false); });
 function syncAll() {
   syncTranscript();
   syncWidgetsBtn();
@@ -4866,7 +5456,8 @@ function syncAll() {
   $('#soul-ctl').hidden = !soulOverride;
   // the soul shows in the visual menu, locked until the Soul display is plugged into the stage
   { const o = $('#looks option[value="soul"]'); if (o) { o.disabled = !soulOverride; o.innerHTML = soulOverride ? esc(t('soulLook')) : `${esc(t('soulLook'))} ${LOCK}`; o.title = soulOverride ? '' : t('soulLockedHint'); } }
-  document.documentElement.dataset.ui = ui;
+  { const a = uiAttrs(ui); document.documentElement.dataset.ui = a.ui; if (a.alu) document.documentElement.dataset.alu = a.alu; else delete document.documentElement.dataset.alu; }
+  { const d = document.documentElement.dataset; if (hwChecks === 'levers') d.hwChecks = 'levers'; else delete d.hwChecks; if (hwAmber) d.hwAmber = ''; else delete d.hwAmber; }
   $$('[data-uitheme]').forEach(b => b.setAttribute('aria-pressed', ui === b.dataset.uitheme));
   syncSectionFields();
   syncTrackPanel();
@@ -4875,20 +5466,35 @@ function syncAll() {
   syncOutputs();
 }
 
+// the layouts (layouts-and-navigation D1, D2): the chosen layout, its sizes and handles; the stage bar's form (D4)
+// the panels' placement (layouts-and-navigation D9): read and normalised once at start; the views of groups 4, 6 and 7
+// mount their panels from it, nothing else writes it in this change
+const panelPlacement = globalThis.codingMiskPanels = loadPlacement(store);
+// Compose in four views (D13): the panels moved into their views, the navigation, the remembered view
+composeViews = globalThis.codingMiskComposeViews = createComposeViews({ root: $('#tab-componi'), store, t, placement: panelPlacement, icons: COMPOSE_ICONS, switchIcon: NAV_SWITCH, allIcon: NAV_ALL, helpIcon: HELP_Q, help: () => GUIDE_HELP.componi || null, info: composeViewInfo });
+const pageLayout = globalThis.codingMiskLayout = createLayout({ store, t, onChange: d => { document.dispatchEvent(new CustomEvent('misk-layout', { detail: d })); } });
+globalThis.codingMiskStageBar = createStageBar({ bar: $('#stagebar'), more: $('#stagebar-more'), t });
+// the stage hidden or shown, pinned or not, another layout: the bar measures its form again (D4)
+document.addEventListener('misk-layout', () => globalThis.codingMiskStageBar.fit());
+// the code column's buttons in a menu when the column is narrow (layouts-and-navigation 3.1)
+globalThis.codingMiskCodeMenu = createCodeMenu({ col: $('#codecol'), btn: $('#code-more'), menu: $('#code-menu'),
+  items: ['#code-follow', '#code-full', '#hand-save', '#hand-from-wrap', '#share', '#copy', '#save-code'].map(s => $(s)) });
 // pannello del codice: largo fino al 50% dello schermo, richiudibile, a schermo intero (Esc per uscire)
 {
-  const work = $('.work'), col = $('#codecol'), grip = $('#code-resize');
-  const setW = px => { if (px) work.style.setProperty('--code-w', `${Math.round(px)}px`); else work.style.removeProperty('--code-w'); };
-  const clampW = px => Math.max(320, Math.min(window.innerWidth * .5, px));
-  setW(store.get('coding-misk-code-w', 0) && clampW(store.get('coding-misk-code-w', 0)));
-  const setCollapsed = v => { work.classList.toggle('code-collapsed', v); $('#code-collapse').setAttribute('aria-pressed', v); store.set('coding-misk-code-collapsed', v); };
-  setCollapsed(!!store.get('coding-misk-code-collapsed', false));
-  $('#code-collapse').addEventListener('click', () => setCollapsed(!work.classList.contains('code-collapsed')));
+  const col = $('#codecol');
+  // the code hidden to a button, per layout (layouts-and-navigation D2; the old coding-misk-code-collapsed is read once
+  // by src/layout/sizes.js and no longer written)
+  const syncCollapsed = () => $('#code-collapse').setAttribute('aria-pressed', String(pageLayout.codeHidden()));
+  syncCollapsed();
+  $('#code-collapse').addEventListener('click', () => { pageLayout.setCodeHidden(!pageLayout.codeHidden()); syncCollapsed(); });
+  document.addEventListener('misk-layout', syncCollapsed);
   const setFull = v => { col.classList.toggle('full', v); $('#code-full').setAttribute('aria-pressed', v); };
   $('#code-full').addEventListener('click', () => setFull(!col.classList.contains('full')));
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && col.classList.contains('full')) setFull(false); });
   // the full-screen code ends above the player bar (its height changes with the theme and the width)
   { const pb = $('.pbar'), setH = () => document.documentElement.style.setProperty('--pbar-h', `${pb.offsetHeight}px`); setH(); if (window.ResizeObserver) new ResizeObserver(setH).observe(pb); }
+  // the header's height for what sticks under it (the code column in L1, the column in L2; layouts-and-navigation D3)
+  { const hd = $('header.bar'), setH = () => document.documentElement.style.setProperty('--hdr-h', `${hd.offsetHeight}px`); setH(); if (window.ResizeObserver) new ResizeObserver(setH).observe(hd); }
   // code-follow: the toggle; pressed while paused it follows at once and stays on
   followSync();
   $('#code-follow').addEventListener('click', () => {
@@ -4902,18 +5508,6 @@ function syncAll() {
   eh.addEventListener('touchmove', followPause, { passive: true });
   eh.addEventListener('keydown', e => { if (SCROLL_KEYS.includes(e.key)) followPause(); });
   eh.addEventListener('pointerdown', e => { if (e.target === eh && e.offsetX >= eh.clientWidth) followPause(); });
-  grip.addEventListener('pointerdown', e => {
-    e.preventDefault(); grip.setPointerCapture(e.pointerId); grip.classList.add('drag');
-    const move = ev => setW(clampW(window.innerWidth - ev.clientX - 20));
-    const up = () => { grip.classList.remove('drag'); grip.removeEventListener('pointermove', move); store.set('coding-misk-code-w', col.getBoundingClientRect().width); };
-    grip.addEventListener('pointermove', move); grip.addEventListener('pointerup', up, { once: true });
-  });
-  grip.addEventListener('keydown', e => {
-    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
-    e.preventDefault();
-    const w = clampW(col.getBoundingClientRect().width + (e.key === 'ArrowLeft' ? 40 : -40)); setW(w); store.set('coding-misk-code-w', w);
-  });
-  grip.addEventListener('dblclick', () => { setW(0); store.set('coding-misk-code-w', 0); });
 }
 
 // tab
@@ -4928,8 +5522,40 @@ function setMode(m) {
   $$('.mode-btn').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === m));
   $$('.tab').forEach(b => { b.hidden = !!m && b.dataset.modeOf !== m; });
 }
-$$('.mode-btn').forEach(b => b.addEventListener('click', () => { const m = b.dataset.mode, last = modeTabs[m]; showTab(APP_MODES[m].includes(last) ? last : APP_MODES[m][0]); }));
+// the Groove Lab's nine views on the section navigation (layouts-and-navigation D3, D6, D7): the form the navigation
+// setting gives (Automatic: the index with the tab at least 760 px wide, tabs below), the last view remembered in
+// coding-misk-section-views (the old remembered Groove Lab tab read the first time), a grey counter where the app
+// knows how many things a view holds
+let sectionViews = normalizeViews(store.get(VIEWS_KEY, null));
+const LAB_NAMES = { artisti: 'tabArtisti', stili: 'tabStili', generi: 'tabGeneri', suoni: 'tabSuoni', voci: 'tabVoci', pattern: 'tabPattern', guida: 'tabGuida', lezioni: 'tabLezioni', riferimenti: 'tabRiferimenti' };
+const labView = () => viewToOpen(sectionViews, 'lab', APP_MODES.lab, modeTabs.lab);
+function labCount(id) {
+  try {
+    if (id === 'artisti') return artistsTab ? artistsTab.usable().length : null;
+    if (id === 'stili') return allStyles().length;
+    if (id === 'generi') return new Set(allStyles().map(r => r.genre || 'experimental')).size;
+    if (id === 'voci') return phr ? phr.items.length : null;
+    if (id === 'pattern') return savedPatterns(store.get(PATTERNS_KEY, [])).length;
+    if (id === 'guida') return guideMod ? guideMod.GUIDE.length : null;
+    if (id === 'lezioni') return LESSONS.length;
+    if (id === 'riferimenti') return REFS.length;
+  } catch (e) { /* a tab not built yet */ }
+  return null;
+}
+const labNav = createNav({
+  host: $('#lab-nav'), section: 'lab', label: () => t('labTabs'), store, t, switchIcon: NAV_SWITCH, allIcon: NAV_ALL,
+  measure: () => $('#main'), helpIcon: HELP_Q,
+  // the open view's Guide card (none on the Guide itself, ui-polish-help-voices-complexity D1)
+  help: () => { const v = modeOf(curTab) === 'lab' ? curTab : labView(); return v === 'guida' ? null : GUIDE_HELP[v] || null; },
+  views: () => APP_MODES.lab.map(id => { const n = labCount(id); return { id, name: t(LAB_NAMES[id]), icon: LAB_ICONS[id], panel: `tab-${id}`, count: n || null, countTip: n ? t(`labCount:${id}`, { n }) : '', attrs: { 'data-tab': id, 'data-mode-of': 'lab' } }; }),
+  current: () => (modeOf(curTab) === 'lab' ? curTab : labView()),
+  onSelect: id => showTab(id),
+  onForm: f => { $('#main').dataset.labNav = f; },
+});
+$$('.mode-btn').forEach(b => b.addEventListener('click', () => { const m = b.dataset.mode, last = m === 'lab' ? labView() : modeTabs[m]; showTab(APP_MODES[m].includes(last) ? last : APP_MODES[m][0]); }));
 function showTab(name) {
+  // (the help popover belongs to the section it was opened in)
+  if (globalThis.codingMiskHelpPop) globalThis.codingMiskHelpPop.close();
   // the pattern preview belongs to Compose (pattern-preview D4)
   if (name !== 'componi' && preview) preview.stop();
   // and the FM lab's to the Sounds tab (fm-groove-lab D3)
@@ -4937,20 +5563,30 @@ function showTab(name) {
   const m = modeOf(name);
   if (m) { setMode(m); modeTabs[m] = name; store.set('coding-misk-mode-tabs', modeTabs); }
   else $$('.mode-btn').forEach(b => b.setAttribute('aria-pressed', false));
+  if (m === 'lab') { sectionViews = { ...normalizeViews(store.get(VIEWS_KEY, null)), lab: name }; store.set(VIEWS_KEY, sectionViews); }
+  $('#lab-nav').hidden = m !== 'lab';
+  $('#main').classList.toggle('lab-on', m === 'lab');
   $$('.tab').forEach(x => x.setAttribute('aria-selected', x.dataset.tab === name));
   for (const id of TABS) $('#tab-' + id).hidden = id !== name;
   if (name === 'brani' && cards.length) renderSongs();
   if (name === 'suoni') renderSounds();
+  if (name === 'lezioni' && !builtTabs.has('lezioni')) renderLessons();
+  if (name === 'riferimenti' && !builtTabs.has('riferimenti')) renderRefs();
+  if (name === 'guida' && !builtTabs.has('guida')) loadGuide().then(() => { if (!builtTabs.has('guida')) renderGuide(); }, () => {});
   // the Patterns tab: shown, or closed (its new parts that were not saved go)
   if (name === 'pattern' && patternsTab) patternsTab.render();
   else if (curTab === 'pattern' && patternsTab) patternsTab.closed();
   curTab = name;
   if (name === 'radio' && radio) radio.render();
-  if (name === 'decode' && decodeTab) decodeTab.render();
+  if (name === 'decode') { if (decodeTab) decodeTab.render(); else loadDecode().catch(() => {}); }
   if (name === 'playlist' && playlistsTab) playlistsTab.render();
-  if (name === 'impostazioni' && settingsPage) { settingsPage.render(); if (svFolders) svFolders.rescan(); }
+  if (name === 'impostazioni') {
+    if (settingsPage) settingsPage.render();
+    else loadSettings().then(p => { if (curTab === 'impostazioni') p.render(); }, () => {});
+    if (svFolders) svFolders.rescan();
+  }
   if (name === 'generi' && genresTab) genresTab.render();
-  if (name === 'voci' && voicesTab) voicesTab.render();
+  if (name === 'voci') { if (voicesTab) voicesTab.render(); else loadVoices().then(v => { if (curTab === 'voci') v.render(); }, () => {}); }
   $('#open-settings').setAttribute('aria-pressed', name === 'impostazioni');
   if (name !== 'impostazioni') prevTab = name;
   if (name === 'stili' && stylesTab) stylesTab.render();
@@ -4958,14 +5594,41 @@ function showTab(name) {
 // for the browser checks (tools/check-radio.cjs)
 globalThis.codingMiskRadio = radio;
   store.set('coding-misk-tab', name);
+  if (m === 'lab') labNav.render();
+  pageHeading(name);
 }
-$$('.tab').forEach(tb => tb.addEventListener('click', () => showTab(tb.dataset.tab)));
+$$('.head-tabs .tab').forEach(tb => tb.addEventListener('click', () => showTab(tb.dataset.tab)));
+// the page's one h1 (controls-polish D5): hidden on screen, it names the open tab for screen readers
+function pageHeading(name = curTab) {
+  const h = $('#page-h1'), b = $(`.tab[data-tab="${name}"]`) || $(`.snav-item[data-tab="${name}"] .snav-name`);
+  if (h) h.textContent = !name ? 'coding-misk' : `coding-misk · ${name === 'impostazioni' ? t('settings') : b ? b.textContent.trim() : name}`;
+}
+// arrow keys on every row of tabs and on the two mode buttons (controls-polish D5): Left / Right open the previous /
+// next visible tab, Home / End the first / last; the row may draw itself again on the click, so focus goes to the
+// element with the same data attribute afterwards
+document.addEventListener('keydown', e => {
+  if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
+  const row = e.target.closest && e.target.closest('[role="tablist"], .modes'); if (!row) return;
+  const ITEM = '[role="tab"], .mode-btn', items = [...row.querySelectorAll(ITEM)].filter(x => !x.hidden && !x.disabled && x.offsetParent !== null);
+  const cur = e.target.closest(ITEM), i = items.indexOf(cur); if (i < 0 || items.length < 2) return;
+  e.preventDefault();
+  const j = e.key === 'Home' ? 0 : e.key === 'End' ? items.length - 1 : (i + (e.key === 'ArrowRight' ? 1 : -1) + items.length) % items.length;
+  const next = items[j], attr = [...next.attributes].find(a => a.name.startsWith('data-') && !a.name.startsWith('data-i18n') && a.name !== 'data-ico');
+  next.click();
+  const again = next.isConnected || !attr ? next : document.querySelector(`[${attr.name}="${CSS.escape(attr.value)}"]`);
+  if (again) again.focus();
+});
 
 // ---------- guide (#48) ----------
 // one card per feature (src/guide.js); "Show me" opens the feature and flashes its control; a "?" next to each
 // tab's intro opens the card of that tab
 const MODE_NAME = { ascolta: 'modeListen', lab: 'modeLab' };
+let guideMod = null;
+const loadGuide = () => lazyMod('guide', () => import('./guide.js'), $('#guide')).then(m => (guideMod = m));
 function renderGuide() {
+  if (!guideMod) return;
+  const { GUIDE, guideText } = guideMod;
+  builtTabs.add('guida');
   const row = (k, v) => (v ? `<dt>${esc(t(k))}</dt><dd>${guideText(tx(v))}</dd>` : '');
   const part = p => `<div class="g-sub" id="g-${p.id}"><h4>${esc(tx(p.title))}</h4><dl class="g-row">${row('guideWhat', p.what)}${row('guideHow', p.how)}${row('guideKnow', p.know)}</dl></div>`;
   const scope = c => (c.scope ? `<div class="g-sub"><h4>${esc(t('guideScope'))}</h4><div class="g-scope-wrap"><table class="g-scope"><tr><th>${esc(t('guideScopeWhat'))}</th><th>${esc(t('guideScopeNow'))}</th><th>${esc(t('guideScopeNext'))}</th></tr>${c.scope.map(r => `<tr><td>${esc(tx(r.what))}</td><td>${esc(tx(r.now))}</td><td>${esc(tx(r.next))}</td></tr>`).join('')}</table></div></div>` : '');
@@ -4974,34 +5637,55 @@ function renderGuide() {
       <h3>${esc(tx(c.title))}${c.mode ? `<span class="g-mode">${esc(t(MODE_NAME[c.mode]))}</span>` : ''}</h3>
       <dl class="g-row">${row('guideWhat', c.what)}${row('guideHow', c.how)}${row('guideKnow', c.know)}</dl>
       ${(c.parts || []).map(part).join('')}${scope(c)}
-      <div class="g-actions"><button class="btn" data-g-show="${c.id}">${esc(t('guideShow'))}</button></div>
+      <div class="g-actions"><button class="btn" data-g-show="${c.id}">${iconLabel(TARGET, t('guideShow'))}</button></div>
     </article>`).join('')}</div>`;
 }
 function flash(el) { if (!el) return; el.scrollIntoView({ block: 'center', behavior: 'smooth' }); el.classList.add('g-flash'); setTimeout(() => el.classList.remove('g-flash'), 2000); }
-function openGuide(id) { showTab('guida'); requestAnimationFrame(() => flash($('#g-' + id))); }
+function openGuide(id) { showTab('guida'); loadGuide().then(() => requestAnimationFrame(() => flash($('#g-' + id))), () => {}); }
 function showFeature(id) {
-  const c = GUIDE.find(x => x.id === id); if (!c) return;
+  const c = guideMod && guideMod.GUIDE.find(x => x.id === id); if (!c) return;
   if (c.tab && c.tab !== 'impostazioni') showTab(c.tab);
-  setTimeout(() => flash($(c.show)), 60);
+  // a card of a whole mode (the section navigation): that mode opens on its last view when the control is hidden
+  else if (!c.tab && c.mode && c.show && $(c.show) && $(c.show).hidden) { const mb = $(`.mode-btn[data-mode="${c.mode}"]`); if (mb) mb.click(); }
+  // a control inside Settings: the page opens on its section (settings-index D9)
+  const inSettings = c.tab === 'impostazioni' && c.show && c.show.startsWith('#set-');
+  if (inSettings && $('#tab-impostazioni').hidden) showTab('impostazioni');
+  // (Settings loads on first use, lazy-load: its section opens once the module is there)
+  if (inSettings) afterSettings(() => setTimeout(() => flash(settingsCard(c.show)), 60));
+  else {
+    // a Compose part: the view that holds it first (layouts-and-navigation D13, task 7.3)
+    if (c.tab === 'componi' && composeViews && c.show) composeViews.reveal(c.show);
+    setTimeout(() => flash($(c.show)), 60);
+  }
 }
 $('#guide').addEventListener('click', e => {
   const chip = e.target.closest('[data-g-chip]'); if (chip) { const el = $('#g-' + chip.dataset.gChip); if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' }); return; }
   const sh = e.target.closest('[data-g-show]'); if (sh) showFeature(sh.dataset.gShow);
 });
-// the "?" of a tab: next to its intro (tabs that render themselves get it back after each render)
-const helpCard = tab => (GUIDE.find(c => c.tab === tab) || {}).id;
+// the section's help (ui-polish-help-voices-complexity D1, D2): Radio, Compose, the Groove Lab and Settings have the
+// icon at the end of their navigation; Songs, Playlists and Decode have no navigation row, so the same icon (same look,
+// .snav-help) stands at the top right of the section's head row (fix-30, un1): the intro's row, or Decode's strip with
+// a file (data-own, drawn by src/decode/tab.js). Every one opens the help popover; the Guide's texts load on first use.
+const helpCard = tab => GUIDE_HELP[tab];
+const HELP_INLINE = ['brani', 'playlist', 'decode'];
+const helpBtn = (id, own = false) => `<button type="button" class="snav-help btn icon sec-help" data-g-help="${id}"${own ? ' data-own' : ''} aria-haspopup="dialog" aria-expanded="false" title="${esc(t('helpSection'))}" aria-label="${esc(t('helpSection'))}">${HELP_Q}</button>`;
+globalThis.codingMiskHelpBtn = helpBtn;
 function ensureHelp(tab) {
   const sec = $('#tab-' + tab), id = helpCard(tab);
-  if (!sec || !id || tab === 'guida' || sec.querySelector(':scope > .g-help-row, :scope > .intro .g-help')) return;
-  const btn = `<button class="g-help" data-g-help="${id}" title="${esc(t('guideHelp'))}" aria-label="${esc(t('guideHelp'))}">?</button>`;
-  const intro = sec.querySelector(':scope > .intro');
-  if (intro) intro.insertAdjacentHTML('beforeend', btn); else sec.insertAdjacentHTML('afterbegin', `<div class="g-help-row">${btn}</div>`);
+  if (!sec || !id) return;
+  const own = sec.querySelector('.sec-help[data-own]'), head = sec.querySelector(':scope > .sec-help:not([data-own])');
+  // (Decode's strip has its own; the head's icon then goes)
+  if (own) { if (head) head.remove(); sec.classList.remove('has-sec-help'); return; }
+  if (head || !sec.querySelector(':scope > .intro')) return;
+  sec.classList.add('has-sec-help');
+  sec.insertAdjacentHTML('afterbegin', helpBtn(id));
 }
-for (const tab of TABS) { const sec = $('#tab-' + tab); if (sec) new MutationObserver(() => ensureHelp(tab)).observe(sec, { childList: true, subtree: true }); }
-document.addEventListener('click', e => { const h = e.target.closest('[data-g-help]'); if (h) openGuide(h.dataset.gHelp); });
+for (const tab of HELP_INLINE) { const sec = $('#tab-' + tab); if (sec) { new MutationObserver(() => ensureHelp(tab)).observe(sec, { childList: true, subtree: true }); ensureHelp(tab); } }
+const helpPop = globalThis.codingMiskHelpPop = createHelpPop({ t, tx, load: loadGuide, openGuide, linkIcon: TARGET, closeIcon: CROSS });
 
 // ---------- Strudel lessons ----------
 function renderLessons() {
+  builtTabs.add('lezioni');
   $('#lessons').innerHTML = LESSONS.map((l, i) => {
     const [title, text, tryit] = tx(l);
     return `<article class="card lesson">
@@ -5009,7 +5693,7 @@ function renderLessons() {
       <h3>${esc(title)}</h3><p>${esc(text)}</p>
       <pre><code>${esc(l.code)}</code></pre>
       <p class="try">${t('tryIt')} ${esc(tryit)}</p>
-      <div><button class="btn primary" data-lesson="${i}">${t('loadPlay')}</button></div>
+      <div><button class="btn primary" data-lesson="${i}">${iconLabel(PLAY, t('loadPlay'))}</button></div>
     </article>`;
   }).join('');
 }
@@ -5042,15 +5726,15 @@ function songCard(c, i) {
     </div>
     <div class="songbar">
       <span class="btn-cluster">
-        <button class="btn primary" data-act="play">${t('songPlay')}</button>
+        <button class="btn primary" data-act="play">${iconLabel(PLAY, t('songPlay'))}</button>
         <button class="btn" data-act="pause" hidden></button>
-        <button class="btn" data-act="stop" hidden>${t('stop')}</button>
+        <button class="btn" data-act="stop" hidden>${iconLabel(STOP, t('stop'))}</button>
       </span>
-      ${outCombo(`<button class="btn" data-act="export" data-export="${esc(tr.id)}">${t('exportWav')}</button>`)}
-      ${composed ? `<button class="btn" data-frag="${esc(tr.id)}" title="${esc(t('fragTip'))}">${esc(t('fragBtn'))}</button>` : ''}
+      ${outCombo(`<button class="btn" data-act="export" data-export="${esc(tr.id)}">${iconLabel(EXPORT, t('exportWav'))}</button>`)}
+      ${composed ? `<button class="btn" data-frag="${esc(tr.id)}" title="${esc(t('fragTip'))}">${iconLabel(SCISSORS, t('fragBtn'))}</button>` : ''}
       <span class="btn-cluster">
         <button class="btn" data-act="playlist" aria-expanded="false">${t('addToPlaylist')}</button>
-        ${composed && continuable(tr) ? `<button class="btn" data-act="radio" title="${esc(t('continueRadioTip'))}">${t('continueRadio')}</button>` : ''}
+        ${composed && continuable(tr) ? `<button class="btn" data-act="radio" title="${esc(t('continueRadioTip'))}">${iconLabel(RADIO, t('continueRadio'))}</button>` : ''}
         ${composed ? `<button class="btn" data-act="open">${t('openInCompose')}</button>` : `<button class="btn" data-act="code">${t('editCode')}</button>${user.code[tr.id] && !tr.version ? `<button class="btn danger" data-act="restore">${t('restoreOrig')}</button>` : ''}`}
       </span>
       <span class="time">${t('songTime', { t: '0:00', total: clock(L.seconds), bar: 1, bars: L.bars })}</span>
@@ -5127,6 +5811,46 @@ function mixParts(id) {
   }));
   return sessionSongs.get(id);
 }
+// ---------- a playlist's song in Compose (playlist-open-in-compose) ----------
+// the songs of a session for its menu (D2): [{ title, artist, seconds | null }]; stored when frozen, else the songs the
+// mix rebuilt, else a quick rebuild without the growth (the same titles and artists, no length)
+const songSecs = sg => (sg.sections || []).reduce((a, x) => a + x.bars * 240 / (((x.bpm || 120) + (x.bpmEnd ?? x.bpm ?? 120)) / 2), 0);
+function sessionList(id) {
+  const s = playlists.session(id); if (!s || !radio) return [];
+  if (s.frozen) return s.frozen.map(x => ({ title: x.song.title, artist: x.artist || '', seconds: songSecs(x.song) }));
+  const heard = sessionSongs.get(id);
+  return radio.rebuild({ ...s.recipe, growth: undefined }, s.count).map((x, i) => ({ title: x.song.title, artist: x.artist || '', seconds: heard && heard[i] ? songSecs(heard[i]) : null }));
+}
+// a saved song opens as the Songs tab opens it (D1); one song of a session as the Radio's Open in Compose opens the song
+// on air (D2): the song as the director wrote it, with the profile it played with, a copy. What plays stops (D4); the
+// playlist and the session never change
+async function openFromPlaylist(id, index = 0) {
+  if (!isSession(id)) { const i = libraryCards().findIndex(c => c.tr.id === id); if (i < 0) return; await stop(); openCard(i); return; }
+  const s = playlists.session(id); if (!s || !radio) return;
+  const i = Math.max(0, Math.min(s.count - 1, index | 0));
+  // (only up to the chosen song; a frozen session keeps its stored song: a grown one opens as the director wrote it when
+  // the rebuild still gives the same grown song, else as heard, written out in Classic)
+  // (a Live coder song takes a second or two to grow: the toast says so first, painted before the work)
+  const upTo = async () => { toast(t('plOpening')); await new Promise(r => requestAnimationFrame(() => setTimeout(r, 0))); return radio.rebuild(s.recipe, i + 1, null, { plain: true, only: i })[i]; };
+  let item;
+  if (s.frozen) {
+    const f = s.frozen[i]; if (!f) return;
+    if (f.song.onAir) {
+      const fresh = await upTo();
+      if (!fresh || !fresh.plain || JSON.stringify(fresh.song) !== JSON.stringify(f.song)) {
+        const { onAir, ...sg } = clone(f.song);
+        await radio.openInCompose({ ...sg, config: { profile: 'classic', live: false } });
+        toast(t('plOpenedHeard', { title: sg.title })); return;
+      }
+      item = { ...f, plain: fresh.plain };
+    } else item = f;
+  } else item = await upTo();
+  if (!item) return;
+  const sg = radio.composeCopy(item); if (!sg) return;
+  await radio.openInCompose(sg);
+  if (T.id !== sg.id) return;
+  toast(t(!s.frozen && sessionOutdated(s, APP_VERSIONS) ? 'plOpenedOld' : 'plOpened', { title: sg.title }));
+}
 const mixActive = () => !!(mixS && song && song === mixS.p);
 // the song after the last one of the window, from the queue, mixed in when it is a saved song
 function extendMix() {
@@ -5200,6 +5924,8 @@ playlistsTab = createPlaylistsTab({ root: $('#tab-playlist'), t, esc, clock, pla
   video: id => exportSession(id),
   freeze: id => { const s = playlists.session(id); if (!s || !radio) return; playlists.freeze(id, radio.rebuild(s.recipe, s.count)); sessionSongs.delete(id); toast(t('plFrozen')); },
   sessionOf: id => playlists.session(id),
+  canOpen: id => (isSession(id) ? !!playlists.session(id) : libraryCards().some(c => c.tr.id === id && c.tr.kind === 'composed')),
+  sessionList: id => sessionList(id), openInCompose: (id, index) => openFromPlaylist(id, index),
   play: (listId, ids, startId) => playQueue(listId, ids, startId),
   userSong: id => user.tracks.find(u => u.id === id) || null,
   newSongId: () => { let id; do id = 'u-' + Date.now().toString(36) + Math.floor(Math.random() * 1e4); while (user.tracks.some(u => u.id === id)); return id; },
@@ -5208,6 +5934,9 @@ playlistsTab = createPlaylistsTab({ root: $('#tab-playlist'), t, esc, clock, pla
 // ---------- the Decode tab (track-to-code) ----------
 // the decoded track plays on Strudel's clock (D12): the tab gives the cycle and the code of the moment, the player starts
 // the scheduler there and answers with the audio time of that cycle, where the tab starts the original
+// (its code loads on first open, lazy-load D1: the backup's Decode records load it too)
+const loadDecode = () => lazyMod('decode', () => import('./decode/tab.js'), $('#tab-decode')).then(m => { if (!decodeTab) makeDecodeTab(m.createDecodeTab); return decodeTab; });
+function makeDecodeTab(createDecodeTab) {
 decodeTab = createDecodeTab({ root: $('#tab-decode'), app: {
   t, esc, toast, confirmInline,
   ctx: () => { initAudioOnce(); return globalThis.getAudioContext(); },
@@ -5223,10 +5952,14 @@ decodeTab = createDecodeTab({ root: $('#tab-decode'), app: {
   openInCompose: s => {
     const tr = stamp({ ...clone(s) }, true);
     user.tracks.push(tr); saveLibrary(); renderSongs();
-    if (!loadTrack({ ...tr, kind: 'composed' })) return false;
-    if (mode !== 'track') backToTrack(); else if (ed && !isPlaying()) ed.setCode(compiled.code);
-    showTab('componi'); toast(t('dcOpened'));
-    return true;
+    // (the toast's button opens the copy already saved, not a second one, fix-32)
+    const open = (confirmed = false) => {
+      if (!loadTrack({ ...tr, kind: 'composed' }, () => open(true), confirmed)) return false;
+      if (mode !== 'track') backToTrack(); else if (ed && !isPlaying()) ed.setCode(compiled.code);
+      showTab('componi'); if (composeViews) composeViews.show('arrangement', { scroll: false }); toast(t('dcOpened'));
+      return true;
+    };
+    return open();
   },
   outCombo, exportJob: decodeExportJob, exportDecode, openFragments: (source, anchor) => { if (!fragMenu || fragMenu.source !== source) openFragMenu(source, anchor); },
   stopCode: () => { decodeNext = null; decodeSwap = null; typing = null; if (ed && mode === 'decode') ed.stop(); },
@@ -5240,7 +5973,8 @@ decodeTab = createDecodeTab({ root: $('#tab-decode'), app: {
   source: (name, level) => { source = { kind: 'decode', name, level }; renderSource(); },
   ended: () => { decodeNext = null; decodeSwap = null; typing = null; if (ed && mode === 'decode') ed.stop(); if (decodeRec) { decodeRec.ending = true; setTimeout(() => decodeRec && decodeRec.finish(false), 2500); } },
 } });
-globalThis.codingMiskDecode = decodeTab;
+}
+Object.defineProperty(globalThis, 'codingMiskDecode', { get: () => decodeTab, configurable: true });
 // for the browser checks (tools/check-decode.cjs, Open in Compose): the code of the song in Compose at a bar, as it plays
 globalThis.codingMiskCompose = { codeAt: bar => (compiled && compiled.codeAt && !compiled.pending ? codeFor(compiled, bar) : null), pending: () => !!(compiled && compiled.pending), song: () => JSON.parse(JSON.stringify(T)) };
 function renderSongs() {
@@ -5266,13 +6000,21 @@ function saveTags(id, tags) {
 function startCard(i, bar) {
   const { tr, p } = cards[i];
   if (tr.kind === 'composed') {
-    if (!loadTrack(tr)) return;
+    if (!loadTrack(tr, () => startCard(i, bar))) return;
     songLook(tr.look);
     // the card's timeline is the written song: a bar on it is a bar of the written part, after a growth span
     return playSong(compiled, bar > 0 ? bar + cardGrowBars() : 0, 'track');
   }
   if (!(song && song.id === tr.id)) songLook(tr.look);
   playSong(p, bar, 'free');
+}
+// the Songs tab's Open in Compose, also the Playlists tab's for a saved song (playlist-open-in-compose D1)
+function openCard(i) {
+  const { tr } = cards[i];
+  if (!loadTrack(tr, () => openCard(i))) return false;
+  songLook(tr.look);
+  if (mode !== 'track') backToTrack(); else if (ed && !isPlaying()) ed.setCode(compiled.code);
+  showTab('componi'); if (composeViews) composeViews.show('arrangement', { scroll: false }); return true;
 }
 $('#songs').addEventListener('click', e => {
   const card = e.target.closest('[data-song-card]'); if (!card) return;
@@ -5322,12 +6064,7 @@ $('#songs').addEventListener('click', e => {
       if (tr.kind === 'composed') { if (!rec && !fastJob && !loadTrack(tr)) return; return exportTrack(rec || fastJob ? null : compiled, 'track', v); }
       return exportTrack(p, 'free', v);
     }
-    if (a === 'open') {
-      if (!loadTrack(tr)) return;
-      songLook(tr.look);
-      if (mode !== 'track') backToTrack(); else if (ed && !isPlaying()) ed.setCode(compiled.code);
-      showTab('componi'); return;
-    }
+    if (a === 'open') return openCard(i);
     if (a === 'code') { if (ed) ed.stop(); paused = null; song = p; mode = 'free'; source = { kind: 'song', name: tr.title, id: tr.id }; renderSource(); if (ed) ed.setCode(p.code); updateShare(); return; }
     // every song goes to the trash after a confirmation in the card (#68): the user's songs and versions with a copy,
     // a built-in song is hidden (D3b)
@@ -5440,13 +6177,19 @@ try {
 const songsTab = $('#tab-brani');
 (function transport() {
   requestAnimationFrame(transport);
+  // the device graphs' playheads (rack-graphs D2): the song's bar while it plays (the radio's cards take off their
+  // song's start), still when stopped
+  try { tickGraphs(isPlaying() && !seeking ? sched().now() : null); } catch (e) {}
+  // the live knobs (knobs-in-note): a Sweep's offset, the gesture's samples and replay; never while a real-time export
+  // records the page
+  try { liveBus.enabled = !rec; knobTick(); } catch (e) {}
   applyMaster();
   applyVolume();
   if (decodeTab) decodeTab.frame();
   // a real time export of a decoded track stops when the track is stopped before its end (nothing is saved)
   if (decodeRec && decodeRec.cap && !decodeRec.ending && !decodeTab.playing && performance.now() - decodeRec.t0 > 4000) decodeRec.finish(true);
   if (decodeTab && curTab === 'decode') decodeTab.exportLabel();
-  if (radio) renderPlayerBar();
+  if (radio) { renderPlayerBar(); refreshPlayHere(); }
   const s = sched();
   const playing = isPlaying();
   if (song && s && playing && !seeking) {
@@ -5459,7 +6202,7 @@ const songsTab = $('#tab-brani');
   if (song && s && isPlaying() && !seeking) {
     const m = song.meta, cyc = s.now();
     // segue la sezione che suona, ma non mentre si sta scrivendo in un campo del brano
-    const typing = document.activeElement && document.activeElement.matches('input, select, textarea') && document.activeElement.closest('#arranger, #track-panel');
+    const typing = document.activeElement && document.activeElement.matches('input, select, textarea') && document.activeElement.closest('#tab-componi');
     if (mode === 'track' && follow && !typing) { const i = arrSec(m.sectionAt(cyc)); if (i >= 0 && i !== sel) selectScene(i); }
   }
   // registrazione: aggancio all'uscita master, coda di riverbero, etichette dei pulsanti
@@ -5472,8 +6215,8 @@ const songsTab = $('#tab-brani');
   const job = rec || fastJob;
   const recLabel = rec ? t('exporting', { t: clock(song && s ? song.meta.secondsAt(s.now()) : 0), total: clock(rec.total) })
     : fastJob ? t(`fast:${fastJob.phase}`, { p: Math.round(fastJob.progress * 100) }) : null;
-  $$('[data-export-mini]').forEach(b => { const on = (fastJob && fastJob.id === b.dataset.exportMini) || (sessionVid && sessionVid.id === b.dataset.exportMini), l = !on ? '⬇' : fastJob ? `${Math.round(fastJob.progress * 100)}%` : '●'; if (b.textContent !== l) b.textContent = l; b.classList.toggle('rec', !!on); });
-  $$('[data-export]').forEach(b => { const l = job && (b.dataset.export === job.id || (b.id === 'tr-export' && (rec || fastJob.id === compiled.id))) ? recLabel : t('exportWav'); if (b.textContent !== l) b.textContent = l; b.classList.toggle('rec', !!(job && l === recLabel)); });
+  $$('[data-export-mini]').forEach(b => { const on = (fastJob && fastJob.id === b.dataset.exportMini) || (sessionVid && sessionVid.id === b.dataset.exportMini), l = !on ? '' : fastJob ? `${Math.round(fastJob.progress * 100)}%` : '●'; if (b.textContent !== l || (!l && !b.querySelector('.ico'))) b.innerHTML = l ? esc(l) : EXPORT; b.classList.toggle('rec', !!on); });
+  $$('[data-export]').forEach(b => { const l = job && (b.dataset.export === job.id || (b.id === 'tr-export' && (rec || fastJob.id === compiled.id))) ? recLabel : t('exportWav'); if (b.textContent !== l) b.innerHTML = l === recLabel ? esc(l) : iconLabel(EXPORT, l); b.classList.toggle('rec', !!(job && l === recLabel)); });
   // the audio or video displays next to Export and Record; locked while anything records
   { const txt = outLabel(), busy = !!(rec || capture || fastJob);
     $$('[data-out-lcd]').forEach(el => { if (el.textContent !== txt) el.textContent = txt; const b = el.parentElement; if (b.disabled !== busy) b.disabled = busy; }); }
@@ -5482,9 +6225,7 @@ const songsTab = $('#tab-brani');
   if (playBtn.dataset.state !== state) {
     playBtn.dataset.state = state;
     playBtn.setAttribute('aria-pressed', state === 'playing');
-    playBtn.textContent = state === 'playing' ? t('pause') : paused ? t('resume') : '▶ Play';
-    $('#sc-pause').textContent = pauseLabel();
-    $('#sc-pause').disabled = state === 'stopped';
+    playBtn.innerHTML = state === 'playing' ? iconLabel(PAUSE, t('pause')) : iconLabel(PLAY, paused ? t('resume') : 'Play');
   }
   // the captions of what is heard over the stage (spoken-text-on-stage D3): the lane, hidden on the "Claude" look that
   // draws its own replies (D4); while the user types by hand only the voice track shows (tp7)
@@ -5528,7 +6269,7 @@ const songsTab = $('#tab-brani');
     const pb = card.querySelector('[data-act=pause]'), sb = card.querySelector('[data-act=stop]');
     pb.hidden = sb.hidden = !(active || isPaused);
     const pl = active ? t('pause') : t('resume');
-    if (pb.textContent !== pl) pb.textContent = pl;
+    if (pb.textContent !== pl) pb.innerHTML = iconLabel(active ? PAUSE : PLAY, pl);
   });
 })();
 
@@ -5612,12 +6353,12 @@ function neighbour(dir) {
 }
 function goNeighbour(dir) {
   // Decode (decode-library D15): the track before or after in the list or mixtape the open track came from
-  if (decodeHere()) { if (decodeTab.canStep(dir)) decodeTab.step(dir); return; }
+  if (decodeInBar()) { if (decodeTab.canStep(dir)) decodeTab.step(dir); return; }
   const j = neighbour(dir);
   if (typeof j !== 'number' || j < 0) return;
   const wasPlaying = isPlaying(), { tr, p } = cards[j];
   if (wasPlaying) { if (queue) return playById(tr.id); return startCard(j, 0); }
-  if (tr.kind === 'composed') { if (loadTrack(tr) && mode !== 'track') backToTrack(); return; }
+  if (tr.kind === 'composed') { if (loadTrack(tr, () => goNeighbour(dir)) && mode !== 'track') backToTrack(); return; }
   if (ed) ed.stop(); paused = null; song = p; mode = 'free'; source = { kind: 'song', name: tr.title, id: tr.id }; renderSource(); if (ed) ed.setCode(p.code); updateShare();
 }
 // timeline in the bar: drag to move inside what is playing (a song, or the song on air in the radio)
@@ -5639,9 +6380,11 @@ $('#pb-seek').addEventListener('change', e => {
   const at = r.from + bar;
   if (song) { if (isPlaying()) playSong(song, at, mode); else paused = { id: song.id, cyc: at }; }
 });
+$('#pb-src').addEventListener('click', e => { const tab = e.currentTarget.dataset.tab; if (tab) showTab(tab); });
+$('#pb-here').addEventListener('click', e => { const tab = e.currentTarget.dataset.tab; if (tab) playFrom(tab); });
 $('#pb-prev').addEventListener('click', () => goNeighbour(-1));
 $('#pb-next').addEventListener('click', () => goNeighbour(1));
-var pbLast = '';
+var pbLast = '', pbTitle = '';
 function renderPlayerBar() {
   const s = sched(), playing = isPlaying(), onRadio = mode === 'radio' && radio && radio.on, rs = onRadio ? radio.state : null;
   let title = T.title, pos = '', bars = null;
@@ -5660,6 +6403,8 @@ function renderPlayerBar() {
     bars = song.loop ? { n: ((Math.floor(cyc) % m.bars) + m.bars) % m.bars + 1, total: m.bars } : count(cyc, 0, m.bars);
     if (mixActive()) { const it = mixS.items[0], t0 = m.secondsAt(it.start); title = it.song.title; pos = `${clock(Math.max(0, m.secondsAt(Math.min(cyc, m.bars)) - t0))} / ${clock(m.secondsAt(Math.min(m.bars, it.start + it.bars)) - t0)}`; bars = count(cyc, it.start, it.bars); }
   } else if (mode === 'free' && source && source.name) title = source.name;
+  // the radio stopped and still the source: Play starts a new session (play-source D1)
+  else if (mode === 'radio' && !onRadio) title = t('tabRadio');
   // stopped in Compose: the bar Play starts from, of the song in Compose (the written one while it still grows)
   else if (mode === 'track' && compiled && compiled.meta) bars = count(cueBar(), 0, compiled.meta.bars);
   // the decoded track (track-to-code, playback spec: The player bar): file time, the code's bar counter
@@ -5684,13 +6429,20 @@ function renderPlayerBar() {
   const onair = onRadio && !radio.paused;
   const canNav = !dec && (onRadio || (currentSongId() !== null && (mode === 'track' || (source && source.kind === 'song'))));
   // Decode: Previous and Next only with a list or mixtape context, each disabled at its end (decode-library D15)
-  const decTab = dec || (decodeHere() ? decodeTab : null);
+  const decTab = dec;
   const canPrev = decTab ? decTab.canStep(-1) : canNav, canNext = decTab ? decTab.canStep(1) : canNav;
   const barTxt = bars ? t('pbBar', bars) : '';
-  const key = [title, pos, barTxt, onair, canPrev, canNext, shuffleOn, repeatMode, !!dec].join('|');
+  // the source and its tab (play-source D2), the quick button for the tab in view when its object is not the source (D4)
+  const from = sourceTab(), here = curTab ? tabObject(curTab) : null, showHere = !!(here && !here.isSource());
+  pbTitle = title || '';
+  const key = [title, pos, barTxt, onair, canPrev, canNext, shuffleOn, repeatMode, !!dec, from, showHere && here.name, curTab, getLang()].join('|');
   if (key === pbLast) return;
   pbLast = key;
+  { const b = $('#pb-src'); b.hidden = !from; if (from) { const n = tabName(from); b.dataset.tab = from; b.innerHTML = `<span class="pb-src-t"><span class="pb-src-w">${esc(t('pbFromWord'))} </span>${esc(n)}</span>${CHEVRON}`; b.title = t('pbFromTip', { tab: n }); b.setAttribute('aria-label', t('pbFromTip', { tab: n })); } }
+  { const b = $('#pb-here'); b.hidden = !showHere; if (showHere) { const tip = t('pbHereTip', { name: here.name, tab: tabName(curTab), now: title || '' }); b.dataset.tab = curTab; b.innerHTML = iconLabel(PLAY, t('pbHere')); b.title = tip; b.setAttribute('aria-label', tip); } }
   $('#pb-title').textContent = title || ''; $('#pb-pos').textContent = pos; { const k = barTxt.indexOf(' '); $('#pb-bar').innerHTML = k > 0 ? `<span class="pb-bar-w">${esc(barTxt.slice(0, k + 1))}</span>${esc(barTxt.slice(k + 1))}` : esc(barTxt); }
+  // the hidden stage's strip (layouts-and-navigation D2): the title, the time and the bar of what plays
+  $('#ss-title').textContent = title || ''; $('#ss-time').textContent = pos; $('#ss-bar').textContent = barTxt;
   $('#pb-onair').classList.toggle('on', onair);
   $('#pbar').classList.toggle('radio', onRadio);
   $('#pb-prev').disabled = !canPrev; $('#pb-next').disabled = !canNext;
@@ -5753,10 +6505,14 @@ RECIPES.splice(0, RECIPES.length, ...usableRecipes(stylesTab.usable()));
 // the Patterns tab (pattern-library, #72): the loop plays through the player above; Add to song changes the song open
 // in Compose (marked changed, not saved)
 // the Voci tab (my-phrases D9)
+// (its code loads on first open, lazy-load D1)
+const loadVoices = () => lazyMod('voices', () => import('./voices/voices-tab.js'), $('#tab-voci')).then(m => { if (!voicesTab) makeVoicesTab(m.createVoicesTab); return voicesTab; });
+function makeVoicesTab(createVoicesTab) {
 voicesTab = createVoicesTab({ root: $('#tab-voci'), phr, store, t, tx, esc, getLang, toast, helper: () => !!voiceHelper, files: () => customFiles,
   combos: combosStore, radioOn: () => !!(radio && radio.on),
   recipes: RECIPES, songs: BUILTIN, library: () => librarySongs(), keys: except => sampleKeys(except), hear: x => hearLine(x),
   samplesChanged: async () => { await refreshSamples(); if (radio && radio.samplesArrived) radio.samplesArrived(); } });
+}
 patternsTab = createPatternsTab({ root: $('#patterns'), t, tx, esc, store, toast, recipes: () => RECIPES,
   loop: { play: (sg, uid, title) => playLoop(sg, uid, title), stop: () => { loopNext = null; return stop(); }, state: loopState },
   codeOf: sg => loopPlayable(sg).code,
@@ -5774,7 +6530,7 @@ patternsTab = createPatternsTab({ root: $('#patterns'), t, tx, esc, store, toast
 // for the browser checks (tools/check-patterns.cjs): the song open in Compose
 globalThis.codingMiskPatterns = { tab: patternsTab, compose: () => ({ T: JSON.parse(JSON.stringify(T)), sel, dirty }) };
 // for the browser check of my phrases (tools/check-voices-tab.cjs)
-globalThis.codingMiskPhrases = { phr, tab: voicesTab, combos: combosStore, code: () => (ed && ed.code) || '', manifest: () => customFiles, reload: () => refreshSamples(), keys: () => { const k = sampleKeys(); return { builtin: k.builtin.size, mine: [...k.mine], songs: k.songs.size }; } };
+globalThis.codingMiskPhrases = { phr, get tab() { return voicesTab; }, combos: combosStore, code: () => (ed && ed.code) || '', manifest: () => customFiles, reload: () => refreshSamples(), keys: () => { const k = sampleKeys(); return { builtin: k.builtin.size, mine: [...k.mine], songs: k.songs.size }; } };
 // artists from artists/ plus the user's (Artists tab)
 const BUILTIN_ARTISTS = Object.values(import.meta.glob('../artists/*.json', { eager: true, import: 'default' })).sort((a, b) => a.name.localeCompare(b.name));
 artistsTab = createArtistsTab({ root: $('#tab-artisti'), t, tx, esc, store, builtins: BUILTIN_ARTISTS, styles: () => RECIPES, toast, onCompose: a => newSongFromArtist(a), onChange: () => { if (radio) radio.render(); renderArtistPick(); } });
@@ -5968,7 +6724,7 @@ newSongOptions = createSongOptions({ store, key: NEW_SONG_KEY, recipes: RECIPES,
 newSong = createNewSongPanel({ root: $('#new-song'), button: $('#tr-new'), t, tx, esc, store, options: newSongOptions, radioOptions, recipes: RECIPES, artists: () => artistsTab.usable(), face: a => artistsTab.face(a), keepArtist: a => artistsTab.keep(a), invent: inventFor, keepStyle, toast, getLang, userPatterns: () => patternsStore.list(),
   onScratch: () => newEmptySong(), onGenerate: seed => generateNew(seed), onSurprise: () => surpriseNew() });
 radio = createRadio({
-  root: $('#tab-radio'), t, tx, esc, store, options: radioOptions, recipes: RECIPES, toast, getLang, artists: () => artistsTab.usable(), face: a => artistsTab.face(a), keepArtist: a => artistsTab.keep(a), invent: inventFor, keepStyle,
+  liveBus, root: $('#tab-radio'), placement: panelPlacement, t, tx, esc, store, options: radioOptions, recipes: RECIPES, toast, getLang, artists: () => artistsTab.usable(), face: a => artistsTab.face(a), keepArtist: a => artistsTab.keep(a), invent: inventFor, keepStyle,
   // the user's saved patterns join the songs where they fit (pattern-library; material-generator D10); the console
   // also reads their save date and use counts for its sorts (saved-patterns-list D5)
   userPatterns: () => forRadio(patternsStore.list(), { meta: true }),
@@ -5977,7 +6733,7 @@ radio = createRadio({
   // a pattern the radio's track card made, saved from its Save key (console-track-card D7)
   savePattern: p => patternsStore.add(p),
   // the assistant's menu and its unavailable line open Settings → AI (ai-assistant D5)
-  openSettings: () => { showTab('impostazioni'); requestAnimationFrame(() => { const c = $('#set-ai'); if (c) { c.scrollIntoView({ block: 'start', behavior: 'smooth' }); c.classList.add('flash'); setTimeout(() => c.classList.remove('flash'), 1200); } }); },
+  openSettings: () => { showTab('impostazioni'); afterSettings(() => { const c = settingsCard('#set-ai'); if (c) { c.scrollIntoView({ block: 'start', behavior: 'smooth' }); c.classList.add('flash'); setTimeout(() => c.classList.remove('flash'), 1200); } }); },
   // the samples of the lines typed in the console (voice-full-controls D10): read again once the voice helper made them
   reloadSamples: bank => reloadSamples(bank),
   // the samples manifest, for the voices of Next changes (after-tests-oct28 D2)
@@ -6086,31 +6842,49 @@ radio = createRadio({
     outKind: () => outKind(), outKindButton: () => outKindButton(),
     // the radio's fast export (#8): a range of songs or minutes; null cancels the export running
     exporting: () => !!fastJob, exportRadio: range => exportRadio(range),
-    // the gear beside the radio's Export: Settings → Video (#53), the one place of the video settings
-    openVideoSettings: () => { showTab('impostazioni'); requestAnimationFrame(() => { const c = $('#set-video'); if (c) { c.scrollIntoView({ block: 'start', behavior: 'smooth' }); c.classList.add('flash'); setTimeout(() => c.classList.remove('flash'), 1200); } }); },
+    // the gear beside the radio's Export: Settings → Video and export (#53, export-gear-playlist D1), as every export row
+    openVideoSettings: () => openExportSettings(),
     now: () => (sched() ? sched().now() : 0),
     saveSong: sg => { user.tracks.push({ ...clone(sg), id: 'u-' + Date.now() }); saveLibrary(); renderSongs(); toast(t('trackSaved')); },
     // sessions into playlists (#38): the lists to pick from, and adding (null: a new playlist)
     playlists: () => playlists.all.map(l => ({ id: l.id, name: songsView.listName(l) })),
     addSession: (listId, item) => { const l = listId ? playlists.get(listId) : playlists.create(t('newPlaylist')); if (!l) return; playlists.addSession(l.id, item); toast(t('plSessionAdded', { name: songsView.listName(l) })); if (playlistsTab) playlistsTab.render(); },
     // the song opens ready to play, not playing
-    openSong: async sg => { await stop(); if (loadTrack({ ...clone(sg), kind: 'composed' })) { if (mode !== 'track') backToTrack(); showTab('componi'); } },
+    // before: the radio's stop, run only once the song opens (fix-32: unsaved changes ask first, the radio plays on)
+    openSong: async function openSong(sg, before = null) {
+      const tr = { ...clone(sg), kind: 'composed' };
+      // (the same id too: a radio song opened again replaces the copy open, so its unsaved edits are asked about)
+      if (dirty && !confirmTwice('load', t('loadConfirm'), () => openSong(sg, before))) return false;
+      if (before) await before();
+      await stop(); if (loadTrack(tr, null, true, true)) { if (mode !== 'track') backToTrack(); showTab('componi'); if (composeViews) composeViews.show('arrangement', { scroll: false }); } },
   },
 });
 radio.render();
 
 // ---------- riferimenti ----------
 function renderRefs() {
+  builtTabs.add('riferimenti');
   $('#refs').innerHTML = REFS.map(([title, d, u]) => `<a class="card ref" href="${u}" target="_blank" rel="noopener"><strong>${esc(tx(title))} ↗</strong><span>${esc(tx(d))}</span></a>`).join('');
 }
 
 // ---------- lingua ----------
 function renderStatic() {
-  $$('[data-i18n]').forEach(x => { x.textContent = t(x.dataset.i18n); });
+  // a static button with data-ico draws its drawn icon before the label (controls-polish)
+  $$('[data-i18n]').forEach(x => {
+    if (x.dataset.ico) x.innerHTML = iconLabel(ICON_BY_NAME[x.dataset.ico] || '', t(x.dataset.i18n));
+    else if (x.dataset.icoEnd) x.innerHTML = `<span class="ico-l">${esc(t(x.dataset.i18n))}</span>${ICON_BY_NAME[x.dataset.icoEnd] || ''}`;
+    else x.textContent = t(x.dataset.i18n);
+  });
+  $$('[data-ico]:not([data-i18n])').forEach(x => { if (!x.querySelector('.ico')) x.innerHTML = ICON_BY_NAME[x.dataset.ico] || ''; });
   $$('[data-i18n-html]').forEach(x => { x.innerHTML = t(x.dataset.i18nHtml); });
   $$('[data-i18n-aria]').forEach(x => { x.setAttribute('aria-label', t(x.dataset.i18nAria)); });
   $$('[data-i18n-title]').forEach(x => { x.title = t(x.dataset.i18nTitle); });
   followSync();
+  // the handles' names, the layout chooser and the stage bar's form with the new labels (layouts-and-navigation)
+  if (globalThis.codingMiskLayout) globalThis.codingMiskLayout.relabel();
+  if (globalThis.codingMiskStageBar) globalThis.codingMiskStageBar.relabel();
+  if (globalThis.codingMiskSoulDisplay) syncSoulNote();
+  if (!$('#lab-nav').hidden) labNav.render(true);
   opts($('#key'), KEYS.map(k => [k[0], k[2]]));
   opts($('#tk-type'), ['drums', 'bass', 'guitar', 'arp', 'hook', 'pad', 'texture', 'riser', 'code', 'voice', 'spoken'].map(k => [k, `${TYPE_ICON[k]}  ${t(k)}`]));
   opts($('#sc-meter'), METERS.map(([k]) => [k, k]));
@@ -6126,9 +6900,14 @@ function renderStatic() {
   $('#renders').innerHTML = RENDERS.map(([k, l]) => `<option value="${k}">${esc(tx(l))}</option>`).join('');
   $('#renders').value = render;
   $('#play').dataset.state = '';
+  pageHeading();
 }
 function renderAll() {
-  renderStatic(); renderLessons(); renderGuide(); renderSongs(); renderSounds(); renderRefs(); renderSource(); renderArranger(); renderTrackPanel();
+  renderStatic(); renderSongs(); renderSounds(); renderSource(); renderArranger(); renderTrackPanel();
+  // (Lessons, References and the Guide are built when first shown, lazy-load D2)
+  if (builtTabs.has('lezioni')) renderLessons();
+  if (builtTabs.has('riferimenti')) renderRefs();
+  if (builtTabs.has('guida')) renderGuide();
   syncAll();
 }
 function changeLang(l) {
@@ -6140,6 +6919,11 @@ function changeLang(l) {
 }
 $$('[data-lang]').forEach(b => b.addEventListener('click', () => changeLang(b.dataset.lang)));
 // settings page (#31): the gear opens it, a second press goes back to the tab before
+// (its code loads on first open, lazy-load D1)
+const loadSettings = () => lazyMod('settings', () => import('./settings/settings.js'), $('#tab-impostazioni')).then(m => { if (!settingsPage) makeSettings(m.createSettings); return settingsPage; });
+// a layout chosen in the ☰ menu or in another tab: the Settings page shows it at once (its row and the changed mark)
+document.addEventListener('misk-layout', () => { if (settingsPage && curTab === 'impostazioni') settingsPage.render(); });
+function makeSettings(createSettings) {
 settingsPage = createSettings({ root: $('#tab-impostazioni'), t, tx, esc, store, looks: PICK_LOOKS, toast, confirmTwice,
   app: {
     // the "Stage videos" card (stage-video D10)
@@ -6148,11 +6932,12 @@ settingsPage = createSettings({ root: $('#tab-impostazioni'), t, tx, esc, store,
     // (decode-library D14): the 100 used last by default, every record in batches with "Include all Decode analyses"; the
     // import compares with the light index; mixtapes and folder names without handles (D11)
     decodes: {
-      recent: n => (decodeTab ? decodeTab.store.recent(n) : Promise.resolve([])),
-      each: (fn, batch) => (decodeTab ? decodeTab.store.each(fn, batch) : Promise.resolve(0)),
-      import: list => (decodeTab ? decodeTab.store.importMany(list) : Promise.resolve(0)),
-      mixtapes: () => (decodeTab ? decodeTab.panel.exportMixtapes() : Promise.resolve(null)),
-      importMixtapes: v => (decodeTab ? decodeTab.panel.importMixtapes(v) : Promise.resolve(0)),
+      // (the Decode tab's code loads first when it was not opened yet, lazy-load D4)
+      recent: n => loadDecode().then(d => d.store.recent(n), () => []),
+      each: (fn, batch) => loadDecode().then(d => d.store.each(fn, batch), () => 0),
+      import: list => loadDecode().then(d => d.store.importMany(list), () => 0),
+      mixtapes: () => loadDecode().then(d => d.panel.exportMixtapes(), () => null),
+      importMixtapes: v => loadDecode().then(d => d.panel.importMixtapes(v), () => 0),
     },
     // voices and phrases (my-phrases D3, D4, D6): the card's settings, the space of the samples, the link to the Voci tab
     phrases: {
@@ -6164,7 +6949,7 @@ settingsPage = createSettings({ root: $('#tab-impostazioni'), t, tx, esc, store,
     },
     // texts on stage (spoken-text-on-stage D7)
     setCaptions: f => setCaptions(f), capsSkipNext: v => (v === undefined ? capsSkipNext : (capsSkipNext = !!v)),
-    ui: () => ui, setUi: v => setUi(v), uiFollow: () => uiFollow, setUiFollow: on => setUiFollow(on), lang: () => getLang(), setLang: l => changeLang(l),
+    ui: () => ui, setUi: v => setUi(v), layout: () => pageLayout.layout(), setLayout: l => pageLayout.setLayout(l), hwChecks: () => hwChecks, setHwChecks: v => setHwChecks(v), hwAmber: () => hwAmber, setHwAmber: on => setHwAmber(on), lang: () => getLang(), setLang: l => changeLang(l),
     // code themes (code-themes D6): the settings, a change, and the theme Automatic uses now
     codeTheme: { settings: () => codeThemes.settings(), set: patch => codeThemes.set(patch), autoName: l => codeThemes.autoName(l), get current() { return codeThemes.current; } },
     volume: () => volume, setVolume: v => setVolume(v),
@@ -6187,6 +6972,7 @@ settingsPage = createSettings({ root: $('#tab-impostazioni'), t, tx, esc, store,
     setRender: v => { render = renderOf(v); store.set('coding-misk-render', render); $('#renders').value = render; },
     radioSettings: () => (radio ? radio.settings : { transition: 'artist', harmony: 'artist', profile: 'artist', scope: 'song', material: 'mix' }), setRadio: (k, v) => radio && radio.setOption(k, v),
   } });
+}
 $('#open-settings').addEventListener('click', () => showTab($('#tab-impostazioni').hidden ? 'impostazioni' : prevTab));
 
 renderAll();
@@ -6219,8 +7005,32 @@ const soulDisplay = createSoulDisplay({
   stagewrap: $('#stagewrap'), row: $('#stagerow'), scene: soul, store, isHw: () => ui === 'hw',
   getCyc: () => (isPlaying() ? sched().now() : 0), isPlaying,
   onOverride: on => { soulOverride = on; syncAll(); },
+  // L2 and L3: the display takes the stage's place, the stage goes to size zero and the cable is off (D5)
+  inPlace: () => ['l2', 'l3'].includes(document.documentElement.dataset.layoutNow),
+  onOpen: () => syncSoulNote(),
+  onNoCable: () => flashSoulNote(),
+  onStage: () => { if (stageVideo) stageVideo.tick(); },
 });
 globalThis.codingMiskSoulDisplay = soulDisplay;
+// the stage bar's note while the display stands in the stage's place: the cable plug is not available there
+// (the full text when the bar has room for it, else a short one, measured by the stage bar (ly22); the tooltip and
+// the accessible name always carry the full text)
+// (fix-30, dp6: the bar keeps the song's readout; the short note flashes over it for about 2 s only when the person
+// tries to plug the cable, the display's override key, and never changes the bar's form)
+let soulNoteTimer = 0;
+function flashSoulNote() {
+  const n = $('#soul-note');
+  n.title = t('soulCableOffTip'); n.setAttribute('aria-label', t('soulCableOff'));
+  n.innerHTML = `${CABLE_OFF}<span>${esc(t('soulCableOffShort'))}</span>`;
+  n.hidden = false;
+  clearTimeout(soulNoteTimer);
+  soulNoteTimer = setTimeout(() => { n.hidden = true; }, 2000);
+}
+function syncSoulNote() {
+  if (soulDisplay.open && soulDisplay.place === 'in') return;
+  clearTimeout(soulNoteTimer); $('#soul-note').hidden = true;
+}
+document.addEventListener('misk-layout', () => { soulDisplay.relayout(); syncSoulNote(); });
 function syncSoul() {
   $('#soul-name').textContent = soul.label;
   $('#soul-ctl [data-soul="lock"]').setAttribute('aria-pressed', soul.locked);
@@ -6305,13 +7115,13 @@ let svTestFiles = null;
 const svFiles = () => svTestFiles || (svFolders ? svFolders.playable() : []);
 // the Decode track with a video track, while the Decode track counts as the player: open in Decode, or playing (D3)
 const svTrack = () => {
-  if (!decodeHere()) return null;
+  if (!decodeShown()) return null;
   const f = decodeTab.videoFile;
   return f ? { key: `${f.name}|${f.size}|${f.lastModified}`, file: f, time: () => decodeTab.fileNow(), playing: decodeTab.playing } : null;
 };
 // the song on the stage, for one stage video per song (D5): the Decode track, the radio's song on air, the song in Compose
 const svSong = () => {
-  if (decodeHere()) { const f = decodeTab.file; return f ? `decode:${f.name}|${f.size}` : 'decode'; }
+  if (decodeShown()) { const f = decodeTab.file; return f ? `decode:${f.name}|${f.size}` : 'decode'; }
   if (mode === 'radio' && radio && radio.on) { const rs = radio.state, it = rs && rs.stream[rs.onAir]; return it ? `radio:${it.id}` : 'radio'; }
   // Compose: the song playing, else the song open
   const sg = isPlaying() ? song : null;
@@ -6324,7 +7134,7 @@ const svNext = () => {
 };
 // the open song's own look (D2): in the radio the song on air, in Decode none
 const ownLook = () => {
-  if (decodeHere()) return null;
+  if (decodeShown()) return null;
   if (mode === 'radio' && radio && radio.on) { const rs = radio.state, it = rs && rs.stream[rs.onAir]; return it && it.song ? it.song.look : null; }
   return T.look;
 };
@@ -6343,6 +7153,9 @@ const svKeep = () => {
 };
 stageVideo = createStageVideo({
   look: () => look, soul: () => soulOverride, playing: () => isPlaying(), track: svTrack, files: svFiles, songKey: svSong, nextKey: svNext,
+  // the layout tells "hidden" itself when the stage is at size zero (the Soul display in its place, D5 and Risks): a
+  // zero-size box can still count as intersecting
+  stageOff: () => soulDisplay.stageOff || pageLayout.stageHidden(),
   keep: svKeep,
   stageEl: $('#stagewrap'), codeFull: () => $('#codecol').classList.contains('full'),
   note: (kind, v) => { if (kind === 'skip') toast(t('svSkipped', v)); },

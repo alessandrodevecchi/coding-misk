@@ -20,6 +20,7 @@
 // Not testable here: the browser's real permission prompt and folder picker (patched), a folder on a real disk.
 // Needs ffmpeg. Usage: PLAYWRIGHT_CORE=... [PORT=5173] node tools/check-decode-library.cjs [shots-dir] [--only a,b] [--json out]
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+const { pickUi, pickLang } = require('./ui-menu.cjs');
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os'), { execFileSync } = require('node:child_process');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const args = process.argv.slice(2), shots = args.find((a, i) => !a.startsWith('--') && !['--only', '--json'].includes(args[i - 1]));
@@ -103,7 +104,7 @@ const INIT = () => {
     for (const [p, f] of Object.entries(LAYOUT)) await opfs('write', p, ['text', 'broken', 'stub'].includes(f) ? f : b64(f));
   };
   const openTab = async () => {
-    await page.click('[data-lang="en"]').catch(() => {}); await page.click('[data-mode="ascolta"]').catch(() => {});
+    await pickLang(page, 'en').catch(() => {}); await page.click('[data-mode="ascolta"]').catch(() => {});
     await page.click('[data-tab="decode"]'); await sleep(500);
   };
   const reload = async () => { await page.reload(); await sleep(2200); await openTab(); await waitFor(async () => (await pst()).scanning === 0, 8000); };
@@ -156,14 +157,14 @@ const INIT = () => {
     await clickRow('a');
     let s = await opened('a.wav');
     check(!!s && !(await page.$('#dcl.over')), 'a row opens the track in Decode', s && s.track.name);
-    const [chooser] = await Promise.all([page.waitForEvent('filechooser', { timeout: 1500 }).catch(() => null), (async () => { await page.click('#dc-play'); await sleep(1500); await page.click('#dc-another'); })()]);
+    const [chooser] = await Promise.all([page.waitForEvent('filechooser', { timeout: 1500 }).catch(() => null), (async () => { await page.click(await page.evaluate(() => (document.querySelector('#dc-play') ? '#dc-play' : '#play'))); await sleep(1500); await page.click('#dc-another'); })()]);
     await sleep(500);
     s = await dec();
     check(!chooser && !!(await page.$('#dcl.over')) && !!(await page.$('#dcl.over #dcl-choose')) && s.playing, '"Another file" while playing: the panel opens, no file picker, the track keeps playing');
     await shot('lib-panel');
     await page.keyboard.press('Escape'); await sleep(300);
     check(!(await page.$('#dcl.over')), 'Escape closes the panel');
-    await page.click('#dc-stop'); await sleep(300);
+    await page.click('#stop'); await sleep(300);
     await page.click('#dc-another'); await sleep(400);
     let r = (await rowsNow()).find(x => x.name === 'a');
     check(r && r.mark === '◇' && r.on, 'the open track is highlighted and marked ◇ Live after its analysis', JSON.stringify(r));
@@ -192,10 +193,11 @@ const INIT = () => {
     await clickRow('a'); await opened('a.wav');
     let s = await dec();
     check(s.canNext && !s.canPrev && s.next === 'b', 'the first row: Previous disabled, Next to b', `${s.canPrev} ${s.canNext} ${s.next}`);
-    check(await page.$eval('#pb-prev', b => b.disabled) && !(await page.$eval('#pb-next', b => b.disabled)), 'the player bar: Previous disabled, Next enabled');
     const t0 = await now();
-    await page.click('#dc-play');
+    await page.click(await page.evaluate(() => (document.querySelector('#dc-play') ? '#dc-play' : '#play')));
     const prepped = await waitFor(async () => { const x = await dec(); return x.prep && x.prep.state === 'ready' ? x : null; }, 15000);
+    // (the bar controls what was last started, play-source D2: an opened track is in the bar once it plays)
+    check(await page.$eval('#pb-prev', b => b.disabled) && !(await page.$eval('#pb-next', b => b.disabled)), 'the player bar: Previous disabled, Next enabled');
     const lt = await longSince(t0);
     check(!!prepped && prepped.prep.name === 'b', 'Autoplay: a 20-second track prepares the next one at once (read, decoded, Live analysis started)', prepped && JSON.stringify(prepped.prep.times));
     measures.prepare = prepped && prepped.prep.times;
@@ -222,13 +224,13 @@ const INIT = () => {
     await waitFor(async () => (await dec()).track.name === 'b.wav', 10000);
     check((await dec()).track.name === 'b.wav', 'Previous opens the row before, skipping a row that failed', (await dec()).track.name);
     // the end of the list: clip is last
-    await page.click('#dc-stop').catch(() => {});
+    await page.click('#stop').catch(() => {});
     if (!(await page.$('#dcl.over'))) await page.click('#dc-another');
     await sleep(300);
     await clickRow('clip'); await opened('clip.mp4');
     s = await dec();
     check(!s.canNext && s.canPrev, 'the last row: Next disabled, Previous enabled');
-    await page.click('#dc-play'); await sleep(1500);
+    await page.click(await page.evaluate(() => (document.querySelector('#dc-play') ? '#dc-play' : '#play'))); await sleep(1500);
     await page.evaluate(() => globalThis.codingMiskDecode.seek(globalThis.codingMiskDecode.duration - 2)); await sleep(3500);
     s = await dec();
     check(!s.playing && !s.waitNext && s.track.name === 'clip.mp4', 'the end of the list with Autoplay on: the tab stops');
@@ -237,7 +239,7 @@ const INIT = () => {
     await sleep(300);
     await clickRow('a'); await opened('a.wav');
     await page.evaluate(() => { globalThis.codingMiskSlowPrep = 7000; });
-    await page.click('#dc-play'); await sleep(1500);
+    await page.click(await page.evaluate(() => (document.querySelector('#dc-play') ? '#dc-play' : '#play'))); await sleep(1500);
     await page.evaluate(() => globalThis.codingMiskDecode.seek(globalThis.codingMiskDecode.duration - 1.5));
     const w = await waitFor(async () => { const x = await dec(); return x.waitNext ? x : null; }, 6000, 50);
     const tw = Date.now();
@@ -247,7 +249,7 @@ const INIT = () => {
     check(!!au && au.waited >= 2900 && au.waited < 4500, 'after about 3 s the next track\'s sound starts without its code', au && `${(au.waited / 1000).toFixed(1)} s`);
     check(!!cd && !!wt && cd.at > au.at, 'its code joins when its analysis has found the tempo', cd && wt && `${((cd.at - wt.at) / 1000).toFixed(1)} s after the end`);
     await page.evaluate(() => { globalThis.codingMiskSlowPrep = 0; });
-    await page.click('#dc-stop'); await sleep(300);
+    await page.click('#stop'); await sleep(300);
     // a picked file: no Previous or Next
     await page.setInputFiles('#dc-file', Z); await opened('zeta.wav');
     s = await dec();
@@ -309,6 +311,8 @@ const INIT = () => {
   if (want('mixtapes')) {
     await page.goto(URL0); await sleep(2000); await openTab();
     if (!(await page.$('#dcl'))) { await page.click('#dc-another'); await sleep(300); }
+    // alone (--only mixtapes) no folder was added by the list group: the "all" chip exists only with folders
+    if (!(await page.$('#dcl [data-dcl-chip="all"]'))) { await addFolder('Live sets'); await addFolder('Demos'); }
     await chip('all'); await page.click('#dcl [data-dcl-order="name"]'); await sleep(200);
     await page.click('#dcl-select'); await sleep(200);
     // two rows by their checkbox, two by the row itself
@@ -357,7 +361,7 @@ const INIT = () => {
     await page.evaluate(() => globalThis.codingMiskDecode.seek(globalThis.codingMiskDecode.duration - 1.5));
     await waitFor(async () => (await playingName()) === 'c.wav', 12000, 100);
     check((await playingName()) === 'c.wav', 'repeat on: after the last row the first playable row plays', JSON.stringify((await dec()).trail.slice(-5)));
-    await page.click('#dc-stop'); await sleep(300);
+    await page.click('#stop'); await sleep(300);
     await opfs('mv', 'Demos/moved/Some Band - Night Run.wav', 'Demos/Some Band - Night Run.wav');
     await page.evaluate(id => globalThis.codingMiskDecode.panel.rescan(id), await folderId('Demos')); await sleep(300);
     if (!(await page.$('#dcl.over'))) { await page.click('#dc-another'); await sleep(300); }
@@ -365,7 +369,7 @@ const INIT = () => {
     check(states.join() === 'ok,ok,ok,ok', 'the file back in place and the folder read again: its row works', states.join());
     // the backup: 150 more analyses stored, the default export holds the 100 used last, no handle; all with the box
     await page.evaluate(async () => { const v = (await import('/src/decode/model.js')).ANALYSIS_VERSION; const list = Array.from({ length: 150 }, (_, i) => ({ fp: `seed-${i}`, title: `Seed ${i}`, fileName: `seed ${i}.wav`, used: 1000 + i, modelA: { version: v, level: 'A', bars: [] } })); await globalThis.codingMiskDecode.store.importMany(list); });
-    await page.click('#open-settings'); await sleep(700);
+    await page.click('#open-settings'); await sleep(700); await page.click('[data-set-nav="data"]'); await sleep(200);
     const tip = await page.getAttribute('label.set-dc-all', 'title');
     check(!(await page.$eval('#set-decode-all', x => x.checked)) && /20 kB per minute/.test(tip), '"Include all Decode analyses": off, with its tooltip', tip);
     const dl = async () => { const [d] = await Promise.all([page.waitForEvent('download', { timeout: 20000 }), page.click('#set-export')]); const f = path.join(os.tmpdir(), `dcl-backup-${Date.now()}.json`); await d.saveAs(f); const j = JSON.parse(fs.readFileSync(f, 'utf8')); return { f, j }; };
@@ -383,7 +387,7 @@ const INIT = () => {
     // another computer: the library cleared, the backup imported, the rows "not found", linked again by adding the folder
     await page.evaluate(() => new Promise(r => { const q = indexedDB.deleteDatabase('coding-misk-decode-library'); q.onsuccess = q.onerror = q.onblocked = () => r(); }));
     await page.reload(); await sleep(2500);
-    if (!(await page.isVisible('#set-import').catch(() => false))) await page.click('#open-settings');
+    if (!(await page.isVisible('#set-import').catch(() => false))) { if (await page.evaluate(() => document.querySelector('#tab-impostazioni').hidden)) await page.click('#open-settings'); await page.click('[data-set-nav="data"]'); }
     await page.waitForSelector('#set-import', { state: 'visible' });
     const [fc] = await Promise.all([page.waitForEvent('filechooser'), page.click('#set-import')]);
     await fc.setFiles(one.f); await sleep(3500);
@@ -417,7 +421,7 @@ const INIT = () => {
     check(kinds.find(k => k.name === 'song').audio && kinds.filter(k => k.name.startsWith('rec')).every(k => k.video && !k.none), 'kind icons: a music note for the WAV, a video icon for the MP4s (their sound not known yet)', JSON.stringify(kinds));
     // a click on a video without sound while a song plays: it opens and plays in silence, with the placeholder code
     await clickRow('song'); await opened('song.wav');
-    await page.click('#dc-play'); await sleep(1500);
+    await page.click(await page.evaluate(() => (document.querySelector('#dc-play') ? '#dc-play' : '#play'))); await sleep(1500);
     if (!(await page.$('#dcl.over'))) { await page.click('#dc-another'); await sleep(400); }
     await chip(await folderId('Screens')); await sleep(300);
     const entries0 = await page.evaluate(async () => (await globalThis.codingMiskDecode.store.entries()).length);
@@ -443,7 +447,7 @@ const INIT = () => {
     check(r1.none && !/miss|wait/.test(r1.cls) && !r1.mark && r1.style === 'normal' && /nothing for Decode to analyse/.test(r1.tip), 'its row: the "no sound" mark in the normal style, no ◆ or ◇', JSON.stringify(r1));
     await page.keyboard.press('Escape');
     // Autoplay moves on at its end: a mixtape of the video and the song
-    await page.click('#dc-stop'); await sleep(300);
+    await page.click('#stop'); await sleep(300);
     await page.click('#dc-another'); await sleep(300);
     await page.click('#dcl-select'); await sleep(200);
     await clickRow('rec 2'); await clickRow('song');
@@ -456,7 +460,7 @@ const INIT = () => {
     await sleep(2500);
     const line = await firstLine();
     check(!!s && /song/.test(line), 'at the video\'s end Autoplay moves on to the next track, its code from its first lines', `${line} · ${JSON.stringify((await dec()).trail.slice(-6))} · ${JSON.stringify((await dec()).prep)}`);
-    await page.click('#dc-stop'); await sleep(300);
+    await page.click('#stop'); await sleep(300);
     // a mixtape of a file that cannot open, repeat on: skipped with a note, nothing plays, no loop
     await page.click('#dc-another'); await sleep(300);
     await page.click('#dcl [data-dcl-view="tracks"]'); await sleep(200);
@@ -479,7 +483,7 @@ const INIT = () => {
     check(!!found, 'the idle tag read finds a video without sound before any click');
     // the kind filter (owner, 11 November): Video keeps the videos, one without sound included, with counts; remembered;
     // part of the context of Next like the chip
-    await page.click('#dc-stop').catch(() => {});
+    await page.click('#stop').catch(() => {});
     if (!(await page.$('#dcl.over'))) { await page.click('#dc-another'); await sleep(300); }
     await page.click('#dcl [data-dcl-view="tracks"]').catch(() => {}); await sleep(200);
     await chip(await folderId('Screens')); await page.click('#dcl [data-dcl-order="name"]'); await sleep(200);
@@ -622,18 +626,18 @@ const INIT = () => {
     await page.reload(); await sleep(2200); await openTab();
     if (!(await page.$('#dcl'))) { await page.click('#dc-another'); await sleep(300); }
     for (const [ui, lang] of [['neon', 'en'], ['hw', 'it'], ['light', 'en']]) {
-      await page.click(`[data-uitheme="${ui}"]`).catch(() => {});
-      await page.click(`[data-lang="${lang}"]`).catch(() => {}); await sleep(400);
+      await pickUi(page, ui).catch(() => {});
+      await pickLang(page, lang).catch(() => {}); await sleep(400);
       await shot(`lib-${ui}-${lang}-1300`);
     }
-    await page.click('[data-lang="it"]').catch(() => {}); await sleep(300);
+    await pickLang(page, 'it').catch(() => {}); await sleep(300);
     check(/Aggiungi cartella/.test(await page.innerText('#dcl')), 'the panel in Italian');
     await page.setViewportSize({ width: 400, height: 860 }); await sleep(500);
     if ((await dec()).track && !(await page.$('#dcl.over'))) { await page.click('#dc-another'); await sleep(300); }
     const wide = await page.evaluate(() => ({ page: document.documentElement.scrollWidth, view: innerWidth, out: [...document.querySelectorAll('#dcl button, #dcl .dcl-row, #dcl .dcl-chip')].filter(x => { const r = x.getBoundingClientRect(); return r.width && (r.right > innerWidth + 1 || r.left < -1) && !x.closest('.dcl-chips'); }).length }));
     check(wide.page <= wide.view && wide.out === 0, '400 px: rows and buttons inside the screen, no sideways scroll (the chips scroll inside their row)', JSON.stringify(wide));
     await shot('lib-light-it-400');
-    await page.click('[data-lang="en"]').catch(() => {});
+    await pickLang(page, 'en').catch(() => {});
     await page.setViewportSize({ width: 1300, height: 950 });
   }
 

@@ -1,13 +1,14 @@
 // Browser checks for the player bar and the global volume (#32).
 // Usage: PLAYWRIGHT_CORE=... PORT=5173 node tools/check-player.cjs   (dev server on PORT, default 5173)
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+const { follow } = require('./radio-view.cjs');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let failed = 0;
 const check = (ok, name, extra = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'}  ${name}${extra ? ` (${extra})` : ''}`); if (!ok) failed++; };
 
 (async () => {
   const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--autoplay-policy=no-user-gesture-required'] });
-  const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
+  const page = follow(await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage());
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   // peak level before (master, what exports record) and after the volume node (what is heard)
@@ -75,7 +76,7 @@ const check = (ok, name, extra = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'}  
   check((await bar()).vol === 20, 'volume remembered after reload');
 
   // radio: on air in the bar, next skips, previous restarts, volume in sync
-  await page.click('[data-mode="ascolta"]'); await page.click('[data-tab="radio"]'); await page.fill('#radio-seed', 'bar'); await page.click('#radio-start'); await sleep(6000);
+  await page.click('[data-mode="ascolta"]'); await page.click('[data-tab="radio"]'); await page.fill('#radio-seed', 'bar'); await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(6000);
   b = await bar();
   const r0 = await page.evaluate(() => codingMiskRadio.state);
   check(b.onair && b.title === r0.stream[r0.onAir].title, 'radio: ON AIR and the song on air in the bar');
@@ -95,7 +96,7 @@ const check = (ok, name, extra = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'}  
   check(r3.st.onAir === r2.onAir && r3.cyc - it.start > it.bars * 0.45 && r3.cyc - it.start < it.bars * 0.6, 'radio: the timeline moves inside the song on air', `bar ${(r3.cyc - it.start).toFixed(1)} of ${it.bars}`);
   await setVol('radio-volume', 55); await sleep(200);
   check((await bar()).vol === 55, 'radio volume and bar volume in sync');
-  await page.click('#radio-start'); await sleep(300);
+  await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(300);
 
   // Decode (decode-library D15): a picked file has no Previous or Next; a track of the list has them, each disabled at
   // its end (the library's browser check covers the folders, mixtapes and a prepared track)

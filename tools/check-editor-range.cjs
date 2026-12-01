@@ -6,6 +6,7 @@
 // code still changes, and Strudel's widgets and sliders placed past the text (by hand) leave the editor working.
 // Usage: PLAYWRIGHT_CORE=... [PORT=5173] node tools/check-editor-range.cjs [--seconds 40]
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+const { follow } = require('./radio-view.cjs');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i >= 0 ? process.argv[i + 1] : d; };
 const SECONDS = +arg('--seconds', 40);
@@ -14,7 +15,7 @@ const check = (ok, name, extra = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'}  
 
 (async () => {
   const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--autoplay-policy=no-user-gesture-required'] });
-  const page = await (await browser.newContext({ viewport: { width: 1440, height: 1000 } })).newPage();
+  const page = follow(await (await browser.newContext({ viewport: { width: 1440, height: 1000 } })).newPage());
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   page.on('console', m => { if (/out of range/.test(m.text())) errors.push(m.text().split('\n')[0]); });
@@ -28,11 +29,11 @@ const check = (ok, name, extra = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'}  
   });
   await page.reload(); await sleep(3500);
   await page.click('[data-mode="ascolta"]').catch(() => {}); await page.click('[data-tab="radio"]'); await sleep(300);
-  await page.fill('#radio-seed', 'cxizij'); await page.click('#radio-start');
+  await page.fill('#radio-seed', 'cxizij'); await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start')));
   const on = () => page.evaluate(() => { const r = globalThis.codingMiskRadio; return !!(r.state && document.querySelector('strudel-editor').editor.repl.scheduler.started); });
   for (let k = 0; k < 240 && !(await on()); k++) await sleep(500);
   await sleep(3000);
-  await page.click('#radio-skip'); await sleep(3000);
+  await page.click('#pb-next'); await sleep(3000);
   const st = () => page.evaluate(() => { const r = globalThis.codingMiskRadio.state, e = document.querySelector('strudel-editor').editor; return { title: r.stream[r.onAir].title, code: e.code, cyc: e.repl.scheduler.now(), started: e.repl.scheduler.started }; });
   const first = await st(), codes = new Set([first.code]);
   check(first.title === 'Miraggio', 'the second song of seed cxizij is on air', first.title);

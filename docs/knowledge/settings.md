@@ -1,17 +1,25 @@
 ---
 id: settings
 related: [export, radio, library, profiles]
-code: [src/theme-light.css, src/settings/settings.js, src/settings/backup.js, src/i18n.js, src/endless/song-presets.js, src/code-themes/themes.js, src/code-themes/install.js]
-checks: [node --no-warnings tools/check-backup.mjs, node --no-warnings tools/check-settings.cjs, npm run check:code-themes, node tools/check-code-themes.cjs, npm run check:light-theme, node tools/check-light-theme.cjs]
+code: [src/layout/layout.js, src/layout/sizes.js, src/theme-light.css, src/settings/settings.js, src/settings/sections.js, src/settings/backup.js, src/i18n.js, src/endless/song-presets.js, src/code-themes/themes.js, src/code-themes/install.js]
+checks: [node --no-warnings tools/check-backup.mjs, node --no-warnings tools/check-settings.cjs, npm run check:code-themes, node tools/check-code-themes.cjs, npm run check:light-theme, npm run check:alu-theme, node tools/check-light-theme.cjs]
 ---
 
 # Settings
 
 ## What it is
 
-The settings page holds the options used less often. It opens from the gear in the top bar. Theme and language stay in the top bar too, for quick tests.
+The settings page holds the options used less often. It opens from the gear in the top bar. Theme, layout and language are also in the top bar's menu (the three-line button next to the gear), for quick tests.
 
 Every value is saved in the browser and goes into the backup.
+
+**Sections** (settings-index, `#44`, `src/settings/sections.js`). The options sit in nine sections grouped by what the person is doing, in this order: Appearance (theme: NEON, HW, LIGHT, ALU, GRAFITE; layout; language), Code (the code panel's theme, font, size, dimmed lines, lit notes, code typing; Code widgets), Stage (Stage render; Texts on stage; Stage widgets; Code over; Oscilloscope; Stage videos), Listening and radio (Listening: volume; Radio: radio visual and defaults; AI assistant), Voices (Voices and phrases), Video and export (Audio export: format, MP3 quality, speed; Video; Vertical fragments; Live output), Decode (Deep beat analysis), Data and backup (Data; Library), Advanced (growth shapes, chooser on air). The full mapping from the old cards is in `openspec/changes/settings-index/design.md` (D2).
+
+- An index on the left lists the sections with a drawn icon and the number of changed options; one section shows at a time, the one open is remembered in `coding-misk-settings-sec` (working state, not in the backup). Under 640 px of tab width (container query) the index is a list and a section opens in its place with "‹ Sections".
+- An option is one stored value set by one control (154 today). `settingOptions()` lists each with its section, its control's selector and a test against the default from the module's own normaliser; the page marks the control's row (`data-opt`, `data-mod`, a "changed" tag drawn by CSS so the label's text stays as it is) and counts per section. The language is never "changed".
+- Search matches a row's label, help text, folded part and the choices of its control, ignoring case and accents, across every section; "Only changed" shows the changed options of every section. Folded parts opened by the search do not change what is remembered as open.
+- "Reset this section" (two presses, `resetSection()`) puts the section's options back to their defaults through the app's setters; never the language, never data (songs, stage video folders, direction presets, the fragment counter, model files).
+- `settingsPage.reveal(selector)` opens the section of a card or control: the AI row of the console, the export gear after the audio/video display on every export row (Compose, Songs, Decode, Radio: Audio card for AUDIO, Video card for VIDEO, `export-gear-playlist`), "Texts on stage" links and the Guide's "Show me" use it.
 
 ## How it connects
 
@@ -23,9 +31,11 @@ Every value is saved in the browser and goes into the backup.
 
 ## Options
 
-The page has nine cards:
+The index is the shared section navigation in its index form (a row of tabs with "All" first on a phone; [navigation.md](navigation.md)); each entry has a grey counter of its options and an accent counter of the changed ones.
 
-- **Appearance:** theme (NEON, HW, the hardware look, or LIGHT, it: CHIARO, the light variant of neon; `coding-misk-ui`), Follow the system (`coding-misk-ui-follow`, off by default: LIGHT or NEON from the system's light or dark preference, turned off by pressing a theme; see `docs/DESIGN-SYSTEM.md`, Light theme), language (IT or EN), the radio visual, and the code theme: Code theme, Code font, Code size, Dim muted lines (see Code themes below).
+The cards, by their old names (each now in its section, above):
+
+- **Appearance:** section navigation (layouts-and-navigation D7: Automatic, the default, Always index or Always tabs, `coding-misk-nav-form`, in the backup; also the icon at the end of the Groove Lab's navigation; Settings itself always keeps its index; "Reset this section" puts back Automatic), layout (layouts-and-navigation D1: L1, the default, the stage on top and the code on the right; L2, the stage and the code in one column on the right; L3, the stage and the code in a band on top, the tab below; `coding-misk-layout`, in the backup; the same three keys in the ☰ menu; the sizes each layout's handles set are `coding-misk-layout-sizes`, out of the backup because they depend on the screen; "Reset this section" puts back L1), theme (NEON, HW, the hardware look, LIGHT, it: CHIARO, the light variant of neon, or ALU, a matte grey theme with square keys and black screens; `coding-misk-ui`), ALU's variant (Light, Dark or System, `coding-misk-ui-alu`, shown only while ALU is on; see `docs/DESIGN-SYSTEM.md`, ALU theme), HW's Checks (Keys or Levers, `coding-misk-hw-checks`) and All amber (`coding-misk-hw-amber`: every accent of the page amber, the stage and videos keep the visual's colours), both shown only while HW is on (`hw-checks`; see `docs/DESIGN-SYSTEM.md`, Hardware theme), no Follow the system and no ALU variant (theme-alu D8: the theme is always picked directly, ALU and GRAFITE are two themes; an old `coding-misk-ui-follow` or `coding-misk-ui-alu` becomes once the theme the system showed, `src/theme-pick.js`), language (IT or EN), the radio visual, and the code theme: Code theme, Code font, Code size, Dim muted lines (see Code themes below).
   Also in Appearance: the stage's Render (`coding-misk-render`, also in the menu beside the looks) and Render on slow devices (`coding-misk-render-light`: automatic, the default and not stored; always light; never light) ([visuals.md](visuals.md)), and the code theme: Code theme, Code font, Code size, Dim muted lines (see Code themes below).
 - **Audio:** volume, export format and MP3 rate, code typing speed, export speed.
 - **Video:** layout, quality, title card, Code colours (the code theme's, or the app theme's colours), visual (`visual` in `coding-misk-video`: `stage` by default, the stage's visual when the fast video starts, `lookFor` in `src/video/layout.js`; or the song's own, a fixed one, a new one every song or section; the fragments menu has its own Visual), render (as the stage by default), soul panel, video presets.

@@ -12,6 +12,7 @@
 // --cpu-profile <dir>: a CPU profile of each measure (<profile>-<button>.cpuprofile, for Chrome's Performance panel)
 // Usage: PLAYWRIGHT_CORE=... [PORT=5173] node tools/check-say-lag.cjs [--budget 100] [--rate 4] [--profiles switch,classic,crescendo] [--cpu-profile dir]
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+const { follow } = require('./radio-view.cjs');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i >= 0 ? process.argv[i + 1] : d; };
 const BUDGET = +arg('--budget', 100), RATE = +arg('--rate', 4), PROFILES = arg('--profiles', 'switch,classic,crescendo').split(',');
@@ -35,7 +36,7 @@ const worst = [];
     window.__lt = [];
     try { new PerformanceObserver(l => { for (const e of l.getEntries()) window.__lt.push({ s: e.startTime, d: e.duration }); }).observe({ type: 'longtask', buffered: true }); } catch (e) {}
   });
-  const page = await ctx.newPage();
+  const page = follow(await ctx.newPage());
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   const cdp = await ctx.newCDPSession(page);
@@ -75,7 +76,7 @@ const worst = [];
     await page.evaluate(p => { localStorage.clear(); localStorage.setItem('coding-misk-lang', 'en'); localStorage.setItem('coding-misk-phrase-settings', JSON.stringify({ save: 'always' })); localStorage.setItem('coding-misk-radio', JSON.stringify({ styles: ['pure-trance'], chaos: 0.3, energy: 0.5, complexity: 0.5, talk: 0.5, artist: null, transition: 'cut', harmony: 'compatible', scope: 'song', profile: p, compilation: 'off', voice: { presence: 'always' } })); }, profile);
     await page.reload(); await sleep(3500);
     await page.click('[data-mode="ascolta"]'); await page.click('[data-tab="radio"]'); await sleep(300);
-    await page.fill('#radio-seed', 'typed-b'); await page.click('#radio-start');
+    await page.fill('#radio-seed', 'typed-b'); await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start')));
     for (let k = 0; k < 240; k++) { if (await page.evaluate(() => { const s = globalThis.codingMiskRadio.state, it = s && s.stream[s.onAir]; return !!it && !it.growing && (it.grown || it.profile === 'classic'); })) break; await sleep(250); }
     await sleep(3000);
     // the page alone, nothing typed: the same three seconds, for comparison (reported, not checked)
@@ -143,7 +144,7 @@ const worst = [];
         report(name, LABEL.undo, m, t0);
       }
     }
-    await page.click('#radio-start').catch(() => {});
+    await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))).catch(() => {});
     await sleep(500);
   }
   check(!errors.length, 'no page errors', errors.slice(0, 2).join(' | '));

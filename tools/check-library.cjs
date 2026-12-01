@@ -1,6 +1,7 @@
 // Browser checks for the Styles and Artists tabs (#35).
 // Usage: PLAYWRIGHT_CORE=... node tools/check-library.cjs [shots-dir]   (dev server on PORT, default 5173)
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+const { follow } = require('./radio-view.cjs');
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let failed = 0;
@@ -10,7 +11,7 @@ const shots = process.argv[2];
 (async () => {
   const browser = await chromium.launch({ channel: 'chrome', headless: true });
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 1100 }, acceptDownloads: true });
-  const page = await ctx.newPage();
+  const page = follow(await ctx.newPage());
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.goto(`http://localhost:${process.env.PORT || 5173}/`); await sleep(4000);
@@ -85,14 +86,14 @@ const shots = process.argv[2];
   await page.click('#tab-radio [data-artist="night-owl"]'); await sleep(200);
   const picked = await page.$$eval('#tab-radio [data-style][aria-pressed="true"]', xs => xs.map(x => x.dataset.style).sort().join(','));
   check(picked === 'berlin-techno,dark-cyberpunk,industrial', 'picking an artist selects its favourite styles', picked);
-  await page.fill('#radio-seed', 'artist'); await page.click('#radio-start'); await sleep(5000);
+  await page.fill('#radio-seed', 'artist'); await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(5000);
   const card = await page.innerText('#radio-now');
   const rec = await page.evaluate(() => codingMiskRadio.state.recipe);
   check(/Night Owl/.test(card) && rec.options.artist && rec.options.artist.id === 'night-owl', 'the song on air names the artist and the session records it');
   if (shots) await (await page.$('#tab-radio')).screenshot({ path: path.join(shots, 'radio-artist.png') });
   await page.evaluate(() => { const el = document.getElementById('radio-energy'); el.value = 0.9; el.dispatchEvent(new Event('input', { bubbles: true })); });
   check(await page.getAttribute('#tab-radio [data-artist=""]', 'aria-pressed') === 'true', 'moving a slider makes the session custom');
-  await page.click('#radio-start'); await sleep(300);
+  await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(300);
 
   // Compose: a new song from an artist opens unsaved, plays as a live build, and can be saved
   await page.click('[data-mode="ascolta"]'); await page.click('[data-tab="componi"]'); await sleep(300);

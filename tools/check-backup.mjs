@@ -144,16 +144,16 @@ const CHECKS = {
     assert(!('coding-misk-decodes' in makeBackup([['coding-misk-ui', 'hw']]).data), 'no decodes: no key');
   },
   'allowed voice styles: export, import in an empty browser, merge per speaker, no key, a malformed value (voice-combos-ui 4.1)'() {
-    const K = 'coding-misk-voice-combos', kathy = ['clear', 'radio', 'deep'], fred = ['clear', 'echo'];
-    const b = makeBackup([[K, { format: 1, en: { kathy } }]]);
-    assert(JSON.stringify(b.data[K]) === JSON.stringify({ format: 1, en: { kathy } }), 'exported');
+    const K = 'coding-misk-voice-combos', rocko = ['clear', 'radio', 'deep'], fred = ['clear', 'echo'];
+    const b = makeBackup([[K, { format: 1, en: { rocko } }]]);
+    assert(JSON.stringify(b.data[K]) === JSON.stringify({ format: 1, en: { rocko } }), 'exported');
     const empty = mergeBackup(b, () => null);
-    assert(JSON.stringify(empty.values[K].en.kathy) === JSON.stringify(kathy) && empty.counts.settings === 1, `empty browser: ${JSON.stringify(empty)}`);
-    const merged = mergeBackup(b, k => (k === K ? { format: 1, en: { kathy: ['clear'], fred }, it: { default: ['clear', 'radio'] } } : null)).values[K];
-    assert(JSON.stringify(merged.en.kathy) === JSON.stringify(kathy) && JSON.stringify(merged.en.fred) === JSON.stringify(fred) && JSON.stringify(merged.it.default) === JSON.stringify(['clear', 'radio']), `merge: Kathy from the backup, Fred and Alice kept: ${JSON.stringify(merged)}`);
+    assert(JSON.stringify(empty.values[K].en.rocko) === JSON.stringify(rocko) && empty.counts.settings === 1, `empty browser: ${JSON.stringify(empty)}`);
+    const merged = mergeBackup(b, k => (k === K ? { format: 1, en: { rocko: ['clear'], fred }, it: { default: ['clear', 'radio'] } } : null)).values[K];
+    assert(JSON.stringify(merged.en.rocko) === JSON.stringify(rocko) && JSON.stringify(merged.en.fred) === JSON.stringify(fred) && JSON.stringify(merged.it.default) === JSON.stringify(['clear', 'radio']), `merge: Rocko from the backup, Fred and Alice kept: ${JSON.stringify(merged)}`);
     assert(!(K in mergeBackup(makeBackup([['coding-misk-ui', 'hw']]), () => ({ format: 1, en: { fred } })).values), 'a backup without the key leaves it alone');
-    const bad = mergeBackup({ format: BACKUP_FORMAT, data: { [K]: { format: 1, en: { kathy: ['clear', 'robott', 'robot'], bob: ['deep'], fred: 'echo' }, it: { albert: ['deep'] }, fr: {} } } }, k => (k === K ? { format: 1, en: { fred } } : null)).values[K];
-    assert(JSON.stringify(bad) === JSON.stringify({ format: 1, en: { fred, kathy: ['clear', 'robot'] } }), `malformed parts dropped: ${JSON.stringify(bad)}`);
+    const bad = mergeBackup({ format: BACKUP_FORMAT, data: { [K]: { format: 1, en: { rocko: ['clear', 'robott', 'robot'], bob: ['deep'], junior: ['deep'], fred: 'echo' }, it: { fred: ['deep'] }, fr: {} } } }, k => (k === K ? { format: 1, en: { fred } } : null)).values[K];
+    assert(JSON.stringify(bad) === JSON.stringify({ format: 1, en: { fred, rocko: ['clear', 'robot'] } }), `malformed parts dropped: ${JSON.stringify(bad)}`);
     assert(JSON.stringify(mergeBackup({ format: BACKUP_FORMAT, data: { [K]: 'oops' } }, k => (k === K ? { format: 1, en: { fred } } : null)).values[K]) === JSON.stringify({ format: 1, en: { fred } }), 'a value that is not an object changes nothing');
   },
   'Decode analyses in parts and the mixtapes, without handles (decode-library D11, D14; the store side in npm run check:decode-library)'() {
@@ -166,6 +166,21 @@ const CHECKS = {
     // the import compares analyses with the store's index (the settings page passes no current records here)
     const { values, counts } = mergeBackup(all, k => (k === 'coding-misk-decodes' ? [] : k === 'coding-misk-decode-mixtapes' ? { format: 1, folders: [], mixtapes: [{ ...mix.mixtapes[0], name: 'Newer here', updated: 9 }] } : null));
     assert(values['coding-misk-decodes'].length === 120 && counts.decodes === 120 && values['coding-misk-decode-mixtapes'].mixtapes[0].name === 'Newer here' && counts.mixtapes === 1, `merge: ${JSON.stringify(counts)}`);
+  },
+  'the layout and the navigation form travel in the backup, the sizes and the last views do not (layouts-and-navigation 1.6)'() {
+    const sizes = { l1: { stageH: 300, codeW: 500 } }, views = { radio: 'program' };
+    const b = makeBackup([['coding-misk-layout', 'l3'], ['coding-misk-nav-form', 'tabs'], ['coding-misk-layout-sizes', sizes], ['coding-misk-section-views', views]]);
+    assert(b.data['coding-misk-layout'] === 'l3' && b.data['coding-misk-nav-form'] === 'tabs', `in: ${Object.keys(b.data).join()}`);
+    assert(!('coding-misk-layout-sizes' in b.data) && !('coding-misk-section-views' in b.data), `out: ${Object.keys(b.data).join()}`);
+    const { values } = mergeBackup(b, () => null);
+    assert(values['coding-misk-layout'] === 'l3' && values['coding-misk-nav-form'] === 'tabs' && !('coding-misk-layout-sizes' in values), `imported: ${JSON.stringify(values)}`);
+  },
+  'the panel placement travels in the backup (layouts-and-navigation D9, task 2.5)'() {
+    const placement = { format: 1, sections: { radio: { console: ['radio.curve', 'radio.console'] } } };
+    const b = makeBackup([['coding-misk-panels', placement]]);
+    assert(JSON.stringify(b.data['coding-misk-panels']) === JSON.stringify(placement), `in: ${Object.keys(b.data).join()}`);
+    const { values } = mergeBackup(b, () => null);
+    assert(JSON.stringify(values['coding-misk-panels']) === JSON.stringify(placement), `imported: ${JSON.stringify(values)}`);
   },
   'a file that is not a backup is refused'() { assert(mergeBackup({ format: 'x' }, () => null).error, 'accepted'); },
 };

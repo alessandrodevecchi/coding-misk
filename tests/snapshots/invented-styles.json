@@ -1,5 +1,5 @@
 {
- "maker": 4,
+ "maker": 5,
  "styles": [
   {
    "seed": "fixture-0",
@@ -18,7 +18,7 @@
     "pads": "synthwave",
     "voice": "darksynth"
    },
-   "hash": "3f9aec64"
+   "hash": "ce4b72e9"
   },
   {
    "seed": "fixture-1",
@@ -37,7 +37,7 @@
     "pads": "progressive-house",
     "voice": "gated-trance"
    },
-   "hash": "eb85281a"
+   "hash": "12ec1426"
   },
   {
    "seed": "fixture-2",
@@ -56,7 +56,7 @@
     "pads": "country",
     "voice": "country"
    },
-   "hash": "6b0dbc6c"
+   "hash": "a6b55db4"
   },
   {
    "seed": "fixture-3",
@@ -75,7 +75,7 @@
     "pads": "melodic-metal",
     "voice": "melodic-metal"
    },
-   "hash": "ebb57915"
+   "hash": "61ebbec3"
   },
   {
    "seed": "fixture-4",
@@ -94,7 +94,7 @@
     "pads": "acid",
     "voice": "acid"
    },
-   "hash": "11cb7d6"
+   "hash": "87fd3dd4"
   },
   {
    "seed": "fixture-5",
@@ -113,7 +113,7 @@
     "pads": "synthwave",
     "voice": "classic-rock"
    },
-   "hash": "e554ce37"
+   "hash": "109d5253"
   },
   {
    "seed": "fixture-6",
@@ -132,7 +132,7 @@
     "pads": "classic-rock",
     "voice": "classic-rock"
    },
-   "hash": "970b8693"
+   "hash": "c731d557"
   },
   {
    "seed": "fixture-7",
@@ -151,7 +151,7 @@
     "pads": "drum-and-bass",
     "voice": "acid"
    },
-   "hash": "8041f069"
+   "hash": "a29e815b"
   },
   {
    "seed": "fixture-8",
@@ -170,7 +170,7 @@
     "pads": "phonk",
     "voice": "pure-trance"
    },
-   "hash": "335d86c7"
+   "hash": "9f9df7ca"
   },
   {
    "seed": "fixture-9",
@@ -189,7 +189,7 @@
     "pads": "acid",
     "voice": "berlin-techno"
    },
-   "hash": "781e74f1"
+   "hash": "5055b47d"
   },
   {
    "seed": "fixture-10",
@@ -208,7 +208,7 @@
     "pads": "country",
     "voice": "country"
    },
-   "hash": "3a6bda21"
+   "hash": "fbafafef"
   },
   {
    "seed": "fixture-11",
@@ -227,7 +227,7 @@
     "pads": "progressive-house",
     "voice": "progressive-house"
    },
-   "hash": "e2551ed8"
+   "hash": "69f134f8"
   },
   {
    "seed": "fixture-12",
@@ -246,7 +246,7 @@
     "pads": "berlin-techno",
     "voice": "berlin-techno"
    },
-   "hash": "40c67f31"
+   "hash": "69e17af7"
   },
   {
    "seed": "fixture-13",
@@ -265,7 +265,7 @@
     "pads": "jazz",
     "voice": "industrial"
    },
-   "hash": "d32bc2da"
+   "hash": "5b476698"
   },
   {
    "seed": "fixture-14",
@@ -284,7 +284,7 @@
     "pads": "melodic-metal",
     "voice": "industrial"
    },
-   "hash": "ba54e3"
+   "hash": "64a987bb"
   },
   {
    "seed": "fixture-15",
@@ -303,7 +303,7 @@
     "pads": "melodic-metal",
     "voice": "melodic-metal"
    },
-   "hash": "a8e9ef7a"
+   "hash": "406d3c0c"
   },
   {
    "seed": "fixture-16",
@@ -322,7 +322,7 @@
     "pads": "classic-rock",
     "voice": "classic-rock"
    },
-   "hash": "6288062a"
+   "hash": "744df422"
   },
   {
    "seed": "fixture-17",
@@ -341,7 +341,7 @@
     "pads": "lo-fi",
     "voice": "phonk"
    },
-   "hash": "1b24094b"
+   "hash": "d1c3c4c8"
   },
   {
    "seed": "fixture-18",
@@ -360,7 +360,7 @@
     "pads": "classic-rock",
     "voice": "classic-rock"
    },
-   "hash": "cd8950d"
+   "hash": "ea417fd3"
   },
   {
    "seed": "fixture-19",
@@ -379,7 +379,7 @@
     "pads": "melodic-metal",
     "voice": "melodic-metal"
    },
-   "hash": "1ff5e5b"
+   "hash": "a9ec5951"
   },
   {
    "seed": "fixture-20",
@@ -398,7 +398,7 @@
     "pads": "ambient",
     "voice": "ambient"
    },
-   "hash": "f113cfd9"
+   "hash": "8ff279ed"
   },
   {
    "seed": "fixture-21",
@@ -417,7 +417,7 @@
     "pads": "ambient",
     "voice": "ambient"
    },
-   "hash": "2e9770c2"
+   "hash": "c0f0c8e"
   },
   {
    "seed": "fixture-22",
@@ -436,7 +436,7 @@
     "pads": "progressive-house",
     "voice": "progressive-house"
    },
-   "hash": "73b6e4a0"
+   "hash": "c9d2e346"
   },
   {
    "seed": "fixture-23",
@@ -455,7 +455,7 @@
     "pads": "country",
     "voice": "jazz"
    },
-   "hash": "d23ab530"
+   "hash": "4013ec74"
   },
   {
    "seed": "fixture-24",
@@ -474,7 +474,7 @@
     "pads": "lo-fi",
     "voice": "dreamy-cyberpunk"
    },
-   "hash": "ff4c473e"
+   "hash": "ec05486e"
   },
   {
    "seed": "fixture-25",
@@ -493,7 +493,7 @@
     "pads": "industrial",
     "voice": "trance"
    },
-   "hash": "754d23cb"
+   "hash": "7d21a583"
   },
   {
    "seed": "fixture-26",
@@ -512,7 +512,7 @@
     "pads": "darksynth",
     "voice": "phonk"
    },
-   "hash": "2aaf15e7"
+   "hash": "f8510f3c"
   },
   {
    "seed": "fixture-27",
@@ -531,7 +531,7 @@
     "pads": "jazz",
     "voice": "ambient"
    },
-   "hash": "96921d2c"
+   "hash": "4ee04e1c"
   },
   {
    "seed": "fixture-28",
@@ -550,7 +550,7 @@
     "pads": "dark-cyberpunk",
     "voice": "country"
    },
-   "hash": "41d70eef"
+   "hash": "809d42df"
   },
   {
    "seed": "fixture-29",
@@ -569,7 +569,7 @@
     "pads": "dark-cyberpunk",
     "voice": "dark-cyberpunk"
    },
-   "hash": "42345981"
+   "hash": "2ec7a0d1"
   }
  ]
 }

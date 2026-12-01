@@ -2551,5 +2551,98 @@
     "kick": 0.85
    }
   }
+ ],
+ "example-gate": [
+  {
+   "name": "Gate",
+   "levels": {
+    "pad": 0.23,
+    "hook": 0.13,
+    "bass": 0.21
+   }
+  },
+  {
+   "name": "Drop",
+   "levels": {
+    "pad": 0.21,
+    "hook": 0.13,
+    "bass": 0.24,
+    "arp": 0.07,
+    "kick": 0.9,
+    "hats": 0.45
+   }
+  }
+ ],
+ "example-path": [
+  {
+   "name": "Dawn",
+   "levels": {
+    "pad": 0.05
+   }
+  },
+  {
+   "name": "Day",
+   "levels": {
+    "pad": 0.19,
+    "bass": 0.24,
+    "arp": 0.13,
+    "kick": 0.9,
+    "hats": 0.44
+   }
+  }
+ ],
+ "example-pump": [
+  {
+   "name": "Drop",
+   "levels": {
+    "pad": 0.26,
+    "bass": 0.31,
+    "kick": 0.9,
+    "hats": 0.44
+   }
+  },
+  {
+   "name": "Break",
+   "levels": {
+    "pad": 0.2,
+    "bass": 0.31
+   }
+  }
+ ],
+ "example-sway": [
+  {
+   "name": "Sway",
+   "levels": {
+    "pad": 0.23,
+    "arp": 0.09
+   }
+  },
+  {
+   "name": "Wide",
+   "levels": {
+    "pad": 0.21,
+    "arp": 0.09,
+    "kick": 0.9,
+    "hats": 0.44
+   }
+  }
+ ],
+ "example-sweep": [
+  {
+   "name": "Rise",
+   "levels": {
+    "pad": 0.2,
+    "arp": 0.16
+   }
+  },
+  {
+   "name": "Open",
+   "levels": {
+    "pad": 0.2,
+    "arp": 0.16,
+    "kick": 0.9,
+    "hats": 0.44
+   }
+  }
  ]
 }

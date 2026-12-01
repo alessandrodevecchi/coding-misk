@@ -13,13 +13,15 @@
 // blocked (misk-analyzer alone); reopen in Full; Open in Compose (the same code at every step, "Follow the song",
 // validate, Classic and Crescendo); a built-in song with "Follow the song"; pictures fase2-*. --full runs only these.
 // decode-refine part 1 and 7.4 (--refine runs only these): level A's relock on luci-rosse as it plays, the Full proposal after 8 bars, T with a mute button focused, the
-// Tap button's count and tooltip, Auto, Space only plays and pauses, Full before Play, the melody lines muted outside a
+// Tap button's count and tooltip, Auto, Space plays and pauses the file in the bar and is Play this with nothing playing, Full before Play, the melody lines muted outside a
 // generated hook and playing in it, never evaluated, kept by Copy with their helpers.
 // decode-library (--library runs only these, also at the end of a whole run): tools/check-decode-library.cjs, the panel,
 // folders, the list, marks, Autoplay and the hand-over, Previous and Next, mixtapes, the backup's analyses, the cap and the
 // light index, with fake folders in the origin private file system.
 // Needs ffmpeg. Usage: PLAYWRIGHT_CORE=... [PORT=5173] node tools/check-decode.cjs [shots-dir] [--long] [--full] [--refine] [--library]   (dev server)
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+const { follow } = require('./radio-view.cjs'); // Compose's views (layouts-and-navigation D13)
+const { pickUi, pickLang } = require('./ui-menu.cjs');
 const fs = require('node:fs'), path = require('node:path'), { execFileSync } = require('node:child_process');
 const { exportTestSongs, DIR } = require('./decode-export.cjs');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -34,6 +36,7 @@ const ff = args => execFileSync('ffmpeg', ['-v', 'error', '-y', ...args]);
   const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--autoplay-policy=no-user-gesture-required'] });
   const ctx = await browser.newContext({ viewport: { width: 1400, height: 1000 }, acceptDownloads: true });
   const page = await ctx.newPage();
+  follow(page);
   const errors = [], essentiaReqs = [];
   page.on('pageerror', e => errors.push(e.message));
   // Essentia.js (level B) must not be downloaded before Full is picked
@@ -71,12 +74,12 @@ const ff = args => execFileSync('ffmpeg', ['-v', 'error', '-y', ...args]);
     const file = wavs['luci-rosse'];
     if (!file || !fs.existsSync(file)) { console.log('note  relock: no luci-rosse.wav (tools/decode-export.cjs)'); return; }
     await open(file);
-    await page.click('#dc-play');
+    await page.click(await page.evaluate(() => (document.querySelector('#dc-play') ? '#dc-play' : '#play')));
     let s = null;
     for (let i = 0; i < 160; i++) { await sleep(250); s = await stNow(); if (s.bar !== null && s.bar >= 12.5) break; }
     const bar = 240 / 124, off = Math.round(Math.min(((s.downbeat % bar) + bar) % bar, bar - (((s.downbeat % bar) + bar) % bar)) * 1000);
     check(s.playing && s.playLevel === 'A' && s.bpm === 124 && off <= 30 && s.trail.some(x => x.kind === 'relock'), 'level A relocks luci-rosse as it plays: 124 BPM, the downbeat within 30 ms by bar 12, the code restarted, still playing', `bar ${s.bar && s.bar.toFixed(1)}, ${s.bpm} BPM, downbeat ${s.downbeat} (${off} ms off), relock ${s.trail.some(x => x.kind === 'relock')}`);
-    await page.click('#dc-play'); await sleep(300);
+    await page.click(await page.evaluate(() => (document.querySelector('#dc-play') ? '#dc-play' : '#play'))); await sleep(300);
   }
   async function refine() {
     await page.click('[data-tab="decode"]'); await sleep(300);
@@ -88,7 +91,7 @@ const ff = args => execFileSync('ffmpeg', ['-v', 'error', '-y', ...args]);
     // Live: the tab proposes Full after 8 bars, once
     let s = await open(F('refine.wav'));
     check(s.level === 'A', 'a new track opens in Live', s.level);
-    await page.click('#dc-play');
+    await page.click(await page.evaluate(() => (document.querySelector('#dc-play') ? '#dc-play' : '#play')));
     for (let i = 0; i < 100 && !((await bars()) >= 9); i++) await sleep(250);
     await sleep(600);
     const note = await page.innerText('#tab-decode .dc-status').catch(() => '');
@@ -116,20 +119,49 @@ const ff = args => execFileSync('ffmpeg', ['-v', 'error', '-y', ...args]);
     await page.click('#dc-auto'); await sleep(3000);
     s = await stNow();
     check(!s.tempo && Math.abs(s.bpm - 124) < 0.5 && !(await page.$('#dc-auto')) && s.playing, 'Auto: the analysed tempo again, no stored tempo, Auto gone, still playing', `${s.bpm} BPM · ${JSON.stringify(s.tempo)}`);
-    // Space plays and pauses only
-    await page.click('#tab-decode .dc-h');
+    // Space plays and pauses only (the file in the bar)
+    await page.click('#tab-decode .dc-strip .dc-fname, #tab-decode .dc-intro .dc-h');
     await page.keyboard.press('Space'); await sleep(800);
     const paused = !(await stNow()).playing;
     await page.keyboard.press('Space'); await sleep(1500);
     s = await stNow();
     check(paused && s.playing && !s.tempo, 'Space pauses and plays again, and taps nothing', `paused ${paused} · playing ${s.playing}`);
-    await page.click('#dc-stop'); await sleep(400);
+    await page.click('#stop'); await sleep(400);
+    // the bar controls what it last started (play-source D5): with the Compose song stopped in the bar, Space in Decode is
+    // «Suona questo» (the file plays), then it plays and pauses the file; with the Compose song playing, Space pauses the song
+    {
+      const bar = () => page.evaluate(() => ({ title: document.getElementById('pb-title').textContent, src: document.getElementById('pb-src').dataset.tab, here: !document.getElementById('pb-here').hidden, started: document.querySelector('strudel-editor').editor.repl.scheduler.started }));
+      await page.click('[data-tab="componi"]'); await sleep(300);
+      await page.click('#sc-here-play'); await sleep(2500);
+      await page.click('#stop'); await sleep(500);
+      await page.click('[data-tab="decode"]'); await sleep(500);
+      let b = await bar();
+      check(b.src === 'componi' && b.here && !(await stNow()).playing, 'Decode with the Compose song stopped: the bar keeps the song «from Compose» and offers Play from this tab', JSON.stringify(b));
+      await page.click('#tab-decode .dc-strip .dc-fname, #tab-decode .dc-intro .dc-h');
+      await page.keyboard.press('Space'); await sleep(2500);
+      s = await stNow(); b = await bar();
+      const first = s.playing && b.src === 'decode';
+      await page.keyboard.press('Space'); await sleep(800);
+      const p2 = !(await stNow()).playing;
+      await page.keyboard.press('Space'); await sleep(1500);
+      s = await stNow();
+      check(first && p2 && s.playing, 'Space with nothing playing plays the file (Play this), then pauses it and plays it again', `first ${first} · paused ${p2} · playing ${s.playing}`);
+      await page.click('#stop'); await sleep(400);
+      await page.click('[data-tab="componi"]'); await sleep(300);
+      await page.click('#sc-here-play'); await sleep(2500);
+      await page.click('[data-tab="decode"]'); await sleep(400);
+      await page.click('#tab-decode .dc-strip .dc-fname, #tab-decode .dc-intro .dc-h');
+      await page.keyboard.press('Space'); await sleep(800);
+      s = await stNow(); b = await bar();
+      check(!s.playing && !b.started && b.src === 'componi', 'Space with the Compose song playing pauses the song, not the file', JSON.stringify(b));
+      await page.click('#stop'); await sleep(400);
+    }
     // Full before Play, then the top line group in the hook
     s = await open(F('hook.wav'));
     await page.click('[data-dc-level="B"]');
     for (let i = 0; i < 300; i++) { await sleep(100); s = await stNow(); if (s.modelB && !s.full) break; }
     check(s.modelB && s.level === 'B' && !s.playing, 'Full picked before Play: the analysis runs with the track stopped and the switch is on Full', `${s.level} · playing ${s.playing}`);
-    await page.click('#dc-play'); await sleep(2500);
+    await page.click(await page.evaluate(() => (document.querySelector('#dc-play') ? '#dc-play' : '#play'))); await sleep(2500);
     s = await stNow();
     check(s.playing && s.playLevel === 'B' && /Full/.test(await page.innerText('#src')), 'Play after Full: the track plays in Full from the start', `${s.playLevel} · bar ${s.bar && s.bar.toFixed(1)}`);
     let code = await edCode();
@@ -141,14 +173,14 @@ const ff = args => execFileSync('ffmpeg', ['-v', 'error', '-y', ...args]);
     check(/^(?:\$|[a-z][A-Za-z0-9]*): melody\("[a-z ]+"\)/m.test(code) && !/melody|vox/.test(ev), 'in the hook the melody lines play (`$:`), and the evaluated code has none of them', code.split('\n').filter(l => /melody|vox/.test(l)).join(' / '));
     const copy = await page.evaluate(() => globalThis.codingMiskCopy());
     check(/^const vox = \(\) => silence, melody = \(\) => silence/.test(copy) && /(?:\$|[a-z][A-Za-z0-9]*): melody\(/.test(copy) && copy.indexOf('// ========== melody') > copy.search(/^[_S]?(?:\$|[a-z][A-Za-z0-9]*):/m), 'Copy keeps the group after the code the player plays, with vox and melody defined as silence', copy.split('\n')[0]);
-    await page.click('#dc-stop'); await sleep(400);
+    await page.click('#stop'); await sleep(400);
   }
 
   // ---------- level B (groups 6 and 7): Full, the growing mark, cancel, several tracks, Open in Compose ----------
   async function levelB() {
     if (shots) fs.mkdirSync(shots, { recursive: true });
     const pic = async name => { if (shots) await page.screenshot({ path: path.join(shots, `${name}.png`), fullPage: false }); };
-    const theme = async t => { await page.click(`[data-uitheme="${t}"]`).catch(() => {}); await sleep(1200); };
+    const theme = async t => { await pickUi(page, t).catch(() => {}); await sleep(1200); };
     const { TEST_SONGS, truthOf } = await import('./decode-songs.mjs');
     const LONGW = wavs['decode-test-long'], truth = truthOf(TEST_SONGS.find(x => x.id === 'decode-test-long'));
     check(essentiaReqs.length === 0, 'level A never downloads Essentia.js (no request before Full)', essentiaReqs.join(' '));
@@ -156,7 +188,7 @@ const ff = args => execFileSync('ffmpeg', ['-v', 'error', '-y', ...args]);
     let s = await open(LONGW);
     for (let i = 0; i < 40 && !s.bpm; i++) { await sleep(250); s = await stNow(); }
     check(s.level === 'A' && s.duration > 239 && s.duration < 250, 'a new 4-minute file opens in Live', `${s.level} · ${Math.round(s.duration)} s`);
-    await page.click('#dc-play'); await sleep(3000);
+    await page.click(await page.evaluate(() => (document.querySelector('#dc-play') ? '#dc-play' : '#play'))); await sleep(3000);
     await page.evaluate(() => { globalThis.__lt = []; new PerformanceObserver(l => { for (const e of l.getEntries()) globalThis.__lt.push(e.duration); }).observe({ type: 'longtask', buffered: false }); });
     const f0 = (await stNow()).file, t0 = Date.now();
     await page.click('[data-dc-level="B"]'); await sleep(700);
@@ -236,7 +268,7 @@ const ff = args => execFileSync('ffmpeg', ['-v', 'error', '-y', ...args]);
     await page.evaluate(() => document.querySelector('#dc-tracks').scrollIntoView({ block: 'start' })); await sleep(300);
     await pic('fase2-full-400px-tracks');
     await page.setViewportSize({ width: 1400, height: 1000 }); await sleep(500);
-    await page.click('#dc-stop'); await sleep(300);
+    await page.click('#stop'); await sleep(300);
 
     // cancel: nothing stored for level B, Live stays
     s = await open(wavs['decode-test-90']);
@@ -246,9 +278,9 @@ const ff = args => execFileSync('ffmpeg', ['-v', 'error', '-y', ...args]);
     s = await stNow();
     const stored = await page.evaluate(() => globalThis.codingMiskDecode.store.entries().then(l => l.map(r => ({ title: r.title, b: r.mark === 'full' }))));
     check(!s.full && s.level === 'A' && !s.modelB && /cancelled/.test(s.status && s.status.text) && stored.some(r => r.title === 'decode-test-90' && !r.b), 'Cancel: the analysis stops, nothing is stored for level B, Live stays', s.status && s.status.text);
-    await page.click('#dc-play'); await sleep(2500); s = await stNow();
+    await page.click(await page.evaluate(() => (document.querySelector('#dc-play') ? '#dc-play' : '#play'))); await sleep(2500); s = await stNow();
     check(s.playing && s.playLevel === 'A', 'after Cancel, Live plays');
-    await page.click('#dc-stop'); await sleep(300);
+    await page.click('#stop'); await sleep(300);
 
     // Essentia.js blocked: level B still finishes with misk-analyzer's own tempo, key and chords
     await page.route(/essentia__js|essentia\.js-core|essentia-wasm/, r => r.abort());
@@ -315,7 +347,7 @@ const ff = args => execFileSync('ffmpeg', ['-v', 'error', '-y', ...args]);
   async function exportsB() {
     if (shots) fs.mkdirSync(shots, { recursive: true });
     const pic = async name => { if (shots) await page.screenshot({ path: path.join(shots, `${name}.png`), fullPage: false }); };
-    const theme = async t => { await page.click(`[data-uitheme="${t}"]`).catch(() => {}); await sleep(1200); };
+    const theme = async t => { await pickUi(page, t).catch(() => {}); await sleep(1200); };
     const { filePeak } = require('./output-peak.cjs');
     const LEAD = F('export-lead.wav');
     if (!fs.existsSync(LEAD)) ff(['-f', 'lavfi', '-i', 'sine=f=440:d=1.5:r=48000,volume=4', '-t', '30', '-i', wavs['decode-test-124'], '-filter_complex', '[0:a]aformat=channel_layouts=stereo[a];[1:a]aformat=channel_layouts=stereo[b];[a][b]concat=n=2:v=0:a=1', LEAD]);
@@ -329,14 +361,19 @@ const ff = args => execFileSync('ffmpeg', ['-v', 'error', '-y', ...args]);
     const align = (A, B) => { const ea = env(A, 480), eb = env(B, 480); let best = 0, bc = -2; for (let o = 0; o <= 200; o++) { const c = corr(ea, eb.slice(o)); if (c > bc) { bc = c; best = o; } } return best * 480; };
     // x = a·o + residual over [from, to) seconds
     const weigh = (x, o, from, to) => { const i0 = Math.round(from * 48000), i1 = Math.min(Math.round(to * 48000), x.length, o.length); let xo = 0, oo = 0; for (let i = i0; i < i1; i++) { xo += x[i] * o[i]; oo += o[i] * o[i]; } const a = xo / oo; let r = 0; for (let i = i0; i < i1; i++) r += (x[i] - a * o[i]) ** 2; return { a, res: Math.sqrt(r / (i1 - i0)), res0: rms(x, i0, i1) }; };
+    // x = a·o + b·c + residual over [from, to) seconds, c the code alone (the slider fully on Code): the decoded code of
+    // this test song plays its own samples on its own grid, so the code alone weighs about 0.8 on the original by itself
+    // (0.045 when these checks were written); the original's share is told apart from the code's by fitting both
+    const weigh2 = (x, o, c, from, to) => { if (!c) return { ...weigh(x, o, from, to), b: NaN }; const i0 = Math.round(from * 48000), i1 = Math.min(Math.round(to * 48000), x.length, o.length, c.length); let oo = 0, cc = 0, oc = 0, xo = 0, xc = 0; for (let i = i0; i < i1; i++) { oo += o[i] * o[i]; cc += c[i] * c[i]; oc += o[i] * c[i]; xo += x[i] * o[i]; xc += x[i] * c[i]; } const det = oo * cc - oc * oc, a = (xo * cc - xc * oc) / det, b = (xc * oo - xo * oc) / det; let r = 0; for (let i = i0; i < i1; i++) r += (x[i] - a * o[i] - b * c[i]) ** 2; return { a, b, res: Math.sqrt(r / (i1 - i0)), res0: rms(x, i0, i1) }; };
     const ORIG = pcm(LEAD);
+    let CODE = null;
     const dls = [], onDl = d => dls.push(d);
     page.on('download', onDl);
     const settings = o => page.evaluate(o => { for (const [k, v] of Object.entries(o)) localStorage.setItem(k, JSON.stringify(v)); }, o);
     await settings({ 'coding-misk-export-format': 'wav', 'coding-misk-export-speed': 'fast' });
     const got = async (re, ms = 240000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { const d = dls.find(x => re.test(x.suggestedFilename()) && !x.saved); if (d) { d.saved = path.join(FILES, `out-${dls.indexOf(d)}-${d.suggestedFilename()}`); await d.saveAs(d.saved); return d.saved; } await sleep(300); } return null; };
     const slider = v => page.evaluate(v => { const el = document.querySelector('#dc-slider'); el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); }, v);
-    const lang = async l => { await page.click(`[data-lang="${l}"]`); await sleep(300); };
+    const lang = async l => { await pickLang(page, l); await sleep(300); };
     const free = async () => { for (let i = 0; i < 100; i++) { const j = await page.evaluate(() => globalThis.codingMiskExport.job); if (!j) return; await sleep(300); } };
 
     await page.click('[data-tab="decode"]'); await sleep(300);
@@ -350,8 +387,8 @@ const ff = args => execFileSync('ffmpeg', ['-v', 'error', '-y', ...args]);
     const exp = x => Math.cos(x * Math.PI / 2) * s.trim * 0.6;
 
     // the export card
-    const card = await page.evaluate(() => { const c = document.querySelector('#dc-export-card'); return c ? { lbl: c.querySelector('.lbl').textContent, ex: c.querySelector('#dc-export').textContent, fr: c.querySelector('#dc-frag').textContent, lcd: c.querySelector('[data-out-lcd]').textContent, note: c.querySelector('.note').textContent } : null; });
-    check(card && card.lbl === 'Export' && card.ex === '⬇ Export' && card.fr === '✂ Fragments' && /AUDIO · WAV/.test(card.lcd), 'the Export card: "Export", "⬇ Export", "✂ Fragments" and the audio display', JSON.stringify(card && { lbl: card.lbl, ex: card.ex, fr: card.fr, lcd: card.lcd }));
+    const card = await page.evaluate(() => { const c = document.querySelector('#dc-export-card'); return c ? { lbl: c.querySelector('.lbl').textContent, ex: c.querySelector('#dc-export').textContent, fr: c.querySelector('#dc-frag').textContent, icons: c.querySelectorAll('#dc-export > .ico, #dc-frag > .ico').length, lcd: c.querySelector('[data-out-lcd]').textContent, note: c.querySelector('.note').textContent } : null; });
+    check(card && card.lbl === 'Export' && card.ex === 'Export' && card.fr === 'Fragments' && card.icons === 2 && /AUDIO · WAV/.test(card.lcd), 'the Export card: "Export", "Export", "Fragments" with drawn icons and the audio display', JSON.stringify(card && { lbl: card.lbl, ex: card.ex, fr: card.fr, lcd: card.lcd }));
     await page.evaluate(() => document.querySelector('#dc-export-card').scrollIntoView({ block: 'center' }));
     await pic('fase3-export-neon');
     await theme('hw'); await pic('fase3-export-hardware');
@@ -365,7 +402,7 @@ const ff = args => execFileSync('ffmpeg', ['-v', 'error', '-y', ...args]);
     await page.setViewportSize({ width: 1400, height: 1000 }); await sleep(600);
     await lang('it'); await sleep(300);
     const it = await page.evaluate(() => ({ lbl: document.querySelector('#dc-export-card .lbl').textContent, ex: document.querySelector('#dc-export').textContent, fr: document.querySelector('#dc-frag').textContent }));
-    check(it.lbl === 'Esporta' && it.ex === '⬇ Esporta' && it.fr === '✂ Frammenti', 'the Export card in Italian', JSON.stringify(it));
+    check(it.lbl === 'Esporta' && it.ex === 'Esporta' && it.fr === 'Frammenti', 'the Export card in Italian', JSON.stringify(it));
     await lang('en');
 
     // 1. Export with Full missing: the analysis runs first, then the file; the slider in the middle, Attribution on
@@ -379,7 +416,6 @@ const ff = args => execFileSync('ffmpeg', ['-v', 'error', '-y', ...args]);
     s = await stNow();
     const X1 = pcm(w1), dur = ORIG.length / 48000, len1 = X1.length / 48000, a1 = weigh(X1, ORIG, 4, 25);
     check(Math.abs(len1 - dur) < 0.05, 'the file is as long as the original, lead-in included', `${len1.toFixed(2)} s for ${dur.toFixed(2)} s`);
-    check(Math.abs(a1.a - exp(0.5)) / exp(0.5) < 0.15 && a1.res > 0.01, 'slider in the middle: the file holds the original (at the slider\'s gain) and the code', `weight ${a1.a.toFixed(3)} (expected ${exp(0.5).toFixed(3)}), the code's RMS ${a1.res.toFixed(3)}`);
     const lead = weigh(X1, ORIG, 0.1, 1.4);
     check(Math.abs(lead.a - exp(0.5)) / exp(0.5) < 0.15 && lead.res < 0.01, 'the lead-in before the first bar is the original alone', `weight ${lead.a.toFixed(3)}, residual ${lead.res.toFixed(4)}`);
     const pk = filePeak(w1);
@@ -397,14 +433,19 @@ const ff = args => execFileSync('ffmpeg', ['-v', 'error', '-y', ...args]);
     await page.click('#dc-export');
     const w2 = await got(/\.wav$/), tx2 = await got(/\.txt$/);
     if (w2) {
-      // (the code imitates the original, so its own sound weighs a little on it: 0.045 after decode-refine made the
-      // level B code steadier, the same as Open in Compose's export, which cannot hold the original at all; the lead-in,
-      // the original's 440 Hz alone, tells a leak apart)
+      // (the code imitates the original, so its own sound weighs on it: about 0.8 on this test song, the same as Open in
+      // Compose's export, which cannot hold the original at all; the lead-in, the original's 440 Hz alone, tells a leak
+      // apart. This file is the code alone for the fits below)
       const X2 = pcm(w2), a2 = weigh(X2, ORIG, 4, 25), l2 = weigh(X2, ORIG, 0.1, 1.4);
-      check(Math.abs(a2.a) < 0.08 && Math.abs(l2.a) < 0.01 && a2.res0 > 0.02, 'slider fully on Code: the file holds only the code (no original in it, the lead-in silent)', `weight ${a2.a.toFixed(3)}, lead-in ${l2.a.toFixed(4)}, level ${a2.res0.toFixed(3)}`);
+      CODE = X2;
+      check(Math.abs(l2.a) < 0.01 && a2.res0 > 0.02, 'slider fully on Code: the file holds only the code (no original in it, the lead-in silent)', `lead-in ${l2.a.toFixed(4)}, level ${a2.res0.toFixed(3)}, the code's own likeness ${a2.a.toFixed(3)}`);
       const t2 = fs.readFileSync(tx2, 'utf8');
       check(/Code written over a recording that belongs to its rights holders\./.test(t2) && !/Night Run|Some Band/.test(t2), 'Attribution off, code only: the rights line, neither the title nor the artist', t2.split('\n').filter(l => /rights holders/.test(l)).join(''));
     } else check(false, 'slider fully on Code: the export');
+    {
+      const m = weigh2(X1, ORIG, CODE, 4, 25), bx = Math.sin(Math.PI / 4);
+      check(!!CODE && Math.abs(m.a - exp(0.5)) / exp(0.5) < 0.15 && Math.abs(m.b - bx) / bx < 0.15 && a1.res > 0.01, 'slider in the middle: the file holds the original (at the slider\'s gain) and the code', `original ${m.a.toFixed(3)} (expected ${exp(0.5).toFixed(3)}), code ${m.b.toFixed(3)} (expected ${bx.toFixed(3)}), the code's RMS ${a1.res.toFixed(3)}`);
+    }
     await page.evaluate(() => { const p = document.querySelector('.texts-panel'); if (p) p.remove(); });
     await free();
 
@@ -424,14 +465,16 @@ const ff = args => execFileSync('ffmpeg', ['-v', 'error', '-y', ...args]);
     // 4. mute a part: Bass muted in Full, the slider in the middle: the file loses the bass
     await slider(50); await page.click('#dc-attr');
     await page.click('[data-dc-level="B"]'); await sleep(2800);
-    const base = weigh(X1, ORIG, 4, 25);
-    const lowRes = (x, a) => { const lo = lowpass(x, 150), lo0 = lowpass(ORIG, 150), i0 = 4 * 48000, i1 = 25 * 48000; let r = 0; for (let i = i0; i < i1; i++) r += (lo[i] - a * lo0[i]) ** 2; return Math.sqrt(r / (i1 - i0)); };
     await page.click('[data-dc-mute="bass"]'); await sleep(500);
     await page.click('#dc-export');
     const w4 = await got(/\.wav$/);
     if (w4) {
-      const X4 = pcm(w4), a4 = weigh(X4, ORIG, 4, 25), lo1 = lowRes(X1, base.a), lo4 = lowRes(X4, a4.a);
-      check(Math.abs(a4.a - exp(0.5)) / exp(0.5) < 0.15 && lo4 < lo1 * 0.8, 'Bass muted in Full: the original stays, the code\'s low end falls in the file', `low residual ${lo4.toFixed(4)} against ${lo1.toFixed(4)} with the bass`);
+      // (the original's gain read on the lead-in, where the code is silent: a fit over the song would take the code's
+      // likeness to the original for more of the original. Both files are fast exports of the same code, sample for
+      // sample, so what the mute took away is their difference: mostly below 150 Hz. The code's kick fills the low band,
+      // so the low residual alone moves little)
+      const X4 = pcm(w4), a4 = weigh(X4, ORIG, 0.1, 1.4), i0 = 4 * 48000, i1 = 25 * 48000, D = X1.map((v, i) => v - (X4[i] || 0)), dAll = rms(D, i0, i1), dLow = rms(lowpass(D, 150), i0, i1);
+      check(Math.abs(a4.a - exp(0.5)) / exp(0.5) < 0.15 && dLow > 0.01 && dLow > dAll * 0.6, 'Bass muted in Full: the original stays, the code\'s low end falls in the file', `original ${a4.a.toFixed(3)} (expected ${exp(0.5).toFixed(3)}), taken away ${dAll.toFixed(4)}, below 150 Hz ${dLow.toFixed(4)}`);
     } else check(false, 'Bass muted: the export');
     await page.evaluate(() => { const p = document.querySelector('.texts-panel'); if (p) p.remove(); });
     await free();
@@ -451,7 +494,10 @@ const ff = args => execFileSync('ffmpeg', ['-v', 'error', '-y', ...args]);
       const lo = db(rms(lowpass(X1.subarray(0, n), 150))) - db(rms(lowpass(Rs.subarray(0, n), 150))), hi = db(rms(highpass(X1.subarray(0, n), 4000))) - db(rms(highpass(Rs.subarray(0, n), 4000)));
       // (the recording starts at an unknown sample: the lag is refined at sample level against the original over 3 s)
       let bl = 0, bx = -1; for (let l = -720; l <= 720; l++) { let xo = 0; for (let i = 4 * 48000; i < 7 * 48000; i += 3) xo += (Rs[i + l] || 0) * ORIG[i]; if (xo > bx) { bx = xo; bl = l; } }
-      const a5 = weigh(Rs.subarray(bl > 0 ? bl : 0), ORIG.subarray(bl < 0 ? -bl : 0), 4, 25);
+      // (the original's gain read on the lead-in, where the code is silent: the recorded code does not line up with the
+      // fast one sample for sample, so the fit with the code alone cannot tell the two apart here. A loudness ratio, not a
+      // fit: the lead-in is one 440 Hz tone, and a fraction of a millisecond of drift since the 4 s alignment turns a fit)
+      const L0 = Math.round(0.2 * 48000), L1 = Math.round(1.3 * 48000), a5 = { a: rms(Rs.subarray(bl > 0 ? bl : 0), L0, L1) / rms(ORIG.subarray(bl < 0 ? -bl : 0), L0, L1) };
       check(Math.abs(d0) < 1.5 && Math.abs(lo) < 2 && Math.abs(hi) < 2.5 && c > 0.85, 'fast and real time exports of a decoded track sound the same', `loudness ${d0.toFixed(2)} dB, low ${lo.toFixed(2)} dB, high ${hi.toFixed(2)} dB, over time r=${c.toFixed(3)}, ${Math.round((Date.now() - t5) / 1000)} s`);
       check(Math.abs(a5.a - exp(0.5)) / exp(0.5) < 0.2, 'real time: the original at the slider\'s gain', `weight ${a5.a.toFixed(3)} (expected ${exp(0.5).toFixed(3)}, recording offset ${Math.round(off / 48)} ms)`);
     } else check(false, 'real time export of a decoded track');
@@ -466,7 +512,7 @@ const ff = args => execFileSync('ffmpeg', ['-v', 'error', '-y', ...args]);
     const v6 = await got(/\.(mp4|webm)$/, 300000);
     if (v6) {
       const info = JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-show_streams', '-show_format', '-of', 'json', v6]).toString()), vs = info.streams.find(x => x.codec_type === 'video'), as = info.streams.find(x => x.codec_type === 'audio');
-      const V = pcm(v6), a6 = weigh(V, ORIG, 4, 25);
+      const V = pcm(v6), a6 = weigh2(V, ORIG, CODE, 4, 25);
       check(!!vs && !!as && Math.abs(+info.format.duration - dur) < 0.2, 'video export: a picture and a sound, as long as the original', `${vs && vs.width}×${vs && vs.height} ${vs && vs.codec_name}, ${as && as.codec_name}, ${(+info.format.duration).toFixed(2)} s in ${Math.round((Date.now() - t6) / 1000)} s`);
       check(Math.abs(a6.a - exp(0.5)) / exp(0.5) < 0.2 && a6.res > 0.01, 'video export: the sound is the original and the code as heard', `weight ${a6.a.toFixed(3)} (expected ${exp(0.5).toFixed(3)})`);
       await page.evaluate(() => { const p = document.querySelector('.texts-panel'); if (p) p.remove(); });
@@ -496,7 +542,7 @@ const ff = args => execFileSync('ffmpeg', ['-v', 'error', '-y', ...args]);
       const e = (x, from) => { const o = []; for (let i = from; i + 240 <= from + 11 * 48000; i += 240) o.push(rms(x, i, i + 240)); return o; };
       let best = [-1, 0];
       for (let lag = -0.1; lag <= 0.1; lag += 0.005) { const c = corr(e(ORIG, Math.round((dd + 8.5 + lag) * 48000)), e(FV, Math.round(0.5 * 48000))); if (c > best[0]) best = [c, lag]; }
-      const wA = weigh(FA, O, 1, 10), wV = weigh(FV, O, 1, 10);
+      const wA = weigh2(FA, O, CODE && CODE.subarray(o0, o0 + 12 * 48000), 1, 10), wV = weigh(FV, O, 1, 10);
       check(Math.abs(wA.a - exp(0.5)) / exp(0.5) < 0.2 && wA.res > 0.005, 'the fragment\'s audio is the original\'s same 12 seconds mixed with the code', `weight ${wA.a.toFixed(3)} (expected ${exp(0.5).toFixed(3)}), code ${wA.res.toFixed(3)}`);
       check(best[0] > 0.9 && Math.abs(best[1]) <= 0.034, 'the fragment\'s video sound lines up with the original within one video frame', `r ${best[0].toFixed(3)} at ${(best[1] * 1000).toFixed(0)} ms; weight ${wV.a.toFixed(3)}`);
       const info = JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-show_streams', '-of', 'json', fv]).toString()), vs = info.streams.find(x => x.codec_type === 'video');
@@ -516,8 +562,8 @@ const ff = args => execFileSync('ffmpeg', ['-v', 'error', '-y', ...args]);
     await page.click('#tr-export');
     const wC = await got(/\.wav$/, 120000);
     if (wC) {
-      const XC = pcm(wC), dd = s.modelB.downbeat, aC = weigh(XC, ORIG.subarray(Math.round(dd * 48000)), 4, 24);
-      check(Math.abs(aC.a) < 0.08 && aC.res0 > 0.02, 'Open in Compose: its export holds only the code\'s sound, no original (the code\'s own likeness to it under 0.08)', `weight ${aC.a.toFixed(3)}, level ${aC.res0.toFixed(3)}`);
+      const XC = pcm(wC), dd = s.modelB.downbeat, d0 = Math.round(dd * 48000), aC = weigh2(XC, ORIG.subarray(d0), CODE && CODE.subarray(d0), 4, 24);
+      check(!!CODE && Math.abs(aC.a) < 0.08 && aC.res0 > 0.02, 'Open in Compose: its export holds only the code\'s sound, no original (the original\'s weight beside the code under 0.08)', `original ${aC.a.toFixed(3)}, code ${aC.b.toFixed(3)}, level ${aC.res0.toFixed(3)}`);
     } else check(false, 'Open in Compose: the export', dls.slice(nC).map(d => d.suggestedFilename()).join(', '));
     await free();
     page.off('download', onDl);
@@ -526,7 +572,7 @@ const ff = args => execFileSync('ffmpeg', ['-v', 'error', '-y', ...args]);
 
   if (ONLY_B) {
     await page.reload(); await sleep(3000);
-    await page.click('[data-lang="en"]'); await sleep(300);
+    await pickLang(page, 'en'); await sleep(300);
     await page.click('[data-mode="ascolta"]'); await sleep(300);
     await levelB();
     check(!errors.length, 'no page errors', errors.slice(0, 3).join(' | '));
@@ -551,7 +597,7 @@ const ff = args => execFileSync('ffmpeg', ['-v', 'error', '-y', ...args]);
   if (process.argv.includes('--library')) { await browser.close(); library(); console.log(failed ? `${failed} failed` : 'all passed'); process.exit(failed ? 1 : 0); }
   if (ONLY_E) {
     await page.reload(); await sleep(3000);
-    await page.click('[data-lang="en"]'); await sleep(300);
+    await pickLang(page, 'en'); await sleep(300);
     await page.click('[data-mode="ascolta"]'); await sleep(300);
     await exportsB();
     check(!errors.length, 'no page errors', errors.slice(0, 3).join(' | '));
@@ -562,18 +608,18 @@ const ff = args => execFileSync('ffmpeg', ['-v', 'error', '-y', ...args]);
 
   // ---------- 1.1 the tab ----------
   await page.reload(); await sleep(3000);
-  await page.click('[data-lang="en"]'); await sleep(300);
+  await pickLang(page, 'en'); await sleep(300);
   await page.click('[data-mode="ascolta"]'); await sleep(300);
   check((await tabOrder()) === 'Compose,Songs,Decode,Playlists,Radio', 'tab order in English', await tabOrder());
   await page.click('[data-tab="decode"]'); await sleep(400);
   check((await page.innerText('#tab-decode .dc-h')) === 'Track to code', 'page heading "Track to code"');
   check(/decode/.test(await page.innerText('.mode-btn[data-mode="ascolta"] small')), 'the mode subtitle lists the tab');
-  await page.click('[data-lang="it"]'); await sleep(400);
+  await pickLang(page, 'it'); await sleep(400);
   check((await page.innerText('[data-tab="decode"]')).toLowerCase() === 'decodifica' && (await page.innerText('#tab-decode .dc-h')) === 'Da brano a codice', 'Italian: "Decodifica", "Da brano a codice"');
-  await page.click('[data-lang="en"]'); await sleep(300);
+  await pickLang(page, 'en'); await sleep(300);
   await page.reload(); await sleep(3000);
   check(await page.isVisible('#tab-decode'), 'the tab is remembered after a reload');
-  check(!!(await page.$('#tab-decode .g-help')), 'the tab has a "?" to its Guide card');
+  check(!!(await page.$('#tab-decode .sec-help.snav-help')), 'the tab has the help icon to its Guide card');
 
   // ---------- 1.2 files ----------
   let s = await open(F('long.wav'));
@@ -581,7 +627,8 @@ const ff = args => execFileSync('ffmpeg', ['-v', 'error', '-y', ...args]);
   s = await open(F('broken.wav'));
   check(s.status && s.status.kind === 'error' && /cannot be read/.test(s.status.text), 'an unreadable file: the format cannot be read', s.status && s.status.text);
   s = await open(F('silent.mp4'));
-  check(s.status && s.status.kind === 'error' && /no sound/.test(s.status.text), 'a video without sound says so', s.status && s.status.text);
+  // decode-library (A video without sound): it opens and runs in silence for its length, with a note (no error)
+  check(s.title === 'silent' && s.status && s.status.kind === 'note' && /without sound/.test(s.status.text) && Math.abs(s.duration - 5) < 0.6, 'a video without sound opens in silence for its length and says so', s.status && `${s.status.kind}: ${s.status.text}, ${s.duration}`);
   s = await open(F('clip.mp4'));
   check(s.title === 'clip' && s.status && /only its sound/.test(s.status.text) && s.duration > 25, 'an MP4 video: its sound is decoded, a note says the picture is not used', s.status && s.status.text);
   s = await open(F('night-run.mp3'));
@@ -601,7 +648,7 @@ const ff = args => execFileSync('ffmpeg', ['-v', 'error', '-y', ...args]);
   check(compId && !/^decode:/.test(compId) && (await other()) === compId && !(await stNow()).playing, 'opening Decode leaves the song in Compose playing', compId);
 
   // ---------- 5.1, 5.4 Play: the code types in the code column ----------
-  await page.click('#dc-play');
+  await page.click(await page.evaluate(() => (document.querySelector('#dc-play') ? '#dc-play' : '#play')));
   await sleep(1500);
   s = await st();
   check(s.playing && s.startedCode && s.sync, 'Play: the original and the code start together', JSON.stringify(s.sync));
@@ -711,7 +758,7 @@ const ff = args => execFileSync('ffmpeg', ['-v', 'error', '-y', ...args]);
   await page.click('[data-dc-tempo="2"]'); await sleep(2500);
   s = await st();
   check(s.bpm === 124, '2×: back to 124 BPM', `${s.bpm}`);
-  await page.click('#tab-decode .dc-h'); // no focused field
+  await page.click('#tab-decode .dc-strip .dc-fname, #tab-decode .dc-intro .dc-h'); // no focused field
   const f0 = (await st()).file, beat = 60 / 124;
   for (let k = 0; k < 5; k++) { await page.keyboard.press('t'); await sleep(beat * 1000 * 1.0); }
   await sleep(2500);
@@ -721,7 +768,7 @@ const ff = args => execFileSync('ffmpeg', ['-v', 'error', '-y', ...args]);
 
   // ---------- 1.3, 1.4 store, reload, reopen ----------
   await page.selectOption('#dc-comments', 'essential'); await sleep(200);
-  await page.click('#dc-stop'); await sleep(500);
+  await page.click('#stop'); await sleep(500);
   const idb = await page.evaluate(() => new Promise(res => { const o = indexedDB.open('coding-misk-decodes'); o.onsuccess = () => { const r = o.result.transaction('decodes').objectStore('decodes').getAll(); r.onsuccess = () => { const list = r.result; res({ n: list.length, size: JSON.stringify(list).length, typed: list.some(x => Object.values(x).some(v => v instanceof Float32Array || v instanceof ArrayBuffer || v instanceof Blob)) }); }; }; o.onerror = () => res(null); }));
   check(idb && idb.n >= 1 && !idb.typed && idb.size < 400000, 'storage holds the analysis and settings, no audio', JSON.stringify(idb));
   await page.reload(); await sleep(3000);
@@ -751,14 +798,14 @@ const ff = args => execFileSync('ffmpeg', ['-v', 'error', '-y', ...args]);
 
   // ---------- pictures and 400 px ----------
   s = await open(F('Some Band - Night Run.wav'));
-  await page.click('#dc-play'); await sleep(7000);
+  await page.click(await page.evaluate(() => (document.querySelector('#dc-play') ? '#dc-play' : '#play'))); await sleep(7000);
   if (shots) fs.mkdirSync(shots, { recursive: true });
   const pic = async name => { if (shots) await page.screenshot({ path: path.join(shots, `${name}.png`), fullPage: false }); };
   await page.evaluate(() => window.scrollTo(0, 0));
   await pic('fase1-neon');
-  await page.click('[data-uitheme="hw"]').catch(() => {}); await sleep(1500); await pic('fase1-hardware');
-  await page.click('[data-uitheme="light"]').catch(() => {}); await sleep(1500); await pic('fase1-light');
-  await page.click('[data-uitheme="neon"]').catch(() => {}); await sleep(500);
+  await pickUi(page, 'hw').catch(() => {}); await sleep(1500); await pic('fase1-hardware');
+  await pickUi(page, 'light').catch(() => {}); await sleep(1500); await pic('fase1-light');
+  await pickUi(page, 'neon').catch(() => {}); await sleep(500);
   await page.setViewportSize({ width: 400, height: 900 }); await sleep(1200);
   const sw = await page.evaluate(() => document.documentElement.scrollWidth);
   check(sw <= 402, '400 px: the page does not scroll sideways', `${sw}px`);
@@ -782,14 +829,14 @@ const ff = args => execFileSync('ffmpeg', ['-v', 'error', '-y', ...args]);
   // ---------- 4.4 two minutes with the code muted ----------
   if (LONG) {
     await page.evaluate(() => { const el = document.querySelector('#dc-slider'); el.value = 0; el.dispatchEvent(new Event('input', { bubbles: true })); globalThis.__lt = []; new PerformanceObserver(l => { for (const e of l.getEntries()) globalThis.__lt.push(e.duration); }).observe({ type: 'longtask', buffered: false }); globalThis.__drift = []; const ctx = globalThis.getAudioContext(); let t0 = performance.now(), a0 = ctx.currentTime; globalThis.__iv = setInterval(() => { const dt = (performance.now() - t0) / 1000, da = ctx.currentTime - a0; globalThis.__drift.push(dt - da); }, 1000); });
-    await open(F('twice.wav')); await page.click('#dc-play'); await sleep(1500);
+    await open(F('twice.wav')); await page.click(await page.evaluate(() => (document.querySelector('#dc-play') ? '#dc-play' : '#play'))); await sleep(1500);
     await sleep(118000);
     let litMax = 0; for (let i = 0; i < 20; i++) { litMax = Math.max(litMax, await page.evaluate(() => document.querySelectorAll("#edhost .cm-content [style*=\"outline\"]").length)); await sleep(100); }
     const r = await page.evaluate(() => ({ long: globalThis.__lt.filter(d => d > 50).length, max: Math.max(0, ...globalThis.__lt), drift: globalThis.__drift.length ? globalThis.__drift[globalThis.__drift.length - 1] : 0, lines: (document.querySelector('#edhost .cm-content').innerText.match(/^\s*_?\$:/gm) || []).length }));
     r.lit = litMax;
     check(r.max < 200 && Math.abs(r.drift) < 0.25 && r.lit > 0, 'two minutes with the code muted: no long task over 200 ms, the audio clock keeps time (no underrun drift), notes lit', JSON.stringify(r));
   }
-  await page.click('#dc-stop').catch(() => {});
+  await page.click('#stop').catch(() => {});
   check(!errors.length, 'no page errors', errors.slice(0, 3).join(' | '));
   await browser.close();
   library();

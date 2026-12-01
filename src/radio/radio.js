@@ -3,11 +3,13 @@
 // the player plays a "window" song (the song on air and the next one, see windowSong), and the radio
 // moves the window when a song ends. The player (main.js) owns the editor and the scheduler; the radio
 // only builds playables and tells it when to start, swap or stop.
+import { phSlot } from '../player/play-here.js';
 import { createSession, OPTION_DEFAULTS, leadEntry, stylesNear, DIRECTOR_VERSION } from '../endless/director.js';
 import { TRANSITION_KINDS, HARMONY_MODES } from '../endless/artist.js';
 import { overlapOf, extraOf } from '../endless/transitions.js';
-import { steerSong, sayAir, applyBar, whyNot, COMMANDS, VARY_TYPES, varyTracks, songCurves, densityMax, extendIndex, extendSeconds, INSTRUMENTS, RECOMMENDED, TRACK_CAP, RISER_BARS, RISER_SOUNDS, instrumentOf, lockedIds, moreWarning, partHas, fitsAir, unfitReason, patternPart, TREATMENTS, KEY_MOVES, keyTo, SESSION_KINDS, biasSong } from '../endless/steering.js';
+import { steerSong, sayAir, applyBar, whyNot, COMMANDS, VARY_TYPES, varyTracks, songCurves, densityMax, extendIndex, extendSeconds, INSTRUMENTS, RECOMMENDED, TRACK_CAP, countsToCap, RISER_BARS, RISER_SOUNDS, instrumentOf, lockedIds, moreWarning, partHas, fitsAir, unfitReason, patternPart, TREATMENTS, KEY_MOVES, keyTo, SESSION_KINDS, biasSong } from '../endless/steering.js';
 import { stateAt } from '../song/build.js';
+import { MOVE_DEVICES, liveKnobs, liveMap, knobOf, isMove, moveKey, movesOf, sweepOffsetAt, knobMovesToPaths } from '../song/movement.js';
 import { windowSong } from '../endless/join.js';
 import { combosRecord } from '../voices/combos.js';
 import { withMine, withCombos, sessionItems, recipeOptionsAt, howOf, GROWTH_ON_AIR, growsOnAir, waypointsOnAir, airChooserOf, holdsGrown, extraStylesOf } from '../endless/items.js';
@@ -15,6 +17,7 @@ import { steerOnAir, airBoundaries, airOffset, directorView, AIR_CHOOSER, choose
 import { PROFILE_CHOICES, RADIO_CHOICES, RADIO_PROFILES, CUSTOM_DEFAULT, customControls, profileOptions, savedSongProfile } from '../endless/profile.js';
 import { growOnAir, airControls, leadOnAir, shapeSearchSetting, searchOf, playedOf } from '../endless/growth.js';
 import { resolveProfile, CONTROLS, displayOf, withDisplay } from '../live/profiles.js';
+import { configFromControls } from '../live/song-config.js';
 import { COMMENT_PRESETS } from '../song/comments.js';
 import { FUNCTION_PRESETS, FUNCTION_OPTIONS } from '../song/writer.js';
 import { OPENINGS, PACES, DEVELOPMENTS, SHAPES_VERSION } from '../song/shapes.js';
@@ -32,9 +35,11 @@ import { makeArtist, randomStyles, randomGenre, randomKnob, randomMix, KNOBS } f
 import { freshSeed } from '../endless/random.js';
 import { compilationOptions, segmentAt, PRESETS, SETUP_DEFAULT } from '../endless/compilation.js';
 import { SENSIBLE } from '../endless/artist-maker.js';
-import { DICE, INVENT, GEAR, LOCK, LOCK_OPEN, LOCK_HALF, VARY, SWAP, CHEVRON, SLIDERS, ROWS, CARDS, LISTEN, STOP, POWER, COMPOSE, SAVE, REVERT } from '../icons.js';
+import { DICE, INVENT, GEAR, LOCK, LOCK_OPEN, LOCK_HALF, VARY, SWAP, CHEVRON, SLIDERS, ROWS, CARDS, CROSS, LISTEN, STOP, POWER, COMPOSE, SAVE, REVERT, KNOB_LIVE } from '../icons.js';
+import { iconLabel, PLAY, PAUSE, NEXT, EXPORT, RECORD, REPLAY } from '../icons.js'; // controls-polish (P1)
 import { previewOf, savedFromGenerated } from '../library/patterns.js';
-import { rollCard, soundOf, cardSeed, cardGroups, CARD_TYPES, newHistory, addEntry, entryOf, nextNumber, undoTarget, newCardPattern, libraryFor } from './track-card.js';
+import { setGraphArg } from '../widgets/device-graphs.js';
+import { rollCard, soundOf, cardSeed, cardGroups, CARD_TYPES, newHistory, addEntry, entryOf, nextNumber, undoTarget, newCardPattern, libraryFor, moveRowHtml, cardKnobs, knobText } from './track-card.js';
 import { PROGS } from '../music.js';
 import { paintPreview } from '../library/patterns-tab.js';
 import { savedView, cleanView, daysAgo, SAVED_GROUP } from './saved-view.js';
@@ -50,6 +55,10 @@ import { hasLength } from '../endless/song-options.js';
 import { createLoadMonitor } from './load-monitor.js';
 import { createAskRow } from '../ai/console-row.js';
 import { ENTRIES as ASK_ENTRIES } from '../ai/commands.js';
+import { createNav, VIEWS_KEY, normalizeViews, viewToOpen } from '../layout/nav.js';
+import { viewPanels, defaultPlacement, SECTION_VIEWS } from '../layout/panels.js';
+import { MORE, NAV_SWITCH, NAV_ALL, RADIO_ICONS, HELP_Q } from '../icons.js';
+import { foldGroup } from '../layout/fold-group.js';
 
 const HISTORY = 50;
 const barsOf = song => song.sections.reduce((a, s) => a + s.bars, 0);
@@ -68,7 +77,7 @@ export function usableRecipes(list) {
 // keepArtist(artist): saves a random artist among the listener's, returns its id (#50)
 // invent(seed, { genre, base }): a new invented style (invented-styles); keepStyle(recipe): saves it among the user's, → id
 // userPatterns(): the user's saved patterns as the director reads them (pattern-library): they join a song where they fit
-export function createRadio({ root, t, tx, esc, store, options, recipes, player, toast, getLang, artists = () => [], face = () => '', keepArtist = () => null, invent = null, keepStyle = null, userPatterns = () => [], onPatternUsed = () => {}, reloadSamples = async () => {}, voiceFiles = () => ({}), mine = () => null, onTyped = () => {}, onSampleMade = () => {}, typedSaved = () => true, saveTyped = () => {}, openSettings = () => {}, savePattern = null }) {
+export function createRadio({ liveBus = null, root, t, tx, esc, store, options, recipes, player, toast, getLang, artists = () => [], face = () => '', keepArtist = () => null, invent = null, keepStyle = null, userPatterns = () => [], onPatternUsed = () => {}, reloadSamples = async () => {}, voiceFiles = () => ({}), mine = () => null, onTyped = () => {}, onSampleMade = () => {}, typedSaved = () => true, saveTyped = () => {}, openSettings = () => {}, savePattern = null, placement = null }) {
   const ids = recipes.map(r => r.id);
   // the options of how the next songs are made (new-song-panel D1): read, migrated and saved by the shared store under
   // coding-misk-radio, as before; the New song panel of Compose keeps its own values in a second instance
@@ -263,6 +272,17 @@ export function createRadio({ root, t, tx, esc, store, options, recipes, player,
   // the song to save or open in Compose: a grown song as the director wrote it (steered), with the profile it played
   // with, so Compose grows it with its own controls (D1)
   const songOut = item => (item && item.song && item.song.onAir ? { ...(item.plain || item.song), profile: item.song.onAir.profile } : item && item.song);
+  // a song of a saved session opened in Compose (playlist-open-in-compose D2): songOut, the onAir mark left out, and the
+  // controls a Custom profile (or a song 0 from Compose) had on air as the song's own configuration (owner decision 5)
+  // (merged with the knob moves, #95: wrap the result in knobMovesToPaths as the Radio's own Open in Compose does)
+  function composeCopy(item) {
+    const out = songOut(item); if (!out) return null;
+    const sg = clone(knobMovesToPaths(out));
+    delete sg.onAir;
+    const g = item.grown || {}, cu = g.custom || item.custom, cfg = configFromControls(g.controls || (cu ? customControls(cu) : null));
+    if (cfg) sg.config = cfg;
+    return sg;
+  }
   // the window and its songs, each with its own controls (radio-profiles D7, D8): the song on air in its profile's view,
   // the next one shown (Classic, as before) or hidden (a grown song) as the incoming option says
   // over: { item, song } the window with that song on that item, without changing it (a typed line tried first, #82)
@@ -362,8 +382,10 @@ export function createRadio({ root, t, tx, esc, store, options, recipes, player,
   // a song from Compose or a song card goes on in the radio, in the styles closest to it
   // the songs of a session as heard (#38), rebuilt without playing: song 0, then each song with its steering
   // until(out): optional, stops early once true (the radio export by length, #8)
-  function rebuild(recipe, count, until = null) {
-    const out = sessionItems(recipes, recipe, count, until);
+  // plain: a grown song also gives the song as the director wrote it (`plain`, Open in Compose from a playlist,
+  // playlist-open-in-compose D2); left out of what Freeze stores. only: grow only that song (the one to open)
+  function rebuild(recipe, count, until = null, { plain = false, only = null } = {}) {
+    const out = sessionItems(recipes, recipe, count, until, only === null ? {} : { only });
     // a grown song is marked as grown, with what its controls need (Freeze, radio-profiles D11): never grown again
     const grownOf = (x, i) => {
       const a = x.song && x.song.onAir; if (!a) return null;
@@ -373,7 +395,7 @@ export function createRadio({ root, t, tx, esc, store, options, recipes, player,
     };
     // (a song in blocks of a Custom session keeps the Custom controls its code was shown with)
     const customOf = (x, i) => (x.entry && x.entry.lead ? null : recipeOptionsAt(recipe, i).custom || null);
-    return out.map((x, i) => { const g = grownOf(x, i), c = g ? null : customOf(x, i); return { song: x.song, transition: x.entry.transition || null, artist: x.entry.artist ? x.entry.artist.name : '', ...(g ? { grown: g } : {}), ...(c ? { custom: clone(c) } : {}) }; });
+    return out.map((x, i) => { const g = grownOf(x, i), c = g ? null : customOf(x, i); return { song: x.song, transition: x.entry.transition || null, artist: x.entry.artist ? x.entry.artist.name : '', ...(g ? { grown: g } : {}), ...(c ? { custom: clone(c) } : {}), ...(plain && g && x.plain ? { plain: x.plain } : {}) }; });
   }
   // the songs of rebuilt items as the radio plays them (radio-profiles D12, the exports): the profile, the controls and
   // whether a song not on air is shown, as windowPlayable gives them
@@ -592,7 +614,7 @@ export function createRadio({ root, t, tx, esc, store, options, recipes, player,
     if (!b) return;
     const on = !!(S && S.skipping);
     b.disabled = on || !S || S.paused !== undefined;
-    b.textContent = `⏭ ${t(on ? 'radioSkipping' : 'radioSkip')}`;
+    b.innerHTML = iconLabel(NEXT, t(on ? 'radioSkipping' : 'radioSkip'));
     if (on) b.setAttribute('aria-busy', 'true'); else b.removeAttribute('aria-busy');
   }
   // ---------- recording (#30) ----------
@@ -706,7 +728,7 @@ export function createRadio({ root, t, tx, esc, store, options, recipes, player,
     if (c.kind === 'extend') { cmd.ins = extendIndex(item.plan, Math.ceil((at - off) / item.plan.phrase) >> 1); cmd.s = Math.round(extendSeconds(item.plan)); }
     // a later command of the same kind on the same track (or curve part) replaces a pending one
     // (two Vary or two Swap of the same part for the same boundary count as one)
-    const same = x => x.at > rel && x.kind === cmd.kind && (x.track || '') === (cmd.track || '') && (x.curve || '') === (cmd.curve || '') && (x.d ?? -1) === (cmd.d ?? -1) && (['volume', 'curve', 'curve-reset', 'instrument', 'voice'].includes(x.kind) || (['vary', 'swap'].includes(x.kind) && x.type === cmd.type && (x.target || '') === (cmd.target || '') && (x.at0 ?? x.at) === (cmd.at0 ?? cmd.at)));
+    const same = x => x.at > rel && x.kind === cmd.kind && (x.track || '') === (cmd.track || '') && (x.curve || '') === (cmd.curve || '') && (x.d ?? -1) === (cmd.d ?? -1) && (['volume', 'curve', 'curve-reset', 'instrument', 'voice'].includes(x.kind) || (x.kind === 'knob' && x.dev === cmd.dev) || (['vary', 'swap'].includes(x.kind) && x.type === cmd.type && (x.target || '') === (cmd.target || '') && (x.at0 ?? x.at) === (cmd.at0 ?? cmd.at)));
     item.commands = item.commands.filter(x => !same(x));
     item.commands.push(cmd);
     S.recipe.steering = [...(S.recipe.steering || []).filter(x => !(x.song === item.n && same(x))), { song: item.n, ...cmd }];
@@ -850,7 +872,7 @@ export function createRadio({ root, t, tx, esc, store, options, recipes, player,
   function playingAt(item, at) {
     const air = airSteer(item) && item.g0, song = air ? item.plain || item.base.song : item.song, bar = Math.min(barsOf(song) - 1, at - (air ? airOffset(item.g0) : 0));
     if (!playMemo || playMemo.song !== song || playMemo.bar !== bar) playMemo = { song, bar, on: stateAt(song, bar).song.tracks.filter(x => !x.mute && x.clips.some(c => c.start <= bar && c.start + c.bars > bar)) };
-    return playMemo.on.filter(x => !['voice', 'spoken', 'riser'].includes(x.type));
+    return playMemo.on.filter(countsToCap);
   }
   // why a press cannot join its batch (D3: the rules of "+" and "−" on the song with the pending changes), or null
   function pendWhy(item, b, kind, part) {
@@ -860,8 +882,16 @@ export function createRadio({ root, t, tx, esc, store, options, recipes, player,
     // (the reasons on the song as it is are on the button already, disabled with its tooltip: here the counts with the
     // pending changes, on the batch's bar)
     const air = airSteer(item) && item.g0, songNow = air ? item.plain || item.base.song : item.song;
-    const on = playingAt(item, b.at), total = on.length + INSTRUMENTS.reduce((a, p) => a + netUpTo(item, b.at, p), 0);
-    if (kind === 'more') return !songNow.tracks.some(x => instrumentOf(x) === part) && !partHas(item.plan.R, part) ? 'no-type' : total + 1 > TRACK_CAP ? 'cap' : null;
+    const on = playingAt(item, b.at), pend = INSTRUMENTS.reduce((a, p) => a + netUpTo(item, b.at, p), 0), total = on.length + pend;
+    // (the cap counts the director's tracks that already play on the bar before the boundary: a track the director
+    // only brings in on the boundary itself is not sure to come, since the steering directs that phrase again with the
+    // listener's tracks in it and a full song takes no new track of its own; counted, it took a "+" and the batch
+    // entered one short of 12. When it does come, the director's cap at every bar takes one of its own out)
+    if (kind === 'more') {
+      if (!songNow.tracks.some(x => instrumentOf(x) === part) && !partHas(item.plan.R, part)) return 'no-type';
+      const before = new Set(playingAt(item, b.at - 1).map(x => x.id)), kept = on.filter(x => before.has(x.id)).length;
+      return kept + pend + 1 > TRACK_CAP ? 'cap' : null;
+    }
     const mine = on.filter(x => instrumentOf(x) === part).length + net;
     return mine <= 0 ? 'not-playing' : total <= 1 ? 'last-track' : null;
   }
@@ -1496,7 +1526,11 @@ export function createRadio({ root, t, tx, esc, store, options, recipes, player,
   // the riser row (D11): what the next press places, remembered while the page is open
   const riserForm = { bars: 'auto', dir: 'up', sound: 'noise' };
   const keyLabel = k => ({ ArrowUp: '↑', ArrowDown: '↓', V: 'Shift+V' }[k] || k.toUpperCase());
-  let steerKey = '', steerUseKey = '', dragging = null, pendingSession = null;
+  // the key written on a console button (theme-alu D12, every theme; hidden on phones and touch screens by CSS) and
+  // the key declared to screen readers
+  const keyCap = k => ({ ArrowUp: '↑', ArrowDown: '↓', V: '⇧V' }[k] || k.toUpperCase());
+  const keyAria = k => ({ V: 'Shift+V', '+': 'Plus', '-': 'Minus' }[k] || k);
+  let steerKey = '', steerUseKey = '', dragging = null, pendingSession = null, knobHeld = 0;
   // the part Vary and Swap act on (radio-variation D5): the lead by default, remembered while the page is open
   let varyPart = 'lead';
   // the track Vary and Swap act on (radio-arrangement D7): Auto, or one playing track of the part by id; back to Auto
@@ -1513,7 +1547,14 @@ export function createRadio({ root, t, tx, esc, store, options, recipes, player,
   // the track whose card is open (D1), on the song cardSong of the session; the history of a track's sounds (D5) and the
   // card's pattern (D7) per session, song and track ("<seed>:<song>:<track>"), for the page's life; the card's locks per
   // track type, in this browser (D3)
-  let cardOpen = null, cardSong = '';
+  // (several cards can be open at once, mixer-views D2: cardsOpen in no order, the Mixer places them; cardLast is the
+  // one opened last, for the I key)
+  let cardsOpen = [], cardLast = null, cardSong = '';
+  // the context of the console's last rebuild, from which the Mixer alone is drawn again, and its key (mixer-views D6)
+  let mixCtx = null, steerMixKey = '';
+  // the Mixer's view (mixer-views D1): a strip of vertical faders or rows, remembered in this browser
+  let mixView = 'strip';
+  try { mixView = store.get('coding-misk-radio-mixer-view', 'strip') === 'rows' ? 'rows' : 'strip'; } catch (e) {}
   const cardHist = new Map(), cardPat = new Map(), cardLib = {};
   let cardLocks = {};
   try { const v = store.get('coding-misk-radio-card-locks', {}); cardLocks = v && typeof v === 'object' ? v : {}; } catch (e) {}
@@ -1535,6 +1576,12 @@ export function createRadio({ root, t, tx, esc, store, options, recipes, player,
     const tr = stateAt(song, bar).song.tracks.find(x => x.id === id) || item.song.tracks.find(x => x.id === id);
     const d = item.plan.plan[Math.min(item.plan.plan.length - 1, Math.floor(bar / (2 * item.plan.phrase)))] || {};
     return { song, bar, tr, energy: d.target ?? 0.5, opts: item.opts || (item.base && item.base.opts) || {} };
+  }
+  // the track as it plays on the next bar, where a knob acts (sound-modulation D16; a grown song: its director's song)
+  function knobTrack(item, id) {
+    const air = airSteer(item) && item.g0, off = air ? airOffset(item.g0) : 0, song = air ? item.plain || item.base.song : item.song;
+    const bar = Math.max(0, Math.min(barsOf(song) - 1, applyBar('knob', relNow() - off, item.plan)));
+    return stateAt(song, bar).song.tracks.find(x => x.id === id) || null;
   }
   const cardSend = (id, e) => pendCard(`cs.${id}`, { kind: 'sound', track: id, n: e.n, set: clone(e.set), rack: clone(e.rack) });
   // «New sound» (D3): the dice on the track's sound at the boundary, as the last sound sent left it
@@ -1585,10 +1632,18 @@ export function createRadio({ root, t, tx, esc, store, options, recipes, player,
   // the card's pattern or a saved one in place of the track's from the next phrase (D7)
   const cardUse = (id, it) => pendCard(`cp.${id}`, { kind: 'pattern', mode: 'replace', target: id, item: clone(it) });
   // what the open card shows, for the console's render key
-  const cardView = item => { const k = cardKey(item, cardOpen), h = cardHist.get(k), p = cardPat.get(k); return [h ? h.rolls.map(r => r.n).join('.') : '', p ? `${p.n}${p.saved ? 's' : ''}` : '', JSON.stringify(cardLocks)].join('/'); };
-  // the card under a Mixer row (D1): the Sound row (D2, D3, D5) and, but for a texture, the Pattern row (D7); the
-  // Movement row comes with the live knobs (D6)
-  function cardHtml(x, item, whyOf, songNow) {
+  const cardView = item => [...cardsOpen].sort().map(id => { const k = cardKey(item, id), h = cardHist.get(k), p = cardPat.get(k); return [id, h ? h.rolls.map(r => r.n).join('.') : '', p ? `${p.n}${p.saved ? 's' : ''}` : ''].join('/'); }).join(';') + (cardsOpen.length ? `/${JSON.stringify(cardLocks)}` : '');
+  // a knob in the queue: "Pad · Pompa · Profondità: 80%"
+  const knobLabel = (c, item) => {
+    const [device, target] = String(c.dev || '').split('|'), spec = MOVE_DEVICES[device], arg = spec ? spec.knob : '';
+    const k = { arg, value: Number(c.value) || 0 };
+    return t('knobCmd', { track: trackName(item, c.track), name: spec ? `${tx(spec.label)} · ${t(device === 'path' ? 'arg_pathAmount' : `arg_${arg}`)}` : String(c.dev || ''), v: knobText(k, target) });
+  };
+  // the card under a Mixer row (D1): the Sound row (D2, D3, D5), the Movement row with the knobs of the track's
+  // movement devices (D6, sound-modulation D16) and, but for a texture, the Pattern row (D7)
+  function cardHtml(x, item, whyOf, songNow, ch = 0) {
+    // (in the strip a card says its channel and can be closed from its header, mixer-views D3)
+    const nm0 = x.name || x.id, head = ch ? `<div class="tc-head"><span class="tc-ch">CH ${ch}</span><b class="tc-nm">${esc(nm0)}</b><button class="btn small icon tc-x" data-card-close="${esc(x.id)}" title="${esc(t('cardClose', { track: nm0 }))}" aria-label="${esc(t('cardClose', { track: nm0 }))}">${CROSS}</button></div>` : '';
     const id = x.id, k = cardKey(item, id), h = cardHist.get(k), st = cardState(item, id), groups = cardGroups(x.type), locks = new Set(cardLocks[x.type] || []);
     const paused = S.paused !== undefined, why = paused ? 'paused' : whyOf({ kind: 'sound', track: id });
     const off = why ? ` disabled data-why="${why}" title="${esc(t(`steerWhy:${why}`, { type: instName(instrumentOf(x)) }))}"` : '';
@@ -1599,7 +1654,10 @@ export function createRadio({ root, t, tx, esc, store, options, recipes, player,
       <div class="tc-acts"><button class="btn small primary tc-roll" data-card-roll="${esc(id)}"${off || ` title="${esc(t('cardNewSoundTip'))}"`}>${DICE}<span>${esc(t('diceRoll'))}</span></button>${chips ? `<span class="chips tc-chips" role="group" aria-label="${esc(t('diceHistory'))}">${chips}</span>` : ''}<button class="btn small tc-undo" data-card-undo="${esc(id)}" title="${esc(t('cardUndoTip'))}"${undoOff || paused ? ' disabled' : ''}>${REVERT}<span>${esc(t('cardUndo'))}</span></button></div>
       ${groups.length ? `<div class="tc-locks"><span class="lbl" title="${esc(t('cardLockTip'))}">${LOCK}<span>${esc(t('diceKeep'))}</span></span><span class="chips">${lockChips}</span></div>` : ''}
       <p class="muted small tc-help">${esc(t('cardSoundHelp'))}</p></div>`;
-    if (x.type === 'texture') return `<div class="track-card" id="tc-${esc(id)}" data-card-track="${esc(id)}" role="region" aria-label="${esc(t('cardAria', { track: x.name || id }))}">${soundRow}</div>`;
+    // the Movement row (sound-modulation D16): the knobs of the track's movement devices on the next bar
+    const kt = knobTrack(item, id), kn = kt ? cardKnobs(kt) : [];
+    const moveRow = kn.length ? moveRowHtml(kt, { t, tx, esc, mark: KNOB_LIVE, graph: { offset: item.start || 0, bars: item.bars || null, bpm: ((item.song && item.song.sections && item.song.sections[0]) || {}).bpm || 120 }, why: paused ? 'paused' : whyOf({ kind: 'knob', track: id, dev: kn[0].dev, value: kn[0].value }) }) : '';
+    if (x.type === 'texture') return `<div class="track-card" id="tc-${esc(id)}" data-card-track="${esc(id)}" role="region" aria-label="${esc(t('cardAria', { track: x.name || id }))}">${head}${soundRow}</div>`;
     const cand = cardPat.get(k), pvOn = player.preview ? player.preview.on : null, lib = libraryFor(x, userPatterns(), item.plan, songNow);
     const useWhy = paused ? 'paused' : whyOf({ kind: 'pattern', mode: 'replace', target: id, item: cand ? cand.item : (lib[0] || { type: x.type, pattern: {}, context: {} }) });
     const whyTip = w => (w ? ` disabled data-why="${w}" title="${esc(t(`steerWhy:${w}`, { type: instName(instrumentOf(x)) }))}"` : '');
@@ -1610,33 +1668,39 @@ export function createRadio({ root, t, tx, esc, store, options, recipes, player,
     const patRow = `<div class="tc-row" role="group" aria-label="${esc(t('cardPattern'))}"><span class="lbl tc-lbl">${esc(t('cardPattern'))}</span>
       <div class="tc-acts"><button class="btn small primary" data-card-newpat="${esc(id)}" title="${esc(t('cardNewPatternTip'))}"${paused ? ' disabled' : ''}>${COMPOSE}<span>${esc(t('cardNewPattern'))}</span></button>${candHtml}</div>${libHtml}
       <p class="muted small tc-help">${esc(t('cardPatternHelp'))}</p></div>`;
-    return `<div class="track-card" id="tc-${esc(id)}" data-card-track="${esc(id)}" role="region" aria-label="${esc(t('cardAria', { track: x.name || id }))}">${soundRow}${patRow}</div>`;
+    return `<div class="track-card" id="tc-${esc(id)}" data-card-track="${esc(id)}" role="region" aria-label="${esc(t('cardAria', { track: x.name || id }))}">${head}${soundRow}${moveRow}${patRow}</div>`;
   }
   // the card pattern's drawing (the saved patterns' preview drawing)
   function cardPaintPv(box) {
-    const cv = box.querySelector('canvas[data-card-pv]'), item = S && S.stream[S.onAir];
-    if (!cv || !item) return;
-    const c = cardPat.get(cardKey(item, cv.dataset.cardPv));
-    if (!c) return;
-    try { const x = c.item.context || {}; paintPreview(cv, previewOf(c.item.type, c.item.pattern, { chords: x.chords || undefined, meter: x.meter || '4/4', mode: x.mode || 'minor' }), root); } catch (e) {}
+    const item = S && S.stream[S.onAir];
+    if (!item) return;
+    box.querySelectorAll('canvas[data-card-pv]').forEach(cv => {
+      const c = cardPat.get(cardKey(item, cv.dataset.cardPv));
+      if (!c) return;
+      try { const x = c.item.context || {}; paintPreview(cv, previewOf(c.item.type, c.item.pattern, { chords: x.chords || undefined, meter: x.meter || '4/4', mode: x.mode || 'minor' }), root); } catch (e) {}
+    });
   }
   // I (console-track-card D8): «New sound» in the open card; with none open, the card of the lead track playing
   function cardKeyI() {
     const item = S && S.stream[S.onAir];
     if (!item || !item.plan) return;
-    if (cardOpen) { const b = root.querySelector(`#radio-steer [data-card-roll="${CSS.escape(cardOpen)}"]`); if (b && !b.disabled) b.click(); return; }
+    // (the card that holds the focus, else the one opened last, mixer-views D2)
+    const fc = document.activeElement && document.activeElement.closest && document.activeElement.closest('#radio-steer .track-card');
+    const cur = fc && cardsOpen.includes(fc.dataset.cardTrack) ? fc.dataset.cardTrack : cardsOpen.includes(cardLast) ? cardLast : cardsOpen[cardsOpen.length - 1];
+    if (cur) { const b = root.querySelector(`#radio-steer [data-card-roll="${CSS.escape(cur)}"]`); if (b && !b.disabled) b.click(); return; }
     const lk = lockedIds(item.plan), rel = relNow(), on = stateAt(item.song, rel).song.tracks.filter(x => !x.mute && !lk.includes(x.id) && x.clips.some(c => c.start <= rel && c.start + c.bars > rel));
     const lead = ['hook', 'arp', 'guitar', 'pad', 'bass'].map(ty => on.find(x => x.type === ty)).find(Boolean);
     if (!lead) return;
-    cardOpen = lead.id;
-    renderSteer(true);
+    cardOpen(lead.id);
     const f = root.querySelector(`#radio-steer [data-card="${CSS.escape(lead.id)}"]`);
     if (f) f.focus();
   }
   // the chips' state drawn again with the console's quarter-second tick: lit on air, dashed waiting
   function paintCard(item) {
-    const el = root.querySelector('#radio-steer .track-card');
-    if (!el || !item || !item.plan) return;
+    if (!item || !item.plan) return;
+    root.querySelectorAll('#radio-steer .track-card').forEach(el => paintOneCard(item, el));
+  }
+  function paintOneCard(item, el) {
     const st = cardState(item, el.dataset.cardTrack);
     el.querySelectorAll('[data-card-chip]').forEach(b => {
       const n = +b.dataset.cardChip, on = n === st.cur && st.wait !== n, wait = n === st.wait;
@@ -1685,7 +1749,7 @@ export function createRadio({ root, t, tx, esc, store, options, recipes, player,
     const h = item && item.plan && (item.plan.harmony || []).find(x => x.from === c.at && x.key);
     return t('steerQ:key', { to: t(`harmKey:${c.to}`), key: h ? h.key : '' });
   };
-  const cmdLabel = (c, item) => c.kind === 'sound' ? cardWhat(item, c) : c.kind === 'say-live' ? t('svCmdSay', { text: c.text }) : c.kind === 'voice' || c.kind === 'voice-sound' ? t('svCmdVoice', { what: [c.voice && c.voice.preset ? t(`vinstPreset:${c.voice.preset}`) : '', c.sound && c.sound.style ? t(`voiceStyle:${c.sound.style}`) : ''].filter(Boolean).join(', ') || t('vinstLbl') }) : c.kind === 'voicing' || (['progression', 'key'].includes(c.kind) && ((c.chords && c.chords !== 'auto') || (c.to && c.to !== 'auto'))) ? harmLabel(c, item) : ['more', 'less', 'lock-part', 'unlock-part', 'riser', 'pattern'].includes(c.kind) ? arrLabel(c, item) : ['vary', 'swap'].includes(c.kind) && c.target ? varyLabel(c, item) : c.kind === 'extend' ? t('steer:extend', { s: c.s ? `+${c.s} s` : '' }) : ['add', 'remove', 'vary', 'swap'].includes(c.kind) ? t(`steer:${c.kind}`, { type: t(`steerType:${c.type || 'lead'}`) }) : c.kind === 'curve' && c.curve ? t('curveCmd', { curve: t('curve:' + c.curve), n: c.d + 1, v: c.curve === 'density' ? c.value : Math.round(c.value * 100) }) : c.kind === 'curve-reset' ? t('curveResetCmd', { curve: t('curve:' + c.curve) }) : c.kind === 'curve' ? t('steerCurveCmd', { n: c.d + 1, v: Math.round(c.value * 100) }) : ['volume', 'mute', 'unmute', 'lock', 'unlock'].includes(c.kind) || (c.kind === 'instrument' && c.track) ? t(`steer:${c.kind}`, { track: (item && (item.song.tracks.find(x => x.id === c.track) || {}).name) || c.track, v: Math.round((c.value || 0) * 100) }) : t(`steer:${c.kind}`);
+  const cmdLabel = (c, item) => c.kind === 'sound' ? cardWhat(item, c) : c.kind === 'knob' ? knobLabel(c, item) : c.kind === 'say-live' ? t('svCmdSay', { text: c.text }) : c.kind === 'voice' || c.kind === 'voice-sound' ? t('svCmdVoice', { what: [c.voice && c.voice.preset ? t(`vinstPreset:${c.voice.preset}`) : '', c.sound && c.sound.style ? t(`voiceStyle:${c.sound.style}`) : ''].filter(Boolean).join(', ') || t('vinstLbl') }) : c.kind === 'voicing' || (['progression', 'key'].includes(c.kind) && ((c.chords && c.chords !== 'auto') || (c.to && c.to !== 'auto'))) ? harmLabel(c, item) : ['more', 'less', 'lock-part', 'unlock-part', 'riser', 'pattern'].includes(c.kind) ? arrLabel(c, item) : ['vary', 'swap'].includes(c.kind) && c.target ? varyLabel(c, item) : c.kind === 'extend' ? t('steer:extend', { s: c.s ? `+${c.s} s` : '' }) : ['add', 'remove', 'vary', 'swap'].includes(c.kind) ? t(`steer:${c.kind}`, { type: t(`steerType:${c.type || 'lead'}`) }) : c.kind === 'curve' && c.curve ? t('curveCmd', { curve: t('curve:' + c.curve), n: c.d + 1, v: c.curve === 'density' ? c.value : Math.round(c.value * 100) }) : c.kind === 'curve-reset' ? t('curveResetCmd', { curve: t('curve:' + c.curve) }) : c.kind === 'curve' ? t('steerCurveCmd', { n: c.d + 1, v: Math.round(c.value * 100) }) : ['volume', 'mute', 'unmute', 'lock', 'unlock'].includes(c.kind) || (c.kind === 'instrument' && c.track) ? t(`steer:${c.kind}`, { track: (item && (item.song.tracks.find(x => x.id === c.track) || {}).name) || c.track, v: Math.round((c.value || 0) * 100) }) : t(`steer:${c.kind}`);
   // ---------- the console's Voice group (voice-full-controls D10) ----------
   // the voice helper of the dev server (D8): a typed line needs it for its sample
   let voiceHelper = null;
@@ -1701,12 +1765,19 @@ export function createRadio({ root, t, tx, esc, store, options, recipes, player,
     const apply = `<button class="btn steer-btn" data-sv-apply${why ? ' disabled' : ''} title="${esc(t(session ? 'svApplySessionTip' : 'svApplyTip'))}${why ? ` · ${esc(why)}` : ''}">${esc(t('svApply'))}</button>`;
     const helperWhy = voiceHelper === false ? t('svNoHelper') : voiceHelper === null ? t('svHelperWait') : S.paused !== undefined ? t('steerWhy:paused') : '';
     const dis = helperWhy ? ` disabled title="${esc(t('svSayLbl'))} · ${esc(helperWhy)}"` : '';
-    return `<div class="steer-group steer-voice"><span class="lbl">${esc(t('steerGroup:voice'))}</span>
+    // the collapsible head (ui-polish-help-voices-complexity D3, D4): the narrator of the song on air and the voice
+    // track's picks in one line when closed, a dot while a voice command waits; open and close never redraw the console
+    const narOn = liveControlsOf(item).narrator !== false, picks = [sv.preset ? t(`vinstPreset:${sv.preset}`) : '', sv.style ? t(`voiceStyle:${sv.style}`) : ''].filter(Boolean).join(', ');
+    const summary = `${t(narOn ? 'fgNarrOn' : 'fgNarrOff')} · ${t('fgTrack', { v: has ? picks || t('svKeep') : t('fgTrackNone') })}`;
+    const waiting = item.commands.some(c => c.at > rel && VOICE_CMDS.includes(c.kind)) || sayWait.some(w => w.item === item);
+    return foldGroup({ id: 'console-voice', cls: 'steer-group steer-voice', label: t('steerGroup:voice'), summary, dot: waiting, dotTip: t('fgVoiceWaiting'), chevron: CHEVRON, esc, body: `
       <div class="sv-row"><span class="lbl">${esc(t('narratorLbl'))}</span><div class="steer-btns">${btn({ kind: 'talk-more' })}${btn({ kind: 'talk-less' })}</div></div>
       <div class="sv-row"><span class="lbl">${esc(t('vinstLbl'))}</span><div class="steer-btns">${sel('preset', VOICE_PRESET_IDS, v => t(`vinstPreset:${v}`), 'svPresetTip')}${sel('style', VOICE_STYLE_IDS, v => t(`voiceStyle:${v}`), 'svStyleTip')}${apply}</div></div>
       <div class="sv-row sv-say"><span class="lbl">${esc(t('svSayLbl'))}</span><div class="steer-btns"><input type="text" data-sv-line maxlength="120" autocomplete="off" spellcheck="false" value="${esc(sv.line)}" placeholder="${esc(t('svSayPh'))}"${dis || ` title="${esc(t('svHint'))}"`}><button class="btn steer-btn" data-sv-say="now"${dis || ` title="${esc(t('svNowTip'))}"`}>${esc(t('svNow'))}</button><button class="btn steer-btn" data-sv-say="moment"${dis || ` title="${esc(t('svMomentTip'))}"`}>${esc(t('svMoment'))}</button></div></div>
-      <p class="hint muted small">${esc(t('svHint'))}</p></div>`;
+      <p class="hint muted small">${esc(t('svHint'))}</p>` });
   }
+  // the console's voice commands, for the dot on the closed Voice head
+  const VOICE_CMDS = ['talk-more', 'talk-less', 'voice', 'voice-sound', 'say-live'];
   // Apply: the phrase preset and the voice style on the song on air (one command, one Cancel); with the whole session
   // they also go to the Voices group for the next songs (also with an artist: they are not an artist's traits)
   function voiceApply() {
@@ -1896,7 +1967,10 @@ export function createRadio({ root, t, tx, esc, store, options, recipes, player,
 
   function renderSteer(force = false) {
     const box = root.querySelector('#radio-steer');
-    if (!box || dragging) return;
+    // (the console in a hidden view is not drawn: stale, drawn when its view shows, layouts-and-navigation D11)
+    if (box && !steerAnyway && !viewShown('console')) { stale.steer = true; return; }
+    if (!box || dragging || performance.now() - knobHeld < 1200) return;
+    stale.steer = false;
     if (!S) { if (box.dataset.k !== 'off') { box.dataset.k = 'off'; box.innerHTML = `<div class="lbl">${esc(t('steerTitle'))}</div><p class="muted">${esc(t('steerIdle'))}</p>`; } return; }
     const item = S.stream[S.onAir], rel = relNow();
     // song 0 from Compose (#29) is not the director's: steering starts from song 1
@@ -1907,14 +1981,16 @@ export function createRadio({ root, t, tx, esc, store, options, recipes, player,
     const pending = item.commands.filter(c => c.at > rel || c.scope === 'session');
     // (the track card closes on another song, and when its track is locked or leaves the Mixer, console-track-card D1)
     const songK = `${S.recipe.seed}:${item.n}`;
-    if (cardSong !== songK) { cardSong = songK; cardOpen = null; }
-    if (cardOpen && (lockedIds(item.plan).includes(cardOpen) || !on.some(x => x.id === cardOpen))) cardOpen = null;
+    if (cardSong !== songK) { cardSong = songK; cardsOpen = []; }
+    if (cardsOpen.length) { const lk0 = lockedIds(item.plan); cardsOpen = cardsOpen.filter(id => !lk0.includes(id) && on.some(x => x.id === id)); }
     // (the use counts of the saved patterns redraw only the panel's body, not the console: an add or a replace counts a
     // use right after its own redraw, #82)
     const pats = userPatterns(), useKey = pats.map(x => `${x.uses || 0}:${x.lastUsed || ''}`).join();
-    const key = [item.n, item.ver || 0, Math.floor(rel / ph), on.map(x => x.id).join(), pending.map(c => `${c.id}@${c.at}`).join(), lockedIds(item.plan).join(), (item.plan.lockedParts || []).join(), S.paused !== undefined, opts.scope, varyPart, varyTarget, voicingTreat, harmChords, harmKey, JSON.stringify(riserForm), spCards, spHidden, JSON.stringify(spTarget), player.preview ? player.preview.on : '', pats.map(x => x.id).join(), sv.preset, sv.style, voiceHelper, sayWait.map(w => w.at).join(), typedRows(item).map(x => `${x.text}:${x.saved}`).join('~'), cardOpen, cardOpen ? cardView(item) : ''].join('|');
-    if (!force && key === steerKey) { if (useKey !== steerUseKey) { steerUseKey = useKey; spUsesChanged(pats); } return; }
-    steerKey = key; steerUseKey = useKey;
+    const key = [item.n, item.ver || 0, Math.floor(rel / ph), on.map(x => x.id).join(), pending.map(c => `${c.id}@${c.at}`).join(), lockedIds(item.plan).join(), (item.plan.lockedParts || []).join(), S.paused !== undefined, opts.scope, varyPart, varyTarget, voicingTreat, harmChords, harmKey, JSON.stringify(riserForm), spCards, spHidden, JSON.stringify(spTarget), player.preview ? player.preview.on : '', pats.map(x => x.id).join(), sv.preset, sv.style, voiceHelper, sayWait.map(w => w.at).join(), typedRows(item).map(x => `${x.text}:${x.saved}`).join('~')].join('|');
+    // (the Mixer's view and its open cards have their own key: when only they changed, only the Mixer is drawn again,
+    // mixer-views D6)
+    if (!force && key === steerKey) { if (mixKeyOf(item) !== steerMixKey) renderMixer(); if (useKey !== steerUseKey) { steerUseKey = useKey; spUsesChanged(pats); } return; }
+    steerKey = key; steerUseKey = useKey; steerMixKey = mixKeyOf(item);
     const typing = document.activeElement && document.activeElement.matches && document.activeElement.matches('[data-sv-line]') ? document.activeElement.selectionStart : null;
     setTimeout(() => { if (typing === null) return; const i = root.querySelector('[data-sv-line]'); if (i) { i.focus(); try { i.setSelectionRange(typing, typing); } catch (e) {} } }, 0);
     const tip = k => `title="${esc(t(k))}"`;
@@ -1923,13 +1999,14 @@ export function createRadio({ root, t, tx, esc, store, options, recipes, player,
     // (a grown song: the director's view in its own bars, late when no boundary is left, radio-profiles D9)
     // (a riser inside the growth: the reason from its placement on the grown song, airWhy, #82)
     const whyOf = c => (S.paused !== undefined ? 'paused' : air ? airWhy(c, { rel, plan: item.plan, base: item.base.plan, grown: item.g0, plain: item.plain || item.base.song, tail: tailOf(item), opts: item.opts || (item.base && item.base.opts) || {} }) : whyNot(c, item.song, item.plan, rel, tailOf(item), item.opts || (item.base && item.base.opts) || {}));
-    const btn = (c, label) => {
+    // (x.kbd: the key drawn on the button before its label, x.keys: the key declared to screen readers)
+    const btn = (c, label, x = null) => {
       const part = ['vary', 'swap', 'voicing'].includes(c.kind);
       const why = whyOf(c), k = KEYS_OF[c.kind];
       const songOnly = opts.scope === 'session' && ['vary', 'swap', 'riser'].includes(c.kind) ? ` · ${t('steerSongOnly')}` : '';
       const tipText = `${t(`steerTip:${c.kind}`, { ...(c.vars || {}), ...(part ? { type: t(`steerType:${c.type}`) } : {}) })}${songOnly}${k ? ` (${keyLabel(k)})` : ''}${why ? ` · ${t(`steerWhy:${why}`, { type: c.type ? t(`steerType:${c.type}`) : '' })}` : ''}`;
       // Vary and Swap carry their part in data-part (data-type is the Add and Remove buttons' shortcut target)
-      return `<button class="btn steer-btn${c.icon ? ' with-ico' : ''}" data-cmd="${c.kind}"${c.type ? ` data-${part ? 'part' : 'type'}="${c.type}"` : ''}${c.target ? ` data-target="${esc(c.target)}"` : ''}${c.treatment ? ` data-treatment="${esc(c.treatment)}"` : ''}${c.chords ? ` data-chords="${esc(c.chords)}"` : ''}${c.to ? ` data-to="${esc(c.to)}"` : ''} ${why ? 'disabled' : ''} title="${esc(tipText)}"${why ? ` data-why="${why}"` : ''}>${c.icon || ''}${esc(label || t(`steer:${c.kind}`))}</button>`;
+      return `<button class="btn steer-btn${c.icon ? ' with-ico' : ''}" data-cmd="${c.kind}"${c.type ? ` data-${part ? 'part' : 'type'}="${c.type}"` : ''}${c.target ? ` data-target="${esc(c.target)}"` : ''}${c.treatment ? ` data-treatment="${esc(c.treatment)}"` : ''}${c.chords ? ` data-chords="${esc(c.chords)}"` : ''}${c.to ? ` data-to="${esc(c.to)}"` : ''} ${why ? 'disabled' : ''} title="${esc(tipText)}"${why ? ` data-why="${why}"` : ''}${x && x.keys ? ` aria-keyshortcuts="${esc(x.keys)}"` : k ? ` aria-keyshortcuts="${esc(keyAria(k))}"` : ''}>${c.icon || ''}${x && x.kbd ? `<kbd class="steer-kbd" aria-hidden="true">${esc(x.kbd)}</kbd>` : ''}${esc(label || t(`steer:${c.kind}`))}${k && !(x && x.kbd) ? `<kbd class="steer-key" aria-hidden="true">${esc(keyCap(k))}</kbd>` : ''}</button>`;
     };
     // the type buttons say what the next phrase can do: "+" when the type will be silent there, "−" when it will play
     const nextBar = Math.min(barsOf(item.song) - 1, applyBar('add', rel, item.plan)), onNext = stateAt(item.song, nextBar).song.tracks.filter(x => !x.mute && x.type !== 'voice' && x.clips.some(c => c.start <= nextBar && c.start + c.bars > nextBar));
@@ -2007,22 +2084,35 @@ export function createRadio({ root, t, tx, esc, store, options, recipes, player,
       const c = { kind, part: p }, why = back ? null : whyOf(c), name = instName(p), k = order.indexOf(p) + 1;
       const warn = kind === 'more' && !why ? moreWarning(p, songNow, item.plan, relNowDir) : null;
       const tip = `${t(`steerTip:${kind}`, { part: name })}${warn ? ` · ${t('arrWarn', { part: name, n: warn.count, rec: warn.rec })}` : ''} (${kind === 'less' ? 'Shift+' : ''}${k})${why ? ` · ${t(`steerWhy:${why}`, { type: name })}` : ''}`;
-      return `<button class="btn steer-btn arr-pm" data-cmd="${kind}" data-inst="${p}" aria-label="${esc(t(`steer:${kind}`, { part: name }))}" title="${esc(tip)}"${why ? ` disabled data-why="${why}"` : ''}>${kind === 'more' ? '+' : '−'}</button>`;
+      return `<button class="btn steer-btn arr-pm" data-cmd="${kind}" data-inst="${p}" aria-label="${esc(t(`steer:${kind}`, { part: name }))}" title="${esc(tip)}"${k >= 1 && k <= 8 ? ` aria-keyshortcuts="${kind === 'less' ? 'Shift+' : ''}${k}"` : ''}${why ? ` disabled data-why="${why}"` : ''}>${kind === 'more' ? '+' : '−'}</button>`;
     };
     const pendViews = pendView(item), pendOf = {};
     for (const v of pendViews) if (!v.lock && !v.card && !pendOf[v.part]) pendOf[v.part] = v;
-    const instBox = p => { const n = countOf(p), over = n > RECOMMENDED[p]; return `<span class="arr-inst${over ? ' over' : ''}" data-arr="${p}">${instBtn('less', p)}<span class="arr-name">${esc(instName(p))}${n > 1 ? `<span class="arr-count${over ? ' warn' : ''}">×${n}</span>` : ''}</span>${pendOf[p] ? badgeHtml(pendOf[p]) : ''}${instBtn('more', p)}${lockBtn(p)}</span>`; };
-    const total = onNext.filter(x => x.type !== 'riser' && x.type !== 'spoken').length;
+    const instBox = p => { const n = countOf(p), over = n > RECOMMENDED[p]; return `<span class="arr-inst${over ? ' over' : ''}" data-arr="${p}">${instBtn('less', p)}<span class="arr-name">${(k => (k >= 1 && k <= 8 ? `<kbd class="steer-key arr-key" aria-hidden="true">${k}</kbd>` : ''))(order.indexOf(p) + 1)}${esc(instName(p))}${n > 1 ? `<span class="arr-count${over ? ' warn' : ''}">×${n}</span>` : ''}</span>${pendOf[p] ? badgeHtml(pendOf[p]) : ''}${instBtn('more', p)}${lockBtn(p)}</span>`; };
+    // (the count: the tracks playing now, as the Mixer lists them without the riser and the voices; when the next phrase
+    // start changes it, that count too, the one the cap reads, D8; fix-31 sf3: the Mixer said 11 while the line said 9)
+    const total = onNext.filter(countsToCap).length, nowN = on.filter(countsToCap).length;
     const over = order.filter(p => countOf(p) > RECOMMENDED[p]);
     const sel = (k, list, lab) => `<label class="arr-sel"><span>${esc(t(lab))}</span><select data-riser="${k}" data-no-knob>${list.map(([v, l]) => `<option value="${v}"${String(riserForm[k]) === String(v) ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>`;
     const riserRow = `<div class="arr-riser" title="${esc(t('steerTip:riser'))}">${btn({ kind: 'riser', bars: riserForm.bars, dir: riserForm.dir, sound: riserForm.sound }, t('steer:riser'))}${sel('bars', RISER_BARS.map(b => [b, b === 'auto' ? t('riserAuto') : t('riserBarsN', { n: b })]), 'riserBars')}${sel('dir', [['up', t('riserDir:up')], ['down', t('riserDir:down')]], 'riserDir')}${sel('sound', RISER_SOUNDS.map(x => [x, t(`riserSound:${x}`)]), 'riserSound')}${lockBtn('riser')}</div>`;
-    const types = `<div class="arr-rows">${shown.map((row, i) => `<div class="arr-row">${row.map(instBox).join('')}${i === 1 ? btn({ kind: 'more-complex' }) + btn({ kind: 'less-complex' }) : ''}</div>`).join('')}${riserRow}
-      <p class="arr-info muted">${esc(t('arrCount', { n: total, usual: item.plan.usualHigh, cap: TRACK_CAP }))}</p>${over.length ? `<p class="arr-warn">${esc(over.map(p => t('arrWarn', { part: instName(p), n: countOf(p), rec: RECOMMENDED[p] })).join(' · '))}. ${esc(t('arrRec'))}</p>` : ''}</div>`;
+    // the complexity row (ui-polish-help-voices-complexity D5): «− Simpler» then «+ More complex», their keys drawn on
+    // them, and the track count beside them (under them on a phone), between the instruments and the Riser
+    const cxRow = `<div class="arr-cx">${btn({ kind: 'less-complex' }, null, { kbd: '−', keys: '-' })}${btn({ kind: 'more-complex' }, null, { kbd: '+', keys: 'Plus' })}<p class="arr-info muted">${esc(t(nowN === total ? 'arrCount' : 'arrCountNext', { n: nowN, next: total, usual: item.plan.usualHigh, cap: TRACK_CAP }))}</p></div>`;
+    // (the two groups named, ui8 option B: a small label above each, none for an empty group; a thin line between them
+    // when they wrap, set by markArrWrap after the rebuild; fix-30b: a third label, «Build», over the complexity and riser
+    // rows, which act on the whole song and no longer look part of «Melodic»)
+    const types = `<div class="arr-rows">${shown.map((row, i) => row.length ? `<div class="arr-grp" data-grp="${i}"><span class="arr-grp-lbl" id="arr-grp-${i}">${esc(t(`arrGroup${i}`))}</span><div class="arr-row" role="group" aria-labelledby="arr-grp-${i}">${row.map(instBox).join('')}</div></div>` : '').join('')}<div class="arr-grp arr-grp-build" data-grp="2"><span class="arr-grp-lbl" id="arr-grp-2">${esc(t('arrGroup2'))}</span>${cxRow}${riserRow}</div>
+      ${over.length ? `<p class="arr-warn">${esc(over.map(p => t('arrWarn', { part: instName(p), n: countOf(p), rec: RECOMMENDED[p] })).join(' · '))}. ${esc(t('arrRec'))}</p>` : ''}</div>`;
     // (a group with a hint: the harmony, which changes every part with notes, owner's tests #76)
     const group = (name, html) => `<div class="steer-group${name === 'arrangement' ? ' arr' : ''}"><span class="lbl"${name === 'harmony' ? ` title="${esc(t(`steerGroupTip:${name}`))}"` : ''}>${esc(t(`steerGroup:${name}`))}</span><div class="steer-btns">${html}</div></div>`;
     // the saved patterns panel survives the rebuild (D1): the same node when nothing in it changed, else a new one that
     // takes the drawings already made; then its scroll, the focus and the search's caret come back
     const spOld = box.querySelector('.sp'), spFocus = spFocusOf(spOld), askFocus = askRow ? askRow.focusState() : null;
+    mixCtx = { item, list: [...on, ...st.tracks.filter(x => x.mute && lk.includes(x.id))], lk, whyOf, songNow };
+    // (a card knob or a Mixer fader turned with the keys keeps the focus through the rebuild, so the next arrow turns it
+    // again instead of reaching the console's shortcuts: fix-30, pl5)
+    const af = document.activeElement, keep = af && box.contains(af) && af.matches && af.matches('[data-card-knob], [data-mix-vol]')
+      ? (af.dataset.cardKnob ? `[data-card-knob="${CSS.escape(af.dataset.cardKnob)}"][data-dev="${CSS.escape(af.dataset.dev || '')}"]` : `[data-mix-vol="${CSS.escape(af.dataset.mixVol)}"]`) : null;
     box.innerHTML = `<div class="steer-head"><div class="lbl">${esc(t('steerTitle'))}</div>
         <span class="hand-from steer-scope" ${tip('steerScopeTip')}><button class="led" id="steer-scope" aria-pressed="${opts.scope === 'session'}" aria-labelledby="steer-scope-lbl"></button><span id="steer-scope-lbl">${esc(t(opts.scope === 'session' ? 'steerScopeSession' : 'steerScopeSong'))}</span></span></div>
       <div class="ask-slot"></div>
@@ -2037,14 +2127,7 @@ export function createRadio({ root, t, tx, esc, store, options, recipes, player,
       </div>
       <div class="lbl">${esc(t('steerQueue'))}</div>
       <ul class="steer-queue">${pendViews.map(rowHtml).join('')}${sayWait.map(w => `<li><span class="at">${w.at !== null && w.item === item ? esc(t('radioBarShort', { n: w.at + 1 })) : '…'}</span> ${esc(t('svQueueWait', { text: w.text }))}</li>`).join('')}${pending.map(c => `<li><span class="at">${esc(t('radioBarShort', { n: heardAt(item, c) + 1 }))}</span> ${esc(cmdLabel(c, item))}${c.scope === 'session' ? `<span class="muted"> · ${esc(t('steerForSession'))}</span>` : ''} ${['more', 'less', 'lock-part', 'unlock-part', 'lock', 'unlock'].includes(c.kind) && heardAt(item, c) - rel > 0 && heardAt(item, c) - rel <= ADD_MARGIN ? `<button class="mini" disabled aria-label="${esc(t('arrPendEntering'))}" title="${esc(t('arrPendEntering'))}">✕</button>` : `<button class="mini" data-cancel="${c.id}" aria-label="${esc(t('steerCancel'))}" title="${esc(t('steerCancel'))}">✕</button>`}</li>`).join('') || `<li class="muted"${sayWait.length || pendViews.length ? ' hidden' : ''}>${esc(t('steerQueueEmpty'))}</li>`}</ul>${typedHtml(item)}
-      <div class="lbl">${esc(t('steerMixer'))}</div>
-      <div class="steer-mixer">${[...on, ...st.tracks.filter(x => x.mute && lk.includes(x.id))].map(x => { const locked = lk.includes(x.id), g = (x.settings || {}).gain ?? 0.5, nm = x.name || x.id, can = CARD_TYPES.includes(x.type), open = can && cardOpen === x.id;
-        // (the name opens the track's card, console-track-card D1; a locked track's name says why it does not)
-        const name = !can ? `<span class="mix-name">${esc(nm)}</span>` : `<button class="mix-name tc-name" data-card="${esc(x.id)}" aria-expanded="${open}"${open ? ` aria-controls="tc-${esc(x.id)}"` : ''}${locked ? ` disabled title="${esc(t('cardLocked', { track: nm }))}"` : ` title="${esc(t(open ? 'cardClose' : 'cardOpen', { track: nm }))}"`}>${CHEVRON}<span>${esc(nm)}</span></button>`;
-        return `<div class="mix-row${open ? ' open' : ''}">${name}
-        <input type="range" min="0" max="1.2" step="0.05" value="${g}" data-mix-vol="${esc(x.id)}" data-no-knob aria-label="${esc(t('steerVolume', { track: nm }))}" title="${esc(t('steerVolume', { track: nm }))}">
-        <button class="mini" data-mix-mute="${esc(x.id)}" aria-pressed="${!!x.mute}" title="${esc(t('steerTip:mute'))}">M</button>
-        <button class="mini" data-mix-lock="${esc(x.id)}" aria-pressed="${locked}" title="${esc(t('steerTip:lock'))}" aria-label="${esc(t('steerTip:lock'))}">${locked ? LOCK : LOCK_OPEN}</button></div>${open ? cardHtml(x, item, whyOf, songNow) : ''}`; }).join('') || `<p class="muted">${esc(t('steerMixerEmpty'))}</p>`}</div>
+      <div class="mix-box">${mixerHtml(mixCtx)}</div>
       <div class="sp-slot"></div>`;
     spMount(box.querySelector('.sp-slot'), spOld, savedPanel, spFocus);
     cardPaintPv(box);
@@ -2052,7 +2135,62 @@ export function createRadio({ root, t, tx, esc, store, options, recipes, player,
     // (the locks waiting for their boundary keep their ring after a rebuild, D8)
     paintPending();
     paintExtend();
+    markArrWrap(box);
+    if (keep) { const f = box.querySelector(keep); if (f) { try { f.focus({ preventScroll: true }); } catch (e) { f.focus(); } } }
   }
+  // the instrument groups wrapped (a group on more than one row, or below 640 px): a line between them (ui8 option B);
+  // measured after a rebuild and when the console's width changes (on the next frame, out of the observer's loop),
+  // never per frame
+  let arrRO = null;
+  function markArrWrap(box) {
+    const rows = box.querySelector('.arr-rows'); if (!rows) return;
+    const narrow = window.matchMedia('(max-width: 640px)').matches;
+    const multi = [...rows.querySelectorAll('.arr-row')].some(r => { const k = [...r.children]; return k.length > 1 && k[k.length - 1].offsetTop > k[0].offsetTop + 2; });
+    rows.toggleAttribute('data-wrapped', narrow || multi);
+    if (!arrRO && window.ResizeObserver) { let w = 0; arrRO = new ResizeObserver(() => { if (box.clientWidth !== w) { w = box.clientWidth; requestAnimationFrame(() => markArrWrap(box)); } }); arrRO.observe(box); }
+  }
+
+  // ---------- the Mixer's views (mixer-views) ----------
+  // the Mixer drawn from the context of the console's last rebuild: its key (D6), the box (D1, D3, D4) and a redraw of
+  // the Mixer alone, for the cards and the view switch
+  const mixKeyOf = item => [mixView, [...cardsOpen].sort().join(), cardView(item)].join('|');
+  function mixerHtml(ctx) {
+    const strip = mixView === 'strip', next = strip ? 'mixViewRows' : 'mixViewStrip';
+    const head = `<div class="mix-head"><div class="lbl">${esc(t('steerMixer'))}</div><button class="btn small icon sp-view mix-view" id="mix-view" title="${esc(t(next))}" aria-label="${esc(t(next))}">${strip ? ROWS : SLIDERS}</button></div>`;
+    const { item, list, lk, whyOf, songNow } = ctx;
+    if (!list.length) return `${head}<div class="steer-mixer" data-view="${mixView}"><p class="muted">${esc(t('steerMixerEmpty'))}</p></div>`;
+    const isOpen = x => CARD_TYPES.includes(x.type) && cardsOpen.includes(x.id);
+    const row = (x, i) => {
+      const locked = lk.includes(x.id), g = (x.settings || {}).gain ?? 0.5, nm = x.name || x.id, can = CARD_TYPES.includes(x.type), open = isOpen(x);
+      // (the name opens the track's card, console-track-card D1; a locked track's name says why it does not)
+      const name = !can ? `<span class="mix-name">${esc(nm)}</span>` : `<button class="mix-name tc-name" data-card="${esc(x.id)}" aria-expanded="${open}"${open ? ` aria-controls="tc-${esc(x.id)}"` : ''}${locked ? ` disabled title="${esc(t('cardLocked', { track: nm }))}"` : ` title="${esc(t(open ? 'cardClose' : 'cardOpen', { track: nm }))}"`}>${CHEVRON}<span>${esc(nm)}</span></button>`;
+      // (in the strip an open channel has a marker under its fader that brings its card into view, D3)
+      const mark = strip && open ? `<button class="mix-mark" data-card-go="${esc(x.id)}" title="${esc(t('cardGo', { track: nm }))}" aria-label="${esc(t('cardGo', { track: nm }))}"></button>` : '';
+      return `<div class="mix-row${open ? ' open' : ''}" data-ch="${i + 1}">${name}
+        <input type="range" min="0" max="1.2" step="0.05" value="${g}" data-mix-vol="${esc(x.id)}" data-no-knob aria-label="${esc(t('steerVolume', { track: nm }))}" title="${esc(t('steerVolume', { track: nm }))}">
+        <output class="mix-val" data-mix-val="${esc(x.id)}" aria-hidden="true">${Number(g).toFixed(2)}</output>
+        <button class="mini" data-mix-mute="${esc(x.id)}" aria-pressed="${!!x.mute}" title="${esc(t('steerTip:mute'))}">M</button>
+        <button class="mini" data-mix-lock="${esc(x.id)}" aria-pressed="${locked}" title="${esc(t('steerTip:lock'))}" aria-label="${esc(t('steerTip:lock'))}">${locked ? LOCK : LOCK_OPEN}</button>${mark}</div>`;
+    };
+    const card = (x, i) => cardHtml(x, item, whyOf, songNow, strip ? i + 1 : 0);
+    const body = strip
+      ? `<div class="mix-strip">${list.map(row).join('')}</div>${list.map((x, i) => (isOpen(x) ? card(x, i) : '')).join('')}`
+      : list.map((x, i) => row(x, i) + (isOpen(x) ? card(x, i) : '')).join('');
+    return `${head}<div class="steer-mixer" data-view="${mixView}">${body}</div>`;
+  }
+  function renderMixer() {
+    const box = root.querySelector('#radio-steer .mix-box'), item = S && S.stream[S.onAir];
+    if (!box || !item || !mixCtx || dragging) return;
+    if (mixCtx.item !== item) return renderSteer(true);
+    steerMixKey = mixKeyOf(item);
+    box.innerHTML = mixerHtml(mixCtx);
+    cardPaintPv(box);
+    paintPending();
+  }
+  // open and close a card (D2): the Mixer alone drawn again, the focus where the hand is
+  function cardOpen(id) { if (!cardsOpen.includes(id)) cardsOpen = [...cardsOpen, id]; cardLast = id; renderMixer(); }
+  function cardClose(id) { cardsOpen = cardsOpen.filter(x => x !== id); if (cardLast === id) cardLast = null; renderMixer(); }
+  const focusIn = sel => { const f = root.querySelector(sel); if (f) f.focus(); return f; };
 
   // ---------- saved patterns among many (saved-patterns-list) ----------
   const SP_SORT_LABEL = { saved: 'savedSort_saved', recent: 'savedSort_recent', used: 'savedSort_used', name: 'savedSort_name', tempo: 'savedSort_tempo' };
@@ -2183,13 +2321,23 @@ export function createRadio({ root, t, tx, esc, store, options, recipes, player,
   const compStyleOf = item => item && item.comp && item.comp.kind === 'invented' && item.comp.style && !recipes.some(r => r.id === item.comp.style.id) ? item.comp.style : null;
   const compChip = style => trialChip({ t, tx, esc, style, actions: 'keep', label: t('inventBadgeShort'), keepAttr: 'data-comp-keep-style' });
   const compHint = style => trialHint({ t, tx, esc, recipes, style, label: t('inventCompHint'), back: false });
-  // what the card shows apart from the position within the bar: the same within a bar, unless the song, its plan, the
-  // queue, the next song or a setting of the card changed (#82: the card was built again four times a second; between
-  // bars only the position marks move, see movePos)
-  let nowMemo = null;
-  const nowSig = (item, rel) => [S, item, item.song, item.plan, item.plan && item.plan.extended, item.curves, item.comp, item.commands, item.commands && item.commands.length, item.bars, item.cut, S.stream[S.onAir + 1], (S.stream[S.onAir + 1] || {}).song, Math.floor(rel), prepText, detailsOpen, hoverD, S.paused, getLang(), voiceFiles(), artists().length];
+  // the on-air parts (layouts-and-navigation D11): the strip's title, bar and counter, the curve (Console view) and the
+  // details (Program view), each with its own memo. The player's tick asks four times a second (S.lastCard); a part is
+  // built again only when what it shows changed (#82: the card was built again four times a second), and between
+  // rebuilds only its position marks and its bar text move. A part in a hidden view, or with the Radio tab hidden, is
+  // not drawn: it is marked stale and drawn once when its view shows. The strip follows the song in every view.
+  let stripMemo = null, curveMemo = null, nowMemo = null;
+  const stale = { curve: true, now: true, steer: true };
   const sameSig = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
-  // the position marks of the card's curves moved in place (the line where the song is and the shade of the past)
+  const viewShown = v => !root.hidden && curView === v;
+  // the pending commands of the song on air and the console changes waiting for their boundary (the strip's counter)
+  const pendingCount = (item, rel) => (item && item.plan ? item.commands.filter(c => c.at > rel || c.scope === 'session').length : 0) + batches.length;
+  const relOf = (item, cyc) => Math.max(0, (cyc ?? (S.paused !== undefined ? S.paused : player.now())) - item.start);
+  function sectionAt(song, rel) { let acc = 0, sec = song.sections[0]; for (const s of song.sections) { if (rel >= acc) sec = s; acc += s.bars; } return sec; }
+  const barText = (item, rel) => t('radioBar', { n: Math.floor(rel) + 1, total: item.bars });
+  const whereText = (item, rel) => `${sectionAt(item.song, rel).name} · ${barText(item, rel)}${item.plan && item.plan.extended ? ` · ${t('radioExtended', { t: secs(item.plan.extended * extendSeconds(item.plan)) })}` : ''}`;
+  const setText = (el, s) => { if (el && el.textContent !== s) el.textContent = s; };
+  // the position marks of the curves moved in place (the line where the song is and the shade of the past)
   function movePos(box, item, rel) {
     if (item.plan) {
       const n = item.plan.plan.length, frac = rel / Math.max(1, n * 2 * item.plan.phrase), px = CPAD + Math.min(1, frac) * (CW - 2 * CPAD);
@@ -2203,25 +2351,51 @@ export function createRadio({ root, t, tx, esc, store, options, recipes, player,
       if (ln) { ln.setAttribute('x1', x); ln.setAttribute('x2', x); }
     }
   }
-  function renderNow(cyc) {
+  // the strip (D10): the song's number and title and the pending counter built again when they change, the bar as text
+  function renderStrip(cyc) {
+    const box = root.querySelector('#radio-strip-now');
+    if (!box || root.hidden) return;
+    if (!S) { const sig = [box, 'off', getLang()]; if (!stripMemo || !sameSig(stripMemo, sig)) { stripMemo = sig; box.innerHTML = `<span class="rs-idle">${esc(t('radioIdle'))}</span>`; if (nav) nav.render(); } return; }
+    const item = S.stream[S.onAir], e = item.entry, rel = relOf(item, cyc), n = pendingCount(item, rel);
+    const sig = [box, S, item, item.song.title, n, S.paused, getLang()];
+    if (!stripMemo || !sameSig(stripMemo, sig)) {
+      stripMemo = sig;
+      box.innerHTML = `<span class="rs-n">${esc(e.lead ? t('radioLeadShort') : t('radioSongN', { n: item.n + 1 }))}</span><strong class="rs-title" aria-live="polite" title="${esc(item.song.title)}">${esc(item.song.title)}</strong><span class="rs-bar"></span>${n ? `<span class="rs-pend" title="${esc(t('radioPendTip', { n }))}" aria-label="${esc(t('radioPendTip', { n }))}">${n}</span>` : ''}`;
+      if (nav) nav.render();
+    }
+    setText(box.querySelector('.rs-bar'), barText(item, rel));
+  }
+  // the curve (D11): mounted once, in the Console view; built again when its data change or the song enters the next
+  // double phrase (its handles are on the parts still to come), else only its marks and its section line move
+  function renderCurve(cyc) {
+    const box = root.querySelector('#radio-curve');
+    if (!box) return;
+    if (!viewShown('console')) { stale.curve = true; return; }
+    if (!S) { curveMemo = null; stale.curve = false; box.innerHTML = `<div class="lbl">${esc(t('radioShape'))}</div><p class="muted">${esc(t('radioIdle'))}</p>`; return; }
+    const item = S.stream[S.onAir], rel = relOf(item, cyc);
+    const cur = item.plan ? Math.min(item.plan.plan.length - 1, Math.floor(rel / (2 * item.plan.phrase))) : -1;
+    const sig = [box, S, item, item.song, item.plan, item.plan && item.plan.extended, item.curves, item.commands, item.commands && item.commands.length, item.bars, cur, detailsOpen, hoverD, S.paused, getLang()];
+    if (cyc !== undefined && !stale.curve && curveMemo && sameSig(curveMemo, sig)) movePos(box, item, rel);
+    else {
+      curveMemo = sig;
+      box.innerHTML = item.plan ? curvePanel(item, rel, '') : `<div class="radio-pos">${item.entry.lead ? '' : curve(item.entry, rel)}<span class="curves-where"></span></div>`;
+    }
+    stale.curve = false;
+    setText(box.querySelector('.curves-where'), whereText(item, rel));
+  }
+  // the details of the song on air (D10, Program): built again when what they show changed or a row of Coming next is
+  // reached; the section and the bar as text
+  function renderDetails(cyc) {
     const box = root.querySelector('#radio-now');
-    if (!box || dragging) return;
-    const rt = root.querySelector('#radio-rec-time'); if (rt) rt.textContent = clockOf(recElapsed());
-    renderSteer();
-    paintExtend();
-    if (!S) { nowMemo = null; box.innerHTML = `<div class="lbl">${esc(t('radioNow'))}</div><p class="muted">${esc(t('radioIdle'))}</p>`; return; }
-    const item = S.stream[S.onAir], song = item.song, e = item.entry;
-    // (paused: the bar it stopped on, the player's clock no longer runs)
-    const rel = Math.max(0, (cyc ?? (S.paused !== undefined ? S.paused : player.now())) - item.start);
-    // (the player's tick, four times a second: built again only when what the card shows changed, or a row of Coming
-    // next is reached; other calls follow a change and build it again)
-    const sig = nowSig(item, rel);
-    if (cyc !== undefined && nowMemo && nowMemo.box === box && rel < nowMemo.until && sameSig(nowMemo.sig, sig)) { movePos(box, item, rel); return; }
-    let acc = 0, sec = song.sections[0];
-    for (const s of song.sections) { if (rel >= acc) sec = s; acc += s.bars; }
+    if (!box) return;
+    if (!viewShown('program')) { stale.now = true; return; }
+    if (!S) { nowMemo = null; stale.now = false; box.innerHTML = `<div class="lbl">${esc(t('radioNow'))}</div><p class="muted">${esc(t('radioIdle'))}</p>`; return; }
+    const item = S.stream[S.onAir], song = item.song, e = item.entry, rel = relOf(item, cyc), nextSong = S.stream[S.onAir + 1];
+    const sig = [box, S, item, item.song, item.plan, item.plan && item.plan.extended, item.comp, item.commands, item.commands && item.commands.length, item.bars, item.cut, nextSong, (nextSong || {}).song, prepText, S.paused, getLang(), voiceFiles(), artists().length];
+    if (cyc !== undefined && !stale.now && nowMemo && rel < nowMemo.until && sameSig(nowMemo.sig, sig)) { setText(box.querySelector('.radio-where'), whereText(item, rel)); return; }
     const next = nextRows(song, scheduleOf(item), rel, 3);
-    const nextSong = S.stream[S.onAir + 1];
-    nowMemo = { box, sig, until: next.length ? next[0].at : Infinity };
+    nowMemo = { sig, until: next.length ? next[0].at : Infinity };
+    stale.now = false;
     box.innerHTML = `<div class="lbl">${esc(t('radioNow'))} · ${esc(e.lead ? t('radioLeadShort') : t('radioSongN', { n: item.n + 1 }))}</div>
       ${item.comp ? `<div class="comp-tag"><span class="chip small">${esc(item.comp.start + item.comp.length - item.n <= 1 ? t('compNextOne') : t('compNext', { n: item.comp.start + item.comp.length - item.n }))}</span>${item.comp.kind === 'random' && !artists().some(a => a.name === item.comp.artist.name) ? `<button class="chip small" data-comp-keep title="${esc(t('diceKeepHint'))}">${esc(t('diceKeep'))} ${esc(item.comp.artist.name)}</button>` : ''}</div>${compStyleOf(item) ? `${compChip(compStyleOf(item))}${compHint(compStyleOf(item))}` : ''}` : ''}
       ${e.artist ? `<div class="radio-artist">${(() => { const a = artistOf(e.artist.id); return a ? `<img class="portrait tiny" src="${face(a)}" alt="">` : ''; })()}<span>${esc(e.artist.name)}</span>${e.artist.quirks && e.artist.quirks.length ? `<span class="muted small">· ${esc(e.artist.quirks.map(q => tx(QUIRKS[q] || { en: q })).join(', '))}</span>` : ''}</div>` : ''}
@@ -2230,11 +2404,22 @@ export function createRadio({ root, t, tx, esc, store, options, recipes, player,
       <div class="radio-meta">${esc(e.key)} · ${e.bpm} BPM · ${esc(e.meter)}${e.shape ? ` · ${esc(t('shape_' + e.shape))}` : ''}</div>
       <div class="radio-profile-now" data-profile-now="${esc(profileOf(item))}" title="${esc(t('radioProfileNowTip'))}">${profileLine(item)}</div>
       <div class="radio-parts">${esc(e.lead ? t('radioLeadParts', { styles: opts.styles.map(styleName).join(', ') }) : partsText(e))}</div>
-      ${item.plan ? curvePanel(item, rel, `${sec.name} · ${t('radioBar', { n: Math.floor(rel) + 1, total: item.bars })}${item.plan.extended ? ` · ${t('radioExtended', { t: secs(item.plan.extended * extendSeconds(item.plan)) })}` : ''}`) : `<div class="radio-pos">${e.lead ? '' : curve(e, rel)}<span>${esc(sec.name)} · ${esc(t('radioBar', { n: Math.floor(rel) + 1, total: item.bars }))}</span></div>`}
+      <div class="radio-where muted"></div>
       <div class="lbl">${esc(t('radioComing'))}</div>
       <p class="hint muted small radio-prep"${prepText ? '' : ' hidden'}>${esc(prepText)}</p>
       <ul class="radio-next">${next.map(nextRow).join('') || `<li class="muted">${esc(t('radioNoChanges'))}</li>`}</ul>
       <div class="radio-after muted">${nextSong ? esc(t('radioAfter', { title: nextSong.song.title })) + (onTrial(nextSong.entry) ? ` · ${esc(t('inventTrialSong'))}` : '') : esc(t('radioPreparing'))}${nextSong && e.transition && !item.cut ? ` · ${esc(e.transition.kind === 'cut' ? t('radioNextTxCut') : t('radioNextTx', { kind: t(`tx:${e.transition.kind}`), bars: e.transition.bars }))}` : ''}</div>`;
+    setText(box.querySelector('.radio-where'), whereText(item, rel));
+  }
+  // the player's tick (with cyc) and every change of the song on air (without: the shown parts built again)
+  function renderNow(cyc) {
+    if (dragging) return;
+    const rt = root.querySelector('#radio-rec-time'); if (rt) rt.textContent = clockOf(recElapsed());
+    renderSteer();
+    paintExtend();
+    renderStrip(cyc);
+    renderCurve(cyc);
+    renderDetails(cyc);
   }
 
   // ---------- compilation setup (#49) ----------
@@ -2271,9 +2456,72 @@ export function createRadio({ root, t, tx, esc, store, options, recipes, player,
     return `${item.custom ? SLIDERS : ''}<span>${esc(parts.join(' · '))}</span>`;
   }
   let customOpen = store.get('coding-misk-radio-custom-open', true) !== false;
+  // ---------- the Radio's three views (layouts-and-navigation D10) ----------
+  // the ON AIR strip on top, the section navigation, then Console (the curve and the console), Program (the song on air
+  // in detail and the choices for the next songs) and History; each view made of the panels its placement names (D9,
+  // coding-misk-panels). The navigation and its host stay across renders; the strip and the views are drawn by render().
+  const VIEW_IDS = SECTION_VIEWS.radio;
+  const place = () => placement || (placement = defaultPlacement());
+  let curView = viewToOpen(store.get(VIEWS_KEY, null), 'radio', VIEW_IDS), nav = null, moreOpen = false;
+  function navViews() {
+    const it = S && S.stream[S.onAir], n = it ? pendingCount(it, relNow()) : 0, nx = S && S.stream[S.onAir + 1];
+    return [
+      { id: 'console', name: t('radioViewConsole'), icon: RADIO_ICONS.console, panel: 'radio-v-console', tip: t('radioViewConsoleTip'), changed: n || null, changedTip: n ? t('radioPendTip', { n }) : '', live: !!S && S.paused === undefined, liveTip: t('radioOnAir') },
+      { id: 'program', name: t('radioViewProgram'), icon: RADIO_ICONS.program, panel: 'radio-v-program', tip: t('radioViewProgramTip'), status: nx ? t('radioAfter', { title: nx.song.title }) : '' },
+      { id: 'history', name: t('radioHistory'), icon: RADIO_ICONS.history, panel: 'radio-v-history', tip: t('radioViewHistoryTip'), count: history.length || null, countTip: history.length ? t('radioHistCount', { n: history.length }) : '' },
+    ];
+  }
+  function skeleton() {
+    if (root.querySelector(':scope > #radio-nav')) return;
+    root.innerHTML = '<div class="radio-strip" id="radio-strip"></div><div class="radio-nav" id="radio-nav"></div><div class="radio-body" id="radio-body"></div>';
+    nav = createNav({
+      host: root.querySelector('#radio-nav'), section: 'radio', label: () => t('radioViews'), store, t, switchIcon: NAV_SWITCH, allIcon: NAV_ALL, helpIcon: HELP_Q, help: () => 'radio',
+      measure: () => root, views: navViews, current: () => curView, onSelect: id => showView(id), onForm: f => { root.dataset.nav = f; },
+      // Up and Down on the row of tabs: the energy shortcuts while a song is on air (else nothing, as on every navigation)
+      passKeys: k => (k === 'ArrowUp' || k === 'ArrowDown') && !!S,
+    });
+    // the strip's height for the navigation that sticks under it
+    const strip = root.querySelector('#radio-strip'), setH = () => root.style.setProperty('--rstrip-h', `${strip.offsetHeight}px`);
+    if (window.ResizeObserver) new ResizeObserver(setH).observe(strip);
+  }
+  // a view shown: the others hidden, its stale parts drawn once, the choice remembered (coding-misk-section-views); the
+  // page scrolled so the view starts under the strip and the navigation when they stick
+  function showView(id) {
+    if (!VIEW_IDS.includes(id)) return;
+    curView = id;
+    try { store.set(VIEWS_KEY, { ...normalizeViews(store.get(VIEWS_KEY, null)), radio: id }); } catch (e) { /* storage off */ }
+    for (const sec of root.querySelectorAll('[data-radio-view]')) sec.hidden = sec.dataset.radioView !== id;
+    if (id === 'console' && stale.steer) renderSteer(true);
+    renderNow();
+    if (nav) nav.render();
+    const v = root.querySelector(`#radio-v-${id}`);
+    if (v && !root.hidden) {
+      const stick = Math.max(...[root.querySelector('#radio-strip'), root.dataset.nav === 'tabs' ? root.querySelector('#radio-nav') : null].filter(Boolean).map(x => x.getBoundingClientRect().bottom));
+      const top = v.getBoundingClientRect().top;
+      if (top < stick) window.scrollBy(0, top - stick - 8);
+    }
+  }
+  // the console drawn now even in another view (a shortcut pressed in Program or History finds its button as it is)
+  let steerAnyway = false;
+  function consoleNow() {
+    if (viewShown('console') && !stale.steer) return;
+    steerAnyway = true;
+    try { renderSteer(true); } finally { steerAnyway = false; }
+    stale.steer = !viewShown('console');
+  }
+  function setMore(v) {
+    moreOpen = !!v;
+    const m = root.querySelector('#radio-more'), b = root.querySelector('#radio-more-btn');
+    if (m) m.classList.toggle('open', moreOpen);
+    if (b) b.setAttribute('aria-expanded', String(moreOpen));
+  }
+  document.addEventListener('click', e => { if (moreOpen && !e.target.closest('#radio-more, #radio-more-btn')) setMore(false); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && moreOpen) { setMore(false); const b = root.querySelector('#radio-more-btn'); if (b && b.offsetParent) b.focus(); } });
+
   // split (#82, the natural song change): the console is drawn in a task of its own after the rest; meanwhile the old
   // console stays in place (no empty frame)
   function render({ split = false } = {}) {
+    skeleton();
     const on = !!S;
     const oldSteer = split ? root.querySelector('#radio-steer') : null;
     const paused = on && S.paused !== undefined, tip = k => `title="${esc(t(k))}"`;
@@ -2283,26 +2531,32 @@ export function createRadio({ root, t, tx, esc, store, options, recipes, player,
     const comp = opts.compilation !== 'off', onAirOpts = S && S.stream[S.onAir] && S.stream[S.onAir].base ? S.stream[S.onAir].base.opts : null;
     const knobValue = k => (comp && typeof opts.compLocks[k] !== 'number' && onAirOpts && typeof onAirOpts[k] === 'number' ? Math.round(onAirOpts[k] * 100) / 100 : opts[k]);
     const knobMark = k => !comp ? '' : typeof opts.compLocks[k] === 'number' ? `<button class="knob-lock" data-unlock="${k}" title="${esc(t('compKnobHeld'))}" aria-label="${esc(t('compKnobHeld'))}">${LOCK}</button>` : '';
-    const slider = (k, label, help) => knobSlider(sc, k, label, help, { value: knobValue(k), mark: knobMark(k), fromComp: comp });
-    root.innerHTML = `<p class="intro">${esc(t('introRadio'))}</p>
-    <div class="radio-grid">
-      <div class="card radio-ctrls">
-        <div class="onair-bar ${on && !paused ? 'on' : ''}" ${tip('tipOnAir')}><span>${esc(paused ? t('radioPaused') : on ? t('radioOnAir') : t('radioOffAir'))}</span></div>
-        <div class="radio-onair">
-          <button class="btn primary radio-start" id="radio-start" aria-pressed="${on}" ${tip(on ? 'tipStop' : 'tipStart')}>${on ? '■ ' + esc(t('radioStop')) : '▶ ' + esc(t('radioStart'))}</button>
-          <button class="btn" id="radio-pause" ${on ? '' : 'disabled'} ${tip(paused ? 'tipResume' : 'tipPause')}>${paused ? '▶ ' + esc(t('radioResume')) : '❚❚ ' + esc(t('radioPause'))}</button>
-          <button class="btn" id="radio-skip" ${on && !paused && !S.skipping ? '' : 'disabled'}${on && S.skipping ? ' aria-busy="true"' : ''} ${tip('tipSkip')}>⏭ ${esc(t(on && S.skipping ? 'radioSkipping' : 'radioSkip'))}</button>
-          <button class="btn" id="radio-pl" ${on && !S.limit ? '' : 'disabled'} ${tip('tipSessionPl')}>${esc(t('addToPlaylist'))}</button>
-          <span class="radio-vol" ${tip('volumeAll')}><button class="btn icon" id="radio-mute" aria-label="${esc(t('mute'))}"></button><input type="range" id="radio-volume" min="0" max="100" step="1" value="${player.volume().volume}" aria-label="${esc(t('volumeAll'))}"><output id="radio-volume-out"></output></span>
+    // (kc: the knob's colour in ALU and GRAFITE, theme-alu D11: chaos blue, energy green, complexity white, narrator orange)
+    const slider = (k, label, help) => knobSlider(sc, k, label, help, { value: knobValue(k), mark: knobMark(k), fromComp: comp, kc: { chaos: 1, energy: 2, complexity: 3, talk: 4 }[k] });
+    // the ON AIR strip (D10): lamp, the song (renderStrip), the song's actions, Export and Record in "More" when the strip
+    // is narrow (a container query on the strip's width), the volume (the help icon ends the navigation, ui-polish D1)
+    root.querySelector('#radio-strip').innerHTML = `<span class="onair ${on && !paused ? 'on' : ''}" ${tip('tipOnAir')}>${esc(paused ? t('radioPaused') : on ? t('radioOnAir') : t('radioOffAir'))}</span>
+      <span class="rs-now" id="radio-strip-now"></span>
+      <div class="radio-onair rs-acts">
+        ${phSlot('radio')}
+        <button class="btn" id="radio-save" ${on ? '' : 'disabled'} ${tip('tipSave')}>${esc(t('radioSave'))}</button>
+        <button class="btn" id="radio-open" ${on ? '' : 'disabled'} ${tip('tipOpen')}>${esc(t('radioOpen'))}</button>
+        <button class="btn" id="radio-pl" ${on && !S.limit ? '' : 'disabled'} ${tip('tipSessionPl')}>${esc(t('addToPlaylist'))}</button>
+        <div class="rs-more radio-out${moreOpen ? ' open' : ''}" id="radio-more" role="group" aria-label="${esc(t('radioMoreTip'))}">
+          <span class="out-combo"><button class="btn" id="radio-export" data-export="radio" aria-expanded="false" ${tip('tipRadioExport')}>${iconLabel(EXPORT, t('exportWav'))}</button><button class="btn rec-btn" id="radio-rec" aria-pressed="${!!recS}" ${tip(recS ? 'tipRecStop' : 'tipRec')}>${recS ? `${STOP}<span class="ico-l">${esc(t('recStop'))}</span> <span class="rec-time" id="radio-rec-time">${clockOf(recElapsed())}</span>` : iconLabel(RECORD, t('recStart'))}</button>${player.outKindButton()}<button class="combo-gear" id="radio-video-set" data-export-gear aria-label="${esc(t('tipVideoSettings'))}" ${tip('tipVideoSettings')}>${GEAR}</button></span>
         </div>
-        <div class="radio-out">
-          <span class="out-combo"><button class="btn" id="radio-export" data-export="radio" aria-expanded="false" ${tip('tipRadioExport')}>${esc(t('exportWav'))}</button><button class="btn rec-btn" id="radio-rec" aria-pressed="${!!recS}" ${tip(recS ? 'tipRecStop' : 'tipRec')}>${recS ? `■ ${esc(t('recStop'))} <span class="rec-time" id="radio-rec-time">${clockOf(recElapsed())}</span>` : `● ${esc(t('recStart'))}`}</button>${player.outKindButton()}<button class="combo-gear" id="radio-video-set" aria-label="${esc(t('tipVideoSettings'))}" ${tip('tipVideoSettings')}>${GEAR}</button></span>
-
-        </div>
-        <div class="comp-row"><span class="out-combo"><button class="btn comp-btn" id="radio-comp" aria-pressed="${opts.compilation !== 'off'}" title="${esc(t('compTip'))} · ${esc(opts.compilation === 'song' ? t('compEverySong') : opts.compilation === 'some' ? t('compEverySome') : t('compOff'))}">${esc(t('compBtn'))}<span class="comp-lamps" aria-hidden="true"><i class="${opts.compilation === 'song' ? 'on' : ''}"></i><b>1</b><i class="${opts.compilation === 'some' ? 'on' : ''}"></i><b>2–4</b></span></button>
+        <button class="btn icon rs-more-btn${recS ? ' rec-on' : ''}" id="radio-more-btn" aria-expanded="${moreOpen}" aria-controls="radio-more" aria-label="${esc(t('radioMore'))}: ${esc(t('radioMoreTip'))}" title="${esc(t('radioMoreTip'))}">${MORE}</button>
+        <span class="radio-vol" ${tip('volumeAll')}><button class="btn icon" id="radio-mute" aria-label="${esc(t('mute'))}"></button><input type="range" id="radio-volume" min="0" max="100" step="1" value="${player.volume().volume}" aria-label="${esc(t('volumeAll'))}"><output id="radio-volume-out"></output></span>
+      </div>`;
+    // the panels (D9): each one's html; the choices for the next songs share one card
+    const P = {
+      'radio.curve': () => '<div class="card radio-curvecard" id="radio-curve" data-panel="radio.curve"></div>',
+      'radio.console': () => '<div class="card radio-steer" id="radio-steer" data-panel="radio.console"></div>',
+      'radio.now': () => '<div class="card radio-now" id="radio-now" data-panel="radio.now"></div>',
+      'radio.compilation': () => `<div class="comp-row"><span class="out-combo"><button class="btn comp-btn" id="radio-comp" aria-pressed="${opts.compilation !== 'off'}" title="${esc(t('compTip'))} · ${esc(opts.compilation === 'song' ? t('compEverySong') : opts.compilation === 'some' ? t('compEverySome') : t('compOff'))}">${esc(t('compBtn'))}<span class="comp-lamps" aria-hidden="true"><i class="${opts.compilation === 'song' ? 'on' : ''}"></i><b>1</b><i class="${opts.compilation === 'some' ? 'on' : ''}"></i><b>2–4</b></span></button>
           <button class="comp-setup-btn" id="radio-comp-setup" aria-expanded="${compOpen}" aria-label="${esc(t('compSetup'))}" ${tip('compSetupTip')}>${GEAR}<span class="comp-lcd">${esc(presetName(opts.compPreset))}</span></button></span></div>
-        ${compOpen ? setupPanel() : ''}
-        ${(() => {
+        ${compOpen ? setupPanel() : ''}`,
+      'radio.next': () => `${(() => {
           // the compilation sets artist and styles aside; the invented style's chip is live, so it sits outside the dimming
           const aside = h => (comp ? `<div class="set-aside">${h}</div>` : h), cs = compStyleOf(S && S.stream[S.onAir]);
           const hintP = comp ? `<p class="hint muted small">${esc(t('compAside'))}</p>` : '';
@@ -2316,49 +2570,53 @@ export function createRadio({ root, t, tx, esc, store, options, recipes, player,
         })()}
         ${diceRow(sc)}
         ${comp ? `<p class="hint muted small comp-knobs-hint">${esc(t('compKnobAutoTip'))}</p>` : ''}<div class="ctrls three">${slider('chaos', 'radioChaos', 'tipChaos')}${slider('energy', 'radioEnergy', 'tipEnergy')}${slider('complexity', 'radioComplexity', 'tipComplexity')}</div>
-        ${materialSeg(sc, { showDefault: true })}
-        <div class="radio-how">
+        ${materialSeg(sc, { showDefault: true })}`,
+      'radio.how': () => `<div class="radio-how">
           <label class="ctrl" ${tip('tipTransition')}><span class="lbl">${esc(t('radioTransition'))}</span><select id="radio-transition" data-no-knob>${['artist', ...TRANSITION_KINDS].map(k => `<option value="${k}"${opts.transition === k ? ' selected' : ''}>${esc(t(k === 'artist' ? 'byArtist' : `tx:${k}`))}</option>`).join('')}</select></label>
           <label class="ctrl" ${tip('tipHarmony')}><span class="lbl">${esc(t('radioHarmony'))}</span><select id="radio-harmony" data-no-knob>${['artist', ...HARMONY_MODES].map(k => `<option value="${k}"${opts.harmony === k ? ' selected' : ''}>${esc(t(k === 'artist' ? 'byArtist' : `harmony:${k}`))}</option>`).join('')}</select></label>
           ${profileSelect(sc)}
           <label class="ctrl" ${tip('radioIncomingTip')}><span class="lbl">${esc(t('radioIncoming'))}</span><select id="radio-incoming" data-no-knob>${['profile', 'hidden', 'visible'].map(k => `<option value="${k}"${opts.incoming === k ? ' selected' : ''}>${esc(t(`incoming:${k}`))}</option>`).join('')}</select></label>
         </div>
-        <div class="radio-length">${lengthChips(sc)}<p class="hint muted small" id="radio-length-line">${esc(t(hasLength(opts.length) ? 'radioLenOn' : 'radioLenOff'))}</p>${ctl.freed ? `<p class="hint muted small" id="radio-target-off">${esc(t('radioTargetOff'))}</p>` : ''}</div>
-        ${voicesGroup(sc, { talkKnob: slider('talk', 'radioTalk', 'tipTalk'), vfold })}
-        ${opts.profile === 'custom' ? customPanel(sc, { open: customOpen, ...radioCustomC() }) : ''}
-        <p class="hint muted">${esc(t('radioNextHint'))}</p>
-        <div class="radio-seed">
-          <div class="ctrl grow" ${tip('tipSeed')}><label class="lbl" for="radio-seed">${esc(t('radioSeed'))}</label><input id="radio-seed" type="text" maxlength="40" autocomplete="off" placeholder="${esc(t('radioSeedAuto'))}" value="${esc(on ? S.recipe.seed : seedField)}" ${on ? 'readonly' : ''}></div>
-          <button class="btn" id="radio-replay" ${on || history.length ? '' : 'disabled'} ${tip('tipReplay')}>↺ ${esc(t('radioReplay'))}</button>
-          <button class="btn" id="radio-rec-start" ${on || history.length ? '' : 'disabled'} ${tip('tipRecFromStart')}>● ${esc(t('recFromStart'))}</button>
+        <div class="radio-length">${lengthChips(sc)}<p class="hint muted small" id="radio-length-line">${esc(t(hasLength(opts.length) ? 'radioLenOn' : 'radioLenOff'))}</p>${ctl.freed ? `<p class="hint muted small" id="radio-target-off">${esc(t('radioTargetOff'))}</p>` : ''}</div>`,
+      'radio.voices': () => voicesGroup(sc, { talkKnob: slider('talk', 'radioTalk', 'tipTalk'), vfold }),
+      'radio.custom': () => (opts.profile === 'custom' ? customPanel(sc, { open: customOpen, ...radioCustomC() }) : ''),
+      'radio.seed': () => `<p class="hint muted">${esc(t('radioNextHint'))}</p>
+        <div class="radio-seed"><div class="ctrl grow" ${tip('tipSeed')}><label class="lbl" for="radio-seed">${esc(t('radioSeed'))}</label><input id="radio-seed" type="text" maxlength="40" autocomplete="off" placeholder="${esc(t('radioSeedAuto'))}" value="${esc(on ? S.recipe.seed : seedField)}" ${on ? 'readonly' : ''}></div></div>`,
+      'radio.history': () => `<div class="card radio-history" data-panel="radio.history">
+        <div class="radio-seed radio-hist-acts">
+          <button class="btn" id="radio-replay" ${on || history.length ? '' : 'disabled'} ${tip('tipReplay')}>${iconLabel(REPLAY, t('radioReplay'))}</button>
+          <button class="btn" id="radio-rec-start" ${on || history.length ? '' : 'disabled'} ${tip('tipRecFromStart')}>${iconLabel(RECORD, t('recFromStart'))}</button>
         </div>
-        <div class="actions">
-          <button class="btn" id="radio-save" ${on ? '' : 'disabled'} ${tip('tipSave')}>${esc(t('radioSave'))}</button>
-          <button class="btn" id="radio-open" ${on ? '' : 'disabled'} ${tip('tipOpen')}>${esc(t('radioOpen'))}</button>
-        </div>
-      </div>
-      <div class="card radio-now" id="radio-now" aria-live="polite"></div>
-    </div>
-    <div class="card radio-steer" id="radio-steer"></div>
-    <div class="card radio-history">
-      <div class="lbl">${esc(t('radioHistory'))}</div>
-      ${history.length ? `<ol class="radio-hist">${history.map((h, i) => `<li><span class="when">${esc(new Date(h.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }))}</span> <strong>${esc(h.title)}</strong> <span class="muted">${esc(h.styles.map(styleName).join(' + '))} · ${esc(t('radioSeed'))} ${esc(h.seed)}</span>
-        <span class="hist-actions"><button class="btn small" data-hist-save="${i}" ${tip('tipSave')}>${esc(t('radioSave'))}</button><button class="btn small" data-hist-open="${i}" ${tip('tipOpen')}>${esc(t('radioOpen'))}</button>${h.recipe ? `<button class="btn small" data-hist-pl="${i}" ${tip('tipSessionPl')}>${esc(t('addToPlaylist'))}</button>` : ''}</span></li>`).join('')}</ol>` : `<p class="muted">${esc(t('radioNoHistory'))}</p>`}
-    </div>`;
+        <div class="lbl">${esc(t('radioHistory'))}</div>
+        ${history.length ? `<ol class="radio-hist">${history.map((h, i) => `<li><span class="when">${esc(new Date(h.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }))}</span> <strong>${esc(h.title)}</strong> <span class="muted">${esc(h.styles.map(styleName).join(' + '))} · ${esc(t('radioSeed'))} ${esc(h.seed)}</span>
+          <span class="hist-actions"><button class="btn small" data-hist-save="${i}" ${tip('tipSave')}>${esc(t('radioSave'))}</button><button class="btn small" data-hist-open="${i}" ${tip('tipOpen')}>${esc(t('radioOpen'))}</button>${h.recipe ? `<button class="btn small" data-hist-pl="${i}" ${tip('tipSessionPl')}>${esc(t('addToPlaylist'))}</button>` : ''}</span></li>`).join('')}</ol>` : `<p class="muted">${esc(t('radioNoHistory'))}</p>`}
+      </div>`,
+    };
+    const OWN_CARD = new Set(['radio.curve', 'radio.console', 'radio.now', 'radio.history']);
+    const viewHtml = v => {
+      let out = '', group = [];
+      const flush = () => { if (group.length) out += `<div class="card radio-ctrls">${group.map(id => `<div class="rpanel" data-panel="${id}">${P[id]()}</div>`).join('')}</div>`; group = []; };
+      for (const id of viewPanels(place(), 'radio', v)) { if (!P[id]) continue; if (OWN_CARD.has(id)) { flush(); out += P[id](); } else group.push(id); }
+      flush();
+      return out;
+    };
+    root.querySelector('#radio-body').innerHTML = VIEW_IDS.map(v => `<section class="radio-view radio-v-${v}" id="radio-v-${v}" data-radio-view="${v}"${v === curView ? '' : ' hidden'}>${viewHtml(v)}</section>`).join('');
+    stripMemo = null; curveMemo = null; nowMemo = null; stale.curve = true; stale.now = true; stale.steer = true;
     steerKey = '';
     renderNow();
     const fresh = oldSteer && root.querySelector('#radio-steer');
-    if (fresh && oldSteer.dataset.k !== undefined) { fresh.replaceWith(oldSteer); const mine = S; setTimeout(() => { if (S === mine && root.contains(oldSteer)) renderSteer(true); }, 0); }
+    if (fresh && oldSteer.dataset.k !== undefined) { fresh.replaceWith(oldSteer); const mine = S; stale.steer = !viewShown('console'); setTimeout(() => { if (S === mine && root.contains(oldSteer)) renderSteer(true); }, 0); }
     else renderSteer(true);
     player.renderVolume();
+    nav.render();
   }
 
   root.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
-    if (b.id === 'radio-start') return S ? stop() : start();
-    if (b.id === 'radio-skip') return skip();
+    if (b.id === 'radio-more-btn') { e.stopPropagation(); return setMore(!moreOpen); }
     if (b.id === 'radio-rec') return recS ? stopRec() : startRec(player.outKind() === 'video');
-    if (b.id === 'radio-video-set') return player.openVideoSettings();
+    // (#radio-video-set: the app's export gear opens Settings, export-gear-playlist D1)
+    if (b.id === 'radio-video-set') return;
     if (b.id === 'radio-export') {
       // a second tap cancels an export running; otherwise the range panel opens and closes
       if (player.exporting()) return player.exportRadio(null);
@@ -2368,13 +2626,15 @@ export function createRadio({ root, t, tx, esc, store, options, recipes, player,
       const radioOpt = (k, label) => `<label class="rx-opt"><input type="radio" name="rx-kind" value="${k}"${r.kind === k ? ' checked' : ''}${k === 'now' && !on ? ' disabled' : ''}> ${label}</label>`;
       b.closest('.out-combo').insertAdjacentHTML('afterend', `<div class="radio-export-menu card" role="dialog" aria-label="${esc(t('radioExportTitle'))}">
         <span class="lbl">${esc(t('radioExportTitle'))}</span>
+        <div class="rx-group" role="radiogroup" aria-label="${esc(t('radioExportTitle'))}">
         ${radioOpt('now', esc(on ? t('rxNow', { n: S.stream[S.onAir].n + 1 }) : t('rxNowOff')))}
         ${radioOpt('this', esc(on ? t('rxThis', { title: S.stream[S.onAir].song.title }) : t('rxThisOff')))}
         ${radioOpt('songs', `${esc(t('rxNext'))} <input type="number" data-rx="n" min="1" max="200" value="${r.n}" aria-label="${esc(t('rxNextN'))}"> ${esc(t('rxSongs'))}`)}
         ${radioOpt('minutes', `${esc(t('rxLength'))} <input type="number" data-rx="minutes" min="1" max="600" value="${r.minutes}" aria-label="${esc(t('rxMinutes'))}"> ${esc(t('rxMin'))} <span class="rx-exact" title="${esc(t('rxExactTip'))}"><input type="checkbox" data-rx="exact"${r.exact !== false ? ' checked' : ''}> ${esc(t('rxExact'))}</span>`)}
         ${radioOpt('clip', `${esc(t('rxClip'))} <input type="number" data-rx="seconds" min="5" max="600" value="${r.seconds || 30}" aria-label="${esc(t('rxSeconds'))}"> ${esc(t('rxSec'))} ${[15, 30, 60].map(n => `<button class="chip small" type="button" data-rx-sec="${n}">${n}</button>`).join('')}`)}
+        </div>
         <p class="hint muted">${esc(on ? t('rxHintOn') : t('rxHintOff'))}</p>
-        <div class="actions"><button class="btn primary" data-rx-go>${esc(t('exportWav'))}</button></div></div>`);
+        <div class="actions"><button class="btn primary" data-rx-go>${iconLabel(EXPORT, t('exportWav'))}</button></div></div>`);
       b.setAttribute('aria-expanded', 'true');
       return;
     }
@@ -2389,17 +2649,18 @@ export function createRadio({ root, t, tx, esc, store, options, recipes, player,
     }
     if (b.id === 'radio-rec-start') return recordFromStart();
     if (b.id === 'radio-mute') return player.toggleMute();
-    if (b.id === 'radio-pause') return S && S.paused !== undefined ? resume() : pause();
     if (b.id === 'radio-replay') {
       // replay the session on air from its first song, or the session of the latest song heard
       const recipe = S ? clone(S.recipe) : history[0] && history[0].recipe && clone(history[0].recipe);
       if (recipe) start({ recipe });
       return;
     }
-    if (b.id === 'radio-save' && S) return player.saveSong(songOut(S.stream[S.onAir]));
-    if (b.id === 'radio-open' && S) { const sg = songOut(S.stream[S.onAir]); stop(); return player.openSong(sg); }
-    if (b.dataset.histSave) return player.saveSong(history[+b.dataset.histSave].song);
-    if (b.dataset.histOpen) { const sg = history[+b.dataset.histOpen].song; stop(); return player.openSong(sg); }
+    // (the knob moves made on air become the devices' step gestures in the copy saved or opened, knobs-in-note K6)
+    if (b.id === 'radio-save' && S) return player.saveSong(knobMovesToPaths(songOut(S.stream[S.onAir])));
+    // (the radio stops only once the song really opens: unsaved changes in Compose ask first, fix-32)
+    if (b.id === 'radio-open' && S) { const sg = knobMovesToPaths(songOut(S.stream[S.onAir])); return player.openSong(sg, stop); }
+    if (b.dataset.histSave) return player.saveSong(knobMovesToPaths(history[+b.dataset.histSave].song));
+    if (b.dataset.histOpen) { const sg = knobMovesToPaths(history[+b.dataset.histOpen].song); return player.openSong(sg, stop); }
     // the song controls (new-song-panel D2): the shared rules; the radio draws again, tells what applies from the next
     // song, and redraws when a style ends a compilation
     { const wasComp = opts.compilation !== 'off', r = songControlEvent(ctl, b, 'click');
@@ -2420,7 +2681,11 @@ export function createRadio({ root, t, tx, esc, store, options, recipes, player,
     if (b.dataset.compKeep !== undefined && S) { const it = S.stream[S.onAir]; if (it.comp && it.comp.artist) { keepArtist(it.comp.artist); toast(t('diceKept')); renderNow(); } return; }
     if (b.dataset.varyPart) { varyPart = b.dataset.varyPart; return renderSteer(true); }
     // the track card (console-track-card): open and close, Sound row, Pattern row
-    if (b.dataset.card) { const id = b.dataset.card; cardOpen = cardOpen === id ? null : id; renderSteer(true); const f = root.querySelector(`#radio-steer [data-card="${CSS.escape(id)}"]`); if (f) f.focus(); return; }
+    // (several cards at once, the Mixer alone drawn again: mixer-views D2, D6)
+    if (b.dataset.card) { const id = b.dataset.card; if (cardsOpen.includes(id)) cardClose(id); else cardOpen(id); focusIn(`#radio-steer [data-card="${CSS.escape(id)}"]`); return; }
+    if (b.dataset.cardClose) { const id = b.dataset.cardClose; cardClose(id); focusIn(`#radio-steer [data-card="${CSS.escape(id)}"]`); return; }
+    if (b.dataset.cardGo) { const el = root.querySelector(`#radio-steer #tc-${CSS.escape(b.dataset.cardGo)}`); if (el) { el.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); const x = el.querySelector('[data-card-close]'); if (x) x.focus({ preventScroll: true }); } return; }
+    if (b.id === 'mix-view') { mixView = mixView === 'strip' ? 'rows' : 'strip'; try { store.set('coding-misk-radio-mixer-view', mixView); } catch (err) {} renderMixer(); focusIn('#radio-steer #mix-view'); return; }
     if (b.dataset.cardRoll) return cardRoll(b.dataset.cardRoll);
     if (b.dataset.cardChip !== undefined) { const el = b.closest('.track-card'); return el && cardChip(el.dataset.cardTrack, +b.dataset.cardChip); }
     if (b.dataset.cardUndo) return cardUndo(b.dataset.cardUndo);
@@ -2509,7 +2774,7 @@ export function createRadio({ root, t, tx, esc, store, options, recipes, player,
     if (b.dataset.unlock) { delete opts.compLocks[b.dataset.unlock]; saveOpts(); render(); return toast(t('compKnobBack')); }
     if (b.dataset.curveReset) return command({ kind: 'curve-reset', curve: b.dataset.curveReset });
     if (b.id === 'custom-toggle') { customOpen = !customOpen; try { store.set('coding-misk-radio-custom-open', customOpen); } catch (err) {} return render(); }
-    if (b.id === 'curves-toggle') { detailsOpen = !detailsOpen; try { store.set('coding-misk-radio-details', detailsOpen); } catch (err) {} return renderNow(); }
+    if (b.id === 'curves-toggle') { detailsOpen = !detailsOpen; try { store.set('coding-misk-radio-details', detailsOpen); } catch (err) {} return renderCurve(); }
   });
   // dragging a handle of a curve: the square follows the pointer, the values box shows the part, the command is
   // queued on release
@@ -2521,6 +2786,21 @@ export function createRadio({ root, t, tx, esc, store, options, recipes, player,
     if (!style || !keepStyle) return;
     keepStyle(style); toast(t('inventKept')); render();
   }
+  // (a hand on a knob of the Movement row holds the console's redraws until it lets go, sound-modulation D16)
+  // (the hardware theme's knob or fader and the ALU knob sit beside the range, in its .tc-knob; #96, kn2: a hand held
+  // still on them let the console be drawn again, and the drag lost its knob. The value goes when the hand lets go.)
+  let knobGrab = null;
+  root.addEventListener('pointerdown', e => {
+    const box = e.target.closest && e.target.closest('.tc-knob'), inp = box && box.querySelector('[data-card-knob]');
+    if (inp && e.target.closest('input[type=range], .knob, .fader, .aknob')) { knobHeld = Infinity; knobGrab = inp; }
+  });
+  const knobLetGo = () => {
+    if (knobHeld !== Infinity) return;
+    knobHeld = performance.now();
+    const el = knobGrab; knobGrab = null;
+    if (el && knobPending === el) knobSend(el);
+  };
+  window.addEventListener('pointerup', knobLetGo); window.addEventListener('pointercancel', knobLetGo);
   root.addEventListener('pointerdown', e => {
     const kb = e.target.closest && e.target.closest('[data-comp-keep-style]');
     if (kb && e.button === 0) { e.preventDefault(); return keepCompStyle(); }
@@ -2535,7 +2815,7 @@ export function createRadio({ root, t, tx, esc, store, options, recipes, player,
       if (e.pointerType !== 'mouse') return;
       const svg = e.target.closest && e.target.closest('.curves svg.radio-curve');
       const d = svg ? partAt(svg, e.clientX) : null;
-      if (d !== hoverD) { hoverD = d; renderNow(); }
+      if (d !== hoverD) { hoverD = d; renderCurve(); }
       showTip(onAir(), d, e.clientX, e.clientY);
       return;
     }
@@ -2551,7 +2831,7 @@ export function createRadio({ root, t, tx, esc, store, options, recipes, player,
     const line = svg.querySelector('polyline.line'), pts = line.getAttribute('points').split(' ');
     pts[dragging.d] = `${pts[dragging.d].split(',')[0]},${cy.toFixed(1)}`; line.setAttribute('points', pts.join(' '));
   });
-  root.addEventListener('pointerleave', () => { if (hoverD !== null && !dragging) { hoverD = null; tipBox.hidden = true; renderNow(); } });
+  root.addEventListener('pointerleave', () => { if (hoverD !== null && !dragging) { hoverD = null; tipBox.hidden = true; renderCurve(); } });
   const endDrag = () => { if (!dragging) return; const { d, value, curve } = dragging; dragging = null; tipBox.hidden = true; if (value !== null) command({ kind: 'curve', d, value, ...(curve ? { curve } : {}) }); else renderNow(); };
   root.addEventListener('pointerup', endDrag);
   root.addEventListener('pointercancel', endDrag);
@@ -2560,10 +2840,12 @@ export function createRadio({ root, t, tx, esc, store, options, recipes, player,
   root.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches && e.target.matches('[data-sv-line]')) { e.preventDefault(); sv.line = e.target.value; sayLine('now'); } });
   // Escape in a track card closes it, the focus back on its name (console-track-card D1)
   root.addEventListener('keydown', e => {
-    if (e.key !== 'Escape' || !cardOpen || !e.target.closest || !e.target.closest('#radio-steer .track-card, #radio-steer [data-card]')) return;
+    const el = e.key === 'Escape' && e.target.closest && e.target.closest('#radio-steer .track-card, #radio-steer [data-card]');
+    const id = el && (el.dataset.cardTrack || el.dataset.card);
+    if (!id || !cardsOpen.includes(id)) return;
     e.preventDefault(); e.stopPropagation();
-    const id = cardOpen; cardOpen = null; renderSteer(true);
-    const f = root.querySelector(`#radio-steer [data-card="${CSS.escape(id)}"]`); if (f) f.focus();
+    cardClose(id);
+    focusIn(`#radio-steer [data-card="${CSS.escape(id)}"]`);
   });
   // the panel's search (saved-patterns-list): Escape clears it, a second Escape leaves it; the down arrow goes to the
   // first pattern's listen button
@@ -2574,7 +2856,11 @@ export function createRadio({ root, t, tx, esc, store, options, recipes, player,
   });
   root.addEventListener('scroll', e => { if (e.target.classList && e.target.classList.contains('sp-scroll')) { spScroll = e.target.scrollTop; spFade(e.target); } }, true);
   document.addEventListener('keydown', e => {
-    if (root.hidden || !S || e.ctrlKey || e.metaKey || e.altKey || e.target.closest('input, select, textarea, [contenteditable], strudel-editor, .cm-editor')) return;
+    if (e.defaultPrevented || root.hidden || !S || e.ctrlKey || e.metaKey || e.altKey || e.target.closest('input, select, textarea, [contenteditable], strudel-editor, .cm-editor')) return;
+    // (the shortcuts work in every view, owner decision 5: the console is drawn first when its view is hidden, so a
+    // button is found as it is now; P and I, which focus a part of the console, open its view)
+    if (/^Digit[1-8]$/.test(e.code || '') || Object.values(KEYS_OF).includes(e.key)) consoleNow();
+    if (['p', 'P', 'i'].includes(e.key) && curView !== 'console') showView('console');
     // digits 1 to 8: + of the instruments in the console's order; with Shift: − (by the key's position, any layout)
     const digit = /^Digit([1-8])$/.exec(e.code || '');
     if (digit) {
@@ -2613,6 +2899,8 @@ export function createRadio({ root, t, tx, esc, store, options, recipes, player,
     if (e.target.dataset.varyTarget !== undefined) { varyTarget = e.target.value; return renderSteer(true); }
     if (e.target.dataset.riser) { riserForm[e.target.dataset.riser] = e.target.value; return renderSteer(true); }
     if (e.target.dataset.mixVol) command({ kind: 'volume', track: e.target.dataset.mixVol, value: +e.target.value });
+    // a knob of the Movement row (sound-modulation D16): the value the hand left, on the next bar
+    if (e.target.dataset.cardKnob) knobSend(e.target);
     if (e.target.dataset.opt && opts.compilation !== 'off') render();
     if (e.target.id === 'radio-transition') { opts.transition = e.target.value; saveOpts(); }
     if (e.target.id === 'comp-preset') { const k = e.target.value, src = PRESETS[k] || userPresets()[k]; if (src) { opts.compSetup = JSON.parse(JSON.stringify(src)); opts.compPreset = k; saveOpts(); render(); } }
@@ -2624,7 +2912,38 @@ export function createRadio({ root, t, tx, esc, store, options, recipes, player,
     if (e.target.matches('[data-sv-preset]')) { sv.preset = e.target.value; renderSteer(true); }
     if (e.target.matches('[data-sv-style]')) { sv.style = e.target.value; renderSteer(true); }
   });
+  // a knob of the Movement row (sound-modulation D16): the value the hand left, on the next bar; sent when the range
+  // says change, or 400 ms after the last move (the hardware theme's knob sends input only)
+  let knobTimer = 0, knobPending = null;
+  // (400 ms after the last move: sent unless a hand still holds the knob, then on its release)
+  const knobIdle = el => { if (knobHeld !== Infinity) knobSend(el); };
+  function knobSend(el) {
+    clearTimeout(knobTimer); knobPending = null; if (knobHeld !== Infinity) knobHeld = 0;
+    if (el.isConnected) command({ kind: 'knob', track: el.dataset.cardKnob, dev: el.dataset.dev, value: +el.value });
+    knobLive(el, true);
+  }
+  // knobs-in-note K1 (task 1.4): while the song plays on air, the hand's offset on the knob's live bus moves the notes
+  // already sounding; the value itself reaches the song as the knob command on the next bar, where the new notes read a
+  // fresh bus (released: the flip waits for that bar). Never recorded as a gesture (D8): the radio writes no path.
+  function knobLive(el, released) {
+    if (!liveBus || !S || S.paused !== undefined) return;
+    const it = S.stream[S.onAir], song = it && it.song;
+    if (!song || !Array.isArray(song.tracks)) return;
+    // (the knob numbers of the code on air: the song's tracks as they are on the bar playing, devices added by steps too)
+    const tracks = stateAt(song, Math.max(0, Math.floor(relNow()))).song.tracks || [];
+    const ti = tracks.findIndex(x => x.id === el.dataset.cardKnob), e = liveKnobs(tracks).find(k => k.track === ti && k.key === el.dataset.dev);
+    if (!e) return;
+    if (released) { liveBus.release(e.n, Math.floor(nowBar()) + 1); return; }
+    const tr = knobTrack(it, el.dataset.cardKnob), d = tr && (tr.rack || []).find(x => isMove(x) && x.on !== false && moveKey(x) === el.dataset.dev), lm = d && liveMap(d);
+    if (!lm) return;
+    const dv = +el.value - knobOf(d).value;
+    liveBus.set(e.n, lm.sweep ? sweepOffsetAt(movesOf([d])[0], relNow(), (tr.clips || []).map(c => c.start).filter(Number.isFinite), dv) / lm.da : dv);
+  }
   root.addEventListener('input', e => {
+    // (a knob being turned: its value shown, the console not drawn again until it is let go)
+    if (e.target.dataset.cardKnob) { if (knobHeld !== Infinity) knobHeld = performance.now(); const o = e.target.closest('.tc-knob').querySelector('.tc-knob-v'), [, target] = e.target.dataset.dev.split('|'), spec = MOVE_DEVICES[e.target.dataset.dev.split('|')[0]]; const v = knobText({ arg: spec ? spec.knob : '', value: +e.target.value }, target); if (o) o.textContent = v; e.target.setAttribute('aria-valuetext', v); if (spec) setGraphArg(e.target.closest('.tc-knob').querySelector('.dgraph'), spec.knob, +e.target.value); clearTimeout(knobTimer); const el = e.target; knobLive(el, false); knobPending = el; knobTimer = setTimeout(() => knobIdle(el), 400); return; }
+    // (a Mixer fader: its value under it follows the hand, the volume is sent on change, mixer-views D3)
+    if (e.target.dataset.mixVol) { const o = e.target.parentNode.querySelector('.mix-val'); if (o) o.textContent = (+e.target.value).toFixed(2); return; }
     const k = e.target.dataset.opt;
     if (k || (e.target.type === 'range' && e.target.dataset.vsound)) songControlEvent(ctl, e.target, 'input');
     if (e.target.id === 'radio-seed') seedField = e.target.value.trim();
@@ -2699,15 +3018,22 @@ export function createRadio({ root, t, tx, esc, store, options, recipes, player,
 
   return {
     render, tick, stop, start, skip, pause, resume, afterHand, restart, seek, command, cancel, pend, cancelPend, info, captions, needs, samplesArrived, setPrep, soulSource, continueSong, playSession, rebuild, exportItems, airSongs,
+    // a playlist's session song opened as the Radio's Open in Compose opens the song on air (playlist-open-in-compose D2, D4)
+    composeCopy, openInCompose: sg => player.openSong(sg, stop),
     // the session on air as a playlist item (#38)
     get sessionNow() { return S && !S.limit ? sessionItem(S.recipe, S.onAir + 1, S.stream[0].song.title) : null; },
     get steering() { if (!S) return null; const it = S.stream[S.onAir]; if (!it.plan) return { n: it.n, lead: true, commands: [], plan: null, song: it.song, recipe: clone(S.recipe) }; return { n: it.n, commands: it.commands.map(c => ({ ...c })), plan: { bars: it.plan.bars, phrase: it.plan.phrase, targets: it.plan.plan.map(d => d.target), curves: it.plan.plan.map(d => d.curves || {}), roles: it.plan.plan.map(d => d.role), locked: it.plan.locked || [], lockedParts: it.plan.lockedParts || [], added: clone(it.plan.added || []), risers: clone(it.plan.risers || []), usualHigh: it.plan.usualHigh, hardMax: it.plan.hardMax, gestures: clone(it.plan.gestures || []) }, song: it.song, recipe: clone(S.recipe) }; },
     get paused() { return !!S && S.paused !== undefined; },
+    // the Radio's views (layouts-and-navigation D10): open one, the one shown (tools/radio-view.cjs, the Guide)
+    view(id) { showView(id); },
+    get currentView() { return curView; },
     // the console alone drawn again: my phrases changed (a typed row's save button, #82)
     renderConsole() { renderSteer(true); },
     // the assistant's row (ai-assistant; tools/check-ai.cjs): send a request, the last prompt sent
     get ask() { return askRow; },
     // the console changes pending (tools/check-add-lag.cjs): per batch its boundary, counts, state and pushes
+    // (the track card's commands waiting in a batch, for the checks: tools/check-live-knobs.cjs)
+    get pendingCards() { return batches.flatMap(b => (b.cards || []).map(x => JSON.parse(JSON.stringify(x.cmd || null)))); },
     get pendingAdds() { return batches.map(b => ({ id: b.id, at: b.at, at0: b.at0, parts: { ...b.parts }, pats: b.pats.map(x => x.part), locks: Object.fromEntries(Object.entries(b.locks).map(([k, L]) => [k, L.kind])), cards: (b.cards || []).map(x => x.key), state: b.state, pushes: b.pushes, t0: b.t0, q: b.q, times: { ...(b.times || {}) }, moves: b.moves.slice(), presses: b.presses.slice(), head: b.head || null })); },
     // the last batches that entered: boundary planned and taken, pushes, whether under load, ms from the first press
     get addCost() { return { ...addCost }; },
@@ -2730,6 +3056,10 @@ export function createRadio({ root, t, tx, esc, store, options, recipes, player,
     playStyles(ids) { const ok = ids.filter(id => recipes.some(r => r.id === id)); if (!ok.length) return false; opts.artist = null; opts.compilation = 'off'; opts.styles = ok; saveOpts(); start(); return true; },
     // the player stopped the radio (Compose started, stop pressed)
     stopped() { if (S) { S = null; render(); } },
+    // the radio as the player bar's source (play-source): «Suona questo» starts a session with the tab's settings, the
+    // bar's Stop ends it as the tab's Stop did (a recording stops too)
+    begin() { if (!S) start(); },
+    end() { stop(); },
     get on() { return !!S; },
     // the song on air's index, cheap enough to read every few ms (measurements of the natural song change, #82)
     get onAirN() { return S ? S.onAir : -1; },

@@ -10,6 +10,7 @@
 // bass, a riser into the next change, a saved bassline as a new track and Part harmony on the pad; then every phrase up
 // to the outro: the added tracks still play (a break may take one out), no evaluation error, the output below clipping
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+const { follow } = require('./radio-view.cjs');
 const { CLIP, tapOutput, outputPeak, limiterInput } = require('./output-peak.cjs');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const args = process.argv.slice(2), opt = k => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : null; };
@@ -25,7 +26,7 @@ async function runScenario(page, style) {
   await page.reload(); await sleep(3500);
   await tapOutput(page);
   await page.click('[data-mode="ascolta"]'); await page.click('[data-tab="radio"]'); await sleep(300);
-  await page.fill('#radio-seed', `${seed}-scenario`); await page.click('#radio-start'); await sleep(2500);
+  await page.fill('#radio-seed', `${seed}-scenario`); await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(2500);
   const cmds = [['more', 'arp'], ['more', 'arp'], ['more', 'pad'], ['more', 'pad'], ['more', 'pad'], ['more', 'kick'], ['more', 'kick'], ['lock-part', 'bass']].map(([kind, part]) => ({ kind, part }));
   for (const c of cmds) { await page.evaluate(c => globalThis.codingMiskRadio.command(c), c); await sleep(150); }
   await page.evaluate(() => globalThis.codingMiskRadio.command({ kind: 'riser', bars: 'auto', dir: 'up', sound: 'noise' })); await sleep(150);
@@ -63,7 +64,7 @@ async function runScenario(page, style) {
 
 (async () => {
   const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--autoplay-policy=no-user-gesture-required'] });
-  const page = await (await browser.newContext({ viewport: { width: 1300, height: 1000 } })).newPage();
+  const page = follow(await (await browser.newContext({ viewport: { width: 1300, height: 1000 } })).newPage());
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.goto(`http://localhost:${PORT}/`); await sleep(2500);
@@ -74,23 +75,33 @@ async function runScenario(page, style) {
     await tapOutput(page);
     await page.click('[data-mode="ascolta"]'); await page.click('[data-tab="radio"]'); await sleep(300);
     await page.fill('#radio-seed', `${seed}-${style}`);
-    await page.click('#radio-start'); await sleep(2500);
+    await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(2500);
     // "+" on every instrument the style has, in turn, until 12 tracks play on the bar the commands apply
-    const stack = await page.evaluate(async PLAIN => {
-      const R = globalThis.codingMiskRadio, { stateAt } = await import('/src/song/build.js'), S = await import('/src/endless/steering.js');
-      const it = () => R.steering, count = (song, bar) => stateAt(song, bar).song.tracks.filter(t => !t.mute && !['voice', 'spoken', 'riser'].includes(t.type)).length;
-      const at0 = () => { const s = it(); return s.commands.length ? s.commands[0].at : null; };
-      let j = 0, made = 0;
-      for (; j < (PLAIN ? 0 : 40); j++) {
-        const s = it(), at = at0();
-        if (at !== null && count(s.song, at) >= S.TRACK_CAP) break;
-        const parts = S.INSTRUMENTS;
-        const part = parts[j % parts.length];
-        if (R.command({ kind: 'more', part })) made++;
+    // (the console's own "+" button, as a listener presses it: since console-add-ahead (#82) the presses wait in batches
+    // and enter a phrase later, so the check waits until every batch entered before it counts the tracks)
+    let made = 0;
+    if (!plain) {
+      for (let j = 0; j < 40; j++) {
+        const parts = await page.evaluate(() => [...document.querySelectorAll('#radio-steer .arr-inst[data-arr] [data-cmd="more"]')].filter(b => !b.disabled).map(b => b.dataset.inst));
+        if (!parts.length) break;
+        await page.click(`#radio-steer [data-cmd="more"][data-inst="${parts[j % parts.length]}"]`).catch(() => {}); made++;
+        await sleep(150);
       }
-      const s = it(), at = at0();
-      return { at, made, n: at === null ? 0 : count(s.song, at), phrase: s.plan.phrase, bars: s.plan.bars, usual: s.plan.usualHigh, tracks: at === null ? [] : stateAt(s.song, at).song.tracks.filter(t => !t.mute && t.type !== 'voice').map(t => `${t.id}:${t.settings.gain}`) };
-    }, plain);
+      for (let k = 0; k < 1600 && (await page.evaluate(() => globalThis.codingMiskRadio.pendingAdds.length)); k++) await sleep(150);
+    }
+    const stack = await page.evaluate(async ([PLAIN, made]) => {
+      const R = globalThis.codingMiskRadio, { stateAt } = await import('/src/song/build.js'), { countsToCap } = await import('/src/endless/director.js');
+      // (the cap of 12 counts what the console counts: every track but the riser and the voices, D4)
+      const s = R.steering, count = (song, bar) => stateAt(song, bar).song.tracks.filter(t => !t.mute && countsToCap(t)).length;
+      // (the batches entered on different bars: the bar with the most tracks playing from the first entry on)
+      let at = null, n = 0;
+      if (s.commands.length) for (const b of new Set([Math.min(...s.commands.map(c => c.at)), ...(s.song.build || []).map(x => x.at)])) {
+        if (b < Math.min(...s.commands.map(c => c.at)) || b >= s.plan.bars) continue;
+        const c = count(s.song, b);
+        if (c >= n) { n = c; at = b; }
+      }
+      return { at, made, n, phrase: s.plan.phrase, bars: s.plan.bars, usual: s.plan.usualHigh, tracks: at === null ? [] : stateAt(s.song, at).song.tracks.filter(t => !t.mute && t.type !== 'voice').map(t => `${t.id}:${t.settings.gain}`) };
+    }, [plain, made]);
     // (--plain: the song as the director wrote it, for a baseline of the load)
     if (plain) stack.at = 2 * stack.phrase;
     console.log(`${style}: ${stack.made} + pressed, ${stack.n} tracks from bar ${stack.at} (usual ${stack.usual}): ${stack.tracks.join(' ')}`);

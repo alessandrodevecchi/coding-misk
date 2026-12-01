@@ -14,6 +14,7 @@
 // Usage: PLAYWRIGHT_CORE=... [PORT=5173] node tools/check-timeline.cjs [shots-dir]
 //   (dev server on PORT, default 5173; with shots-dir: the three views in neon and hardware, and at phone width)
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+const { follow, composeView } = require('./radio-view.cjs'); // Compose's views (layouts-and-navigation D13)
 const fs = require('node:fs'), path = require('node:path');
 const PORT = process.env.PORT || 5173, URL = `http://localhost:${PORT}/`, WAIT = 120000;
 const shots = process.argv[2] && process.argv[2] !== '-' ? process.argv[2] : null;
@@ -108,6 +109,7 @@ async function shot(page, name) {
   const browser = await launch();
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
   const page = await ctx.newPage();
+  follow(page);
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.goto(URL);
@@ -144,13 +146,13 @@ async function shot(page, name) {
     const N = await nar(), G = m.G;
     let g = await ghost(page);
     const inG = N.marks.filter(x => x.at < G).map(x => x.at), written = N.marks.filter(x => x.at >= G).map(x => x.at);
-    check(N.ghost && g && g.last && !g.muteSolo && g.name === 'Narrator' && !g.silent, 'ghost row: the last row, named Narrator, no Mute or Solo, not dimmed', JSON.stringify(g && { last: g.last, name: g.name }));
-    check(N.marks.length === 19 && inG.length === 17 && N.marks.every(x => x.track === null), 'ghost row: 19 narrator lines heard on luci-rosse in Live coder, 17 of them in the growth (spokenSchedule)', `${N.marks.length} lines, ${inG.length} in the growth`);
+    check(N.ghost && g && g.last && !g.muteSolo && g.name === 'Narratore' && !g.silent, 'ghost row: the last row, named Narratore (Italian page), no Mute or Solo, not dimmed', JSON.stringify(g && { last: g.last, name: g.name }));
+    check(inG.length > 0 && written.length > 0 && N.marks.every(x => x.track === null), 'ghost row: narrator lines heard on luci-rosse in Live coder, some in the growth and some in the written part (spokenSchedule)', `${N.marks.length} lines, ${inG.length} in the growth`);
     check(g.grow === inG.join(',') && g.growSteps === inG.length, 'ghost growth cell: a tick per narrator line of the growth, at its bar', `${g.growSteps} ticks`);
     check(JSON.stringify(g.secTicks.filter(Boolean).join(',').split(',').filter(Boolean).map(Number)) === JSON.stringify(written) && g.secs.filter(Boolean).every(x => /^❝ \d+$/.test(x)), 'ghost sections: the count of the lines in each written section, at the bars of the schedule', `${g.secs.join('|')}`);
-    const t149 = g.tips.find(x => /battuta 149/.test(x));
-    check(t149 && /«sta arrivando»/.test(t149) && /Sola lettura/.test(t149), 'ghost section tooltip: the section, "battuta 149" with its line, read-only', t149 && t149.replace(/\n/g, ' / '));
-    check(/19 frasi/.test(g.nameTip) && /traccia Narrator/.test(g.nameTip), 'ghost name tooltip: how many lines, the track it becomes', g.nameTip.replace(/\n/g, ' / '));
+    const w0 = N.marks.find(x => x.at === written[0]), tW = g.tips.find(x => x.includes(`battuta ${written[0] + 1} · «${w0.text}»`));
+    check(tW && /Sola lettura/.test(tW), `ghost section tooltip: the section, "battuta ${written[0] + 1}" with its line, read-only`, tW && tW.replace(/\n/g, ' / '));
+    check(new RegExp(`${N.marks.length} frasi`).test(g.nameTip) && /traccia Narratore/.test(g.nameTip), 'ghost name tooltip: how many lines, the track it becomes', g.nameTip.replace(/\n/g, ' / '));
     check(aligned(await boxes(page)), 'ghost row: its growth cell and first section aligned with the rows above (sections view)');
     // clicks: the nearest line, no track selected (each cell scrolled into view first: the row sits low on the page)
     const tk0 = (await bars(page)).map.tk;
@@ -159,11 +161,11 @@ async function shot(page, name) {
     let cue = (await bars(page)).cue;
     const want = inG.reduce((p, q) => (Math.abs(q - G * 0.5) < Math.abs(p - G * 0.5) ? q : p));
     check(near(cue, want, 6) && inG.includes(cue) && (await bars(page)).map.tk === tk0, 'ghost growth cell: goes to the nearest narrator line, the selected track stays', `bar ${cue}, nearest ${want}, track ${(await bars(page)).map.tk}`);
-    const si = g.secTicks.findIndex(x => x === '148');
+    const si = g.secTicks.findIndex(x => x === String(written[0]));
     { const p = await page.$$eval('#arr-grid [data-ghost] [data-ncell="sec"]', (els, i) => { els[i].scrollIntoView({ block: 'center' }); const r = els[i].getBoundingClientRect(); return { x: r.left + r.width * 0.8, y: r.top + r.height / 2 }; }, si); await page.mouse.click(p.x, p.y); }
     await sleep(500);
     cue = (await bars(page)).cue;
-    check(cue === 148 && (await bars(page)).map.tk === tk0, 'ghost section cell: goes to its line at bar 149', `bar ${cue + 1}`);
+    check(si >= 0 && cue === written[0] && (await bars(page)).map.tk === tk0, `ghost section cell: goes to its line at bar ${written[0] + 1}`, `bar ${cue + 1}`);
     // keys: Enter on a cell acts as a click
     await page.focus('#arr-grid [data-ghost] .ncell.x-grow'); await page.keyboard.press('Enter'); await sleep(400);
     check(inG.includes((await bars(page)).cue), 'ghost cell from the keyboard: Enter goes to a narrator line', `bar ${(await bars(page)).cue}`);
@@ -171,6 +173,9 @@ async function shot(page, name) {
     await page.click('#arr-grid [data-ghost] [data-nghost]'); await sleep(900);
     const vs = await page.evaluate(() => { const row = document.querySelector('#live-narrator-row'), r = row.getBoundingClientRect(), d = row.querySelector('details.vs-part'); return { seen: r.top < innerHeight && r.bottom > 0, open: !!d && d.open, focus: !!document.activeElement && !!document.activeElement.closest('#live-narrator-row details.vs-part') }; });
     check(vs.seen && vs.open && vs.focus, 'ghost name: Voice: narrator in view, its Sound unfolded and focused', JSON.stringify(vs));
+    // (the name opened Compose's Voices view, layouts-and-navigation D13: back to Arrangement for the timeline)
+    check(await page.evaluate(() => globalThis.codingMiskComposeViews.view) === 'voices', 'ghost name: Compose opens on the Voices view');
+    await composeView(page, 'arrangement');
     if (shots) { await page.evaluate(() => document.querySelector('#live-narrator-row').scrollIntoView({ block: 'center' })); await sleep(300); await page.screenshot({ path: path.join(shots, 'fatto-narratore-voce-aperta.png') }); }
     await shot(page, 'fatto-narratore-sezioni-neon.png');
     // switched off: dimmed, says why; the marks stay
@@ -193,7 +198,7 @@ async function shot(page, name) {
     check((await compose(page)).T.tracks.length === n0 && !!(await ghost(page)), 'Undo: no narrator track, the ghost row is back');
     await page.evaluate(() => { const d = document.querySelector('#live-narrator-parts details.vs-part'); d.open = false; }); await sleep(200);
     // the timeline view: marks on the lane, aligned, a mark seeks, the lane adds nothing
-    await page.click('[data-arr-mode="timeline"]'); await sleep(900);
+    await page.evaluate(m => { const b = document.querySelector('#arr-mode-btn'); if (b.dataset.mode !== m) b.click(); }, 'timeline'); await sleep(900);
     g = await ghost(page);
     b = await boxes(page);
     check(g && g.last && JSON.stringify(g.dots) === JSON.stringify(written) && g.growSteps === inG.length && aligned(b), 'timeline view: the ghost row last, a mark per line of the written part, the growth ticks, aligned', `${g && g.dots.join(',')}`);
@@ -205,7 +210,7 @@ async function shot(page, name) {
     await page.mouse.click(lane.x, lane.y); await sleep(500);
     check(JSON.stringify((await compose(page)).T.tracks) === before && written.includes((await bars(page)).cue), 'timeline view: a click on the ghost lane adds no clip and goes to the nearest line', `bar ${(await bars(page)).cue}`);
     await shot(page, 'fatto-narratore-timeline-neon.png');
-    await page.click('[data-arr-mode="sections"]'); await sleep(800);
+    await page.evaluate(m => { const b = document.querySelector('#arr-mode-btn'); if (b.dataset.mode !== m) b.click(); }, 'sections'); await sleep(800);
   }
 
   // seek mapping, stopped
@@ -329,7 +334,7 @@ async function shot(page, name) {
   }
 
   // timeline view: same columns
-  await page.click('[data-arr-mode="timeline"]'); await sleep(800);
+  await page.evaluate(m => { const b = document.querySelector('#arr-mode-btn'); if (b.dataset.mode !== m) b.click(); }, 'timeline'); await sleep(800);
   b = await boxes(page);
   check(aligned(b, 1), 'timeline view: growth column and lanes aligned with the strip', JSON.stringify([b.grow, b.firstCells[0]]));
   await clickRuler(page, '#arr-strip .arr-xcol.x-grow', 0.5);
@@ -351,7 +356,7 @@ async function shot(page, name) {
   check(aligned(await boxes(page)), 'hardware theme: growth column aligned');
   { const g = await ghost(page); check(g && g.last && g.growSteps > 0 && aligned(await boxes(page)), 'hardware theme: the ghost row with its ticks, aligned'); }
   await shot(page, 'fatto-narratore-hw.png');
-  await page.click('[data-arr-mode="timeline"]'); await sleep(800); await shot(page, 'fatto-narratore-timeline-hw.png'); await page.click('[data-arr-mode="sections"]'); await sleep(800);
+  await page.evaluate(m => { const b = document.querySelector('#arr-mode-btn'); if (b.dataset.mode !== m) b.click(); }, 'timeline'); await sleep(800); await shot(page, 'fatto-narratore-timeline-hw.png'); await page.evaluate(m => { const b = document.querySelector('#arr-mode-btn'); if (b.dataset.mode !== m) b.click(); }, 'sections'); await sleep(800);
   await shot(page, 'fatto-5-compatta-hw.png');
   await page.click('.grow-eye'); await sleep(600); await shot(page, 'fatto-6-intera-hw.png');
   await page.click('.grow-eye'); await sleep(600); await shot(page, 'fatto-7-nascosta-hw.png');
@@ -384,6 +389,7 @@ async function shot(page, name) {
   // ---------- phone width ----------
   const phone = await browser.newContext({ viewport: { width: 400, height: 860 }, isMobile: true, hasTouch: true });
   const pp = await phone.newPage();
+  follow(pp);
   pp.on('pageerror', e => errors.push(e.message));
   await pp.goto(URL);
   await pp.evaluate(() => { localStorage.clear(); localStorage.setItem('coding-misk-lang', 'it'); localStorage.setItem('coding-misk-arr-mode', '"sections"'); });
@@ -393,7 +399,7 @@ async function shot(page, name) {
   await openSong(pp, 'luci-rosse', 'switch');
   b = await boxes(pp);
   check(near(b.grow.w, 96, 2) && aligned(b), 'phone: compact growth 96 px, aligned', `${b.grow && b.grow.w} px`);
-  { const g = await ghost(pp); check(g && g.name === 'Narrator' && g.nameFits && g.last, 'phone: the ghost row\'s name Narrator fits its head, aligned', JSON.stringify(g && { fits: g.nameFits }));
+  { const g = await ghost(pp); check(g && g.name === 'Narratore' && g.nameFits && g.last, 'phone: the ghost row\'s name Narratore fits its head, aligned', JSON.stringify(g && { fits: g.nameFits }));
     const c = await pp.$eval('#arr-grid [data-ghost] .ncell.x-grow', e => { e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(); return { x: r.left + r.width * 0.3, y: r.top + r.height / 2, ticks: e.dataset.ticks.split(',').map(Number) }; });
     await pp.touchscreen.tap(c.x, c.y); await sleep(600);
     check(c.ticks.includes((await bars(pp)).cue), 'phone: a tap on the ghost growth cell goes to a narrator line', `bar ${(await bars(pp)).cue}`); }

@@ -78,7 +78,7 @@ export function combosErrors(json) {
 
 // ---------- user overrides (voice-combos-ui) ----------
 // The browser keeps the speakers the user changed in the Voices tab under coding-misk-voice-combos, in the shape of
-// combos.json: { format: 1, en: { albert: [...] }, it: { default: [...] } }, each a full allowed list (D1). The
+// combos.json: { format: 1, en: { fred: [...] }, it: { default: [...] } }, each a full allowed list (D1). The
 // effective table is the file with each overridden entry replaced (D3). Node checks never read the browser key.
 export const COMBOS_KEY = 'coding-misk-voice-combos';
 const plainObject = x => !!x && typeof x === 'object' && !Array.isArray(x);
@@ -113,7 +113,7 @@ export function effectiveCombos(defaults = COMBOS, overrides = null) {
 }
 // the errors of a stored overrides value (checks): the rules of the file
 export const overridesErrors = json => combosErrors(json).errors;
-// the speakers with an override: ['en.albert', 'it.default', ...]
+// the speakers with an override: ['en.fred', 'it.default', ...]
 export const overriddenKeys = o => COMBO_LANGS.flatMap(l => Object.keys((o && o[l]) || {}).map(k => `${l}.${k}`));
 // the table a new radio session records (D5): the module table when it differs from the committed file, else null
 export function combosRecord(t = table) {

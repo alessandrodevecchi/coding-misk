@@ -7,6 +7,8 @@
 // Usage: PLAYWRIGHT_CORE=... PORT=5173 node tools/check-patterns.cjs [shots-dir] [--row]   (dev server on PORT, default 5173;
 // --row runs only the pattern row of Compose, after-tests-oct28 D9)
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+const { follow } = require('./radio-view.cjs');
+const { pickUi } = require('./ui-menu.cjs');
 const fs = require('node:fs'), path = require('node:path');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let failed = 0;
@@ -18,7 +20,7 @@ const shot = (page, name) => (shots ? page.screenshot({ path: path.join(shots, n
 
 (async () => {
   const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--autoplay-policy=no-user-gesture-required'] });
-  const page = await (await browser.newContext({ viewport: { width: 1400, height: 1000 } })).newPage();
+  const page = follow(await (await browser.newContext({ viewport: { width: 1400, height: 1000 } })).newPage());
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   const st = () => page.evaluate(() => { const e = document.querySelector('strudel-editor').editor; return { code: e.code, err: String(e.repl.state.evalError || ''), started: e.repl.scheduler.started, cyc: e.repl.scheduler.now() }; });
@@ -103,7 +105,7 @@ const shot = (page, name) => (shots ? page.screenshot({ path: path.join(shots, n
     await page.click(id('pt-del')); await sleep(300);
     check(!(await draft()).T.tracks[ti].patterns.E, 'Delete removes E');
     // Free timeline: no clip chosen, then a clip
-    await page.click('[data-arr-mode="timeline"]'); await sleep(500);
+    await page.evaluate(m => { const b = document.querySelector('#arr-mode-btn'); if (b.dataset.mode !== m) b.click(); }, 'timeline'); await sleep(500);
     await page.evaluate(ti => { const n = document.querySelector(`.trk-name[data-trk="${ti}"]`); if (n) n.click(); }, ti); await sleep(400);
     m = await marks(); r = await row();
     check(!Object.values(m).some(x => x.song) && Object.values(m).some(x => x.used) && /Click a clip in the timeline/.test(r.txt), 'Free timeline with no clip: no badge, the row says how to choose one, circles where patterns are used', r.status);
@@ -137,8 +139,8 @@ const shot = (page, name) => (shots ? page.screenshot({ path: path.join(shots, n
 
   // the tab, after Sounds, grouped by kind
   await page.click('[data-mode="lab"]'); await sleep(200);
-  const tabs = await page.$$eval('.tabs .tab', xs => xs.filter(x => !x.hidden).map(x => x.dataset.tab).join());
-  check(tabs === 'artisti,stili,generi,suoni,pattern,guida,lezioni,riferimenti', 'Patterns right after Sounds', tabs);
+  const tabs = await page.$$eval('#lab-nav:not([hidden]) .snav-item', xs => xs.filter(x => !x.hidden).map(x => x.dataset.tab).join());
+  check(tabs === 'artisti,stili,generi,suoni,voci,pattern,guida,lezioni,riferimenti', 'Patterns right after Voci (Voci right after Sounds)', tabs);
   await lab('pattern');
   const groups = await page.$$eval('#patterns .pn-group h4', xs => xs.map(x => x.textContent).join());
   check(groups === 'Melodies,Basslines,Arpeggios,Chords,Grooves,Riffs', 'built-in patterns grouped by kind', groups);
@@ -154,7 +156,7 @@ const shot = (page, name) => (shots ? page.screenshot({ path: path.join(shots, n
   await kind('basslines'); await sel('b:basslines/rolling');
   const bpm0 = await page.$eval('#pn-bpm', el => el.value), key0 = await page.$eval('#pn-key', el => el.value);
   check(bpm0 === '128' && key0 === 'A', 'rolling starts in A at 128 BPM', `${key0} ${bpm0}`);
-  await page.click('#patterns [data-pn-toggle]'); await sleep(3000);
+  await page.click(await page.evaluate(() => (document.querySelector('#patterns [data-pn-toggle]') ? '#patterns [data-pn-toggle]' : '#stop'))); await sleep(3000);
   let s = await st();
   check(s.started && !s.err && /\/\/ Loop · 4 bars · 128 BPM · A /.test(s.code), 'rolling plays in a loop', s.err || s.code.split('\n').find(l => l.includes('section1 =')));
   await shot(page, 'pattern-playing.png');
@@ -169,11 +171,11 @@ const shot = (page, name) => (shots ? page.screenshot({ path: path.join(shots, n
 
   // the beat under a melody, quieter than it
   await kind('melodies'); await sel('b:melodies/neon');
-  await page.click('#patterns [data-pn-toggle]'); await sleep(300);
+  await page.click(await page.evaluate(() => (document.querySelector('#patterns [data-pn-toggle]') ? '#patterns [data-pn-toggle]' : '#stop'))); await sleep(300);
   await page.check('#patterns [data-pn-cfg="beat"]'); await sleep(4200);
   s = await st();
   check(s.started && !s.err && /beat · drums/.test(s.code) && /Neon/.test(s.code), 'neon plays over the simple beat', s.err);
-  await page.click('#patterns [data-pn-toggle]'); await sleep(400);
+  await page.click(await page.evaluate(() => (document.querySelector('#patterns [data-pn-toggle]') ? '#patterns [data-pn-toggle]' : '#stop'))); await sleep(400);
   check(!(await st()).started, 'stop');
 
   // a style opens in the Styles tab
@@ -195,10 +197,13 @@ const shot = (page, name) => (shots ? page.screenshot({ path: path.join(shots, n
   await page.click('#patterns [data-pn-save]'); await sleep(400);
   let mine = await saved();
   check(mine.length === 1 && mine[0].source === 'generated' && mine[0].kind === 'arpeggios' && mine[0].seed === 'pattern:arpeggios:7' && mine[0].why.length > 0, 'a saved generated pattern keeps seed and why', JSON.stringify(mine[0] || {}).slice(0, 120));
-  await page.click('#patterns [data-pn-toggle]'); await sleep(300);
+  await page.click(await page.evaluate(() => (document.querySelector('#patterns [data-pn-toggle]') ? '#patterns [data-pn-toggle]' : '#stop'))); await sleep(300);
 
   // Compose: the listen button next to a preset menu
   await page.click('[data-mode="ascolta"]'); await page.click('[data-tab="componi"]'); await sleep(600);
+  // (the track panel opens on the selected track since the four views, #96, and the loop's first track is the drums,
+  // which has no preset menu: the panel shows every track of the section)
+  await page.click('#track-panel [data-view="full"]').catch(() => {}); await sleep(300);
   const host = await page.$('#track-panel [data-ptrk] [id$="_pt-preset"]');
   const ti = await host.evaluate(el => +el.closest('[data-ptrk]').dataset.ptrk);
   const d = await draft(), tr = d.T.tracks[ti], sec = d.T.sections[d.sel || 0];
@@ -223,10 +228,10 @@ const shot = (page, name) => (shots ? page.screenshot({ path: path.join(shots, n
   check(!!fromCompose && fromCompose.type === tr.type && fromCompose.context.key === (sec.key || 'A') && fromCompose.context.bpm === sec.bpm && fromCompose.sound === (tr.settings.wave ?? fromCompose.sound), 'Save as pattern keeps the type, sound, key and tempo', JSON.stringify(fromCompose || {}).slice(0, 160));
   await page.click('.toast .toast-act'); await sleep(500);
   check(await page.isVisible('#tab-pattern') && (await selected()) === fromCompose.name, 'the toast opens the saved pattern');
-  await page.click('#patterns [data-pn-toggle]'); await sleep(3000);
+  await page.click(await page.evaluate(() => (document.querySelector('#patterns [data-pn-toggle]') ? '#patterns [data-pn-toggle]' : '#stop'))); await sleep(3000);
   s = await st();
   check(s.started && !s.err && s.code.includes(`setcpm(${sec.bpm}/4)`), 'the saved pattern plays with the track\'s tempo', s.err);
-  await page.click('#patterns [data-pn-toggle]'); await sleep(300);
+  await page.click(await page.evaluate(() => (document.querySelector('#patterns [data-pn-toggle]') ? '#patterns [data-pn-toggle]' : '#stop'))); await sleep(300);
 
   // rename and delete, after a reload
   await page.fill('#patterns [data-pn-name]', 'My line');
@@ -285,12 +290,12 @@ const shot = (page, name) => (shots ? page.screenshot({ path: path.join(shots, n
   await page.click('#patterns [data-pn-new]'); await sleep(1500);
   dr = await drafts();
   check(dr.length === 2 && dr[0].type === 'bass' && dr[0].seed.startsWith('pattern:riffs:') && /Bass riff/.test(await selected()), 'bass riff: a bassline with the riff rules', dr[0] && dr[0].seed);
-  await page.click('#patterns [data-pn-toggle]'); await sleep(300);
+  await page.click(await page.evaluate(() => (document.querySelector('#patterns [data-pn-toggle]') ? '#patterns [data-pn-toggle]' : '#stop'))); await sleep(300);
   // two basslines, then a reload: every new part is still under "New, not saved"
   await kind('basslines'); await sel('b:basslines/rolling');
   await page.click('#patterns [data-pn-new]'); await sleep(800);
   await page.click('#patterns [data-pn-new]'); await sleep(800);
-  await page.click('#patterns [data-pn-toggle]'); await sleep(300);
+  await page.click(await page.evaluate(() => (document.querySelector('#patterns [data-pn-toggle]') ? '#patterns [data-pn-toggle]' : '#stop'))); await sleep(300);
   await page.click('[data-mode="ascolta"]'); await page.click('[data-tab="componi"]'); await sleep(400);
   await page.reload(); await sleep(3500);
   await lab('pattern');
@@ -360,9 +365,9 @@ const shot = (page, name) => (shots ? page.screenshot({ path: path.join(shots, n
     await page.click('#sounds [data-sb-trypat]'); await sleep(600);
     const sound = await page.$eval('#pn-sound', el => el.value), head = await page.$eval('#patterns .pn-detail .lbl', el => el.textContent);
     check(await page.isVisible('#tab-pattern') && /epiano/.test(sound) && /Chords/i.test(head), 'Try on a pattern: a chords pattern with the electric piano', `${sound} ${head}`);
-    await page.click('#patterns [data-pn-toggle]'); await sleep(2500);
+    await page.click(await page.evaluate(() => (document.querySelector('#patterns [data-pn-toggle]') ? '#patterns [data-pn-toggle]' : '#stop'))); await sleep(2500);
     s = await st(); check(s.started && !s.err, 'the electric piano plays the pattern', s.err);
-    await page.click('#patterns [data-pn-toggle]'); await sleep(300);
+    await page.click(await page.evaluate(() => (document.querySelector('#patterns [data-pn-toggle]') ? '#patterns [data-pn-toggle]' : '#stop'))); await sleep(300);
   } else check(false, 'an electric piano in the Sounds tab');
 
   // the radio reads the saved patterns (the director draws them where they fit)
@@ -371,11 +376,11 @@ const shot = (page, name) => (shots ? page.screenshot({ path: path.join(shots, n
   check(ro.length === left.length && ro.every(p => p.type && p.pattern && p.styles.length), 'the radio reads the saved patterns', `${ro.length} of ${left.length}`);
 
   // hardware theme and phone
-  await page.click('[data-uitheme="hw"]'); await sleep(400);
+  await pickUi(page, 'hw'); await sleep(400);
   await lab('pattern'); await kind('grooves'); await sel('b:grooves/breakbeat');
   await page.$eval('#patterns .pn-detail', el => el.scrollIntoView({ block: 'start' }));
   await shot(page, 'patterns-hw.png');
-  await page.click('[data-uitheme="neon"]'); await sleep(300);
+  await pickUi(page, 'neon'); await sleep(300);
   await page.setViewportSize({ width: 390, height: 900 }); await sleep(500);
   await lab('pattern'); await kind('melodies'); await sel('b:melodies/neon');
   const sw = await page.evaluate(() => document.documentElement.scrollWidth);

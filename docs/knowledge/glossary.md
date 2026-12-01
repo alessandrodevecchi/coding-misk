@@ -30,6 +30,7 @@ The owner speaks Italian; the code, the docs and this knowledge base are in Engl
 - **Pattern preview** (it: anteprima del pattern): the small second player of Compose, with the headphones icon. The play triangle means the player bar takes what you press; the headphones mean a preview; the flask opens the Patterns tab.
 - **FM amount** (it: quantità FM): the FM index of an FM card in the Sounds tab, from 0 to the card's maximum; a slider, a horizontal fader in the hardware theme.
 - **Lab preview** (it: ascolto da solo): the third preview player, for the FM cards of the Sounds tab; with the headphones, like the pattern preview. Its listening modes: **Phrase** (it: Frase), **Held note** (it: Nota tenuta), **FM rise** (it: Salita FM).
+- **Source** (it: provenienza): the tab what plays in the player bar comes from, shown after the title ("from Radio"); a click opens it. **Play this** (it: Suona questo): a tab's one button that puts its object in the bar. **Play from this tab** (it: Suona da qui): the same from the bar, shown when the tab in view has an object that is not the source.
 - **bar** (the same word in both languages): the bar counter of the player bar, `bar 12 / 64`.
 
 ## Interface terms
@@ -129,6 +130,7 @@ Generated from the app's own texts in `src/i18n.js`: the tabs, the profiles, the
 | Console commands | Simpler | Più semplice | `steer:less-complex` |
 | Console commands | Saved pattern | Pattern salvato | `steer:pattern` |
 | Console commands | Track sound | Suono della traccia | `steer:sound` |
+| Console commands | Movement knob | Manopola di movimento | `steer:knob` |
 | Console commands | Part harmony | Armonia della parte | `steer:voicing` |
 | Console commands | Darker | Più scuro | `steer:darker` |
 | Console commands | Brighter | Più brillante | `steer:brighter` |

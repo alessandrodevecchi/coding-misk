@@ -44,6 +44,7 @@
 // --convolvers: prints, per case, every reverb response put on a convolver from the press on (its time, cost, orbit, and
 // whether it replaced the buffer of a convolver that had one)
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+const { follow } = require('./radio-view.cjs');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i >= 0 ? process.argv[i + 1] : d; };
 const BUDGET = +arg('--budget', 100), RATE = +arg('--rate', 4), PROFILES = arg('--profiles', 'classic,crescendo,switch').split(','), STYLE = arg('--style', 'berlin-techno');
@@ -79,7 +80,7 @@ const table = [];
       if (window.__conv.length < 2000) window.__conv.push({ s: t, ms: performance.now() - t, orbit, had, len: b ? +(b.length / b.sampleRate).toFixed(2) : 0 });
     } });
   });
-  const page = await ctx.newPage();
+  const page = follow(await ctx.newPage());
   const errors = [], logs = [];
   let late = [];
   page.on('pageerror', e => errors.push(e.message));
@@ -166,7 +167,7 @@ const table = [];
     await R(() => { localStorage.clear(); localStorage.setItem('coding-misk-lang', 'en'); localStorage.setItem('coding-misk-radio', JSON.stringify({ styles: ['ambient', 'berlin-techno', 'darksynth', 'acid'], chaos: 0.6, energy: 0.45, complexity: 0.7, talk: 0, artist: null, transition: 'cut', harmony: 'compatible', scope: 'song', profile: 'switch', compilation: 'off', length: 10 })); });
     await page.reload(); await sleep(3500);
     await page.click('[data-mode="ascolta"]'); await page.click('[data-tab="radio"]'); await sleep(300);
-    await page.fill('#radio-seed', OWNER_SEED); await page.click('#radio-start');
+    await page.fill('#radio-seed', OWNER_SEED); await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start')));
     check(await waitReady(), `${name}: the song is ready`);
     await sleep(2000);
     const s0 = await steering(), ph = s0.phrase, bs = await barSec(), grown = await R(() => { const s = globalThis.codingMiskRadio.steering.song; return s.crescendo ? s.crescendo.growth : 0; });
@@ -218,7 +219,7 @@ const table = [];
       const a = await pick(['arp', 'pad', 'beat']), b = await pick(['bass', 'kick', 'texture']);
       if (a && b) { const m = await measure([['more', a, 300], ['more', b, 0]], { cpu: RATE, untilReady: true }); check(ownMax(m) <= BUDGET, `${name}: with the CPU slowed ${RATE} times the batch's own work stays under ${BUDGET} ms`, ownText(m)); table.push(`${name}, CPU ${RATE}×: own work ${ownText(m)}, longest ${longest(m)} ms (the page, for comparison)`); }
     }
-    await page.click('#radio-start').catch(() => {}); await sleep(500);
+    await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))).catch(() => {}); await sleep(500);
   };
   // the waves (console-add-waves D1 to D4), on the Classic song on air: see the header
   const wavesCase = async (name, fresh) => {
@@ -317,7 +318,7 @@ const table = [];
     await R(() => { localStorage.clear(); localStorage.setItem('coding-misk-lang', 'en'); localStorage.setItem('coding-misk-radio', JSON.stringify({ styles: ['ambient', 'berlin-techno', 'darksynth', 'acid'], chaos: 0.6, energy: 0.45, complexity: 0.7, talk: 0, artist: null, transition: 'cut', harmony: 'compatible', scope: 'song', profile: 'switch', compilation: 'off', length: 10 })); });
     await page.reload(); await sleep(3500);
     await page.click('[data-mode="ascolta"]'); await page.click('[data-tab="radio"]'); await sleep(300);
-    await page.fill('#radio-seed', OWNER_SEED); await page.click('#radio-start');
+    await page.fill('#radio-seed', OWNER_SEED); await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start')));
     check(await waitReady(), 'Live coder: the song is ready'); await sleep(2000);
     const ph = (await steering()).phrase;
     for (let k = 0; k < 12; k++) { await R(b => globalThis.codingMiskRadio.seek(b), (k % 3) * ph + 1.5 + k); await sleep(400); await R(c => globalThis.codingMiskRadio.command(c), { kind: k % 2 ? 'energy-up' : 'energy-down' }); await sleep(1500); }
@@ -330,7 +331,7 @@ const table = [];
     await R(([p, st]) => { localStorage.clear(); localStorage.setItem('coding-misk-lang', 'en'); localStorage.setItem('coding-misk-radio', JSON.stringify({ styles: [st], chaos: 0.3, energy: 0.6, complexity: 0.5, talk: 0, artist: null, transition: 'cut', harmony: 'compatible', scope: 'song', profile: p, compilation: 'off' })); }, [profile, STYLE]);
     await page.reload(); await sleep(3500);
     await page.click('[data-mode="ascolta"]'); await page.click('[data-tab="radio"]'); await sleep(300);
-    await page.fill('#radio-seed', `add-ahead-${profile}`); await page.click('#radio-start');
+    await page.fill('#radio-seed', `add-ahead-${profile}`); await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start')));
     check(await waitReady(), `${name}: the song is ready`);
     await sleep(2000);
     // commands standing in the first phrases (the steering grows with them: 8 in Classic, 3 on a grown song, whose
@@ -371,7 +372,7 @@ const table = [];
       check(m.pushes > 0 || m.at === m.first[0].at0, `${name}: the entry is the default boundary unless pushed`, `planned ${m.first[0] && m.first[0].at0}, entered ${m.at}, pushes ${m.pushes}`);
     }
     // (the next cases on a fresh session, from its first phrases: the song above is near its end)
-    const fresh = async seed => { await page.click('#radio-start'); await sleep(800); await page.fill('#radio-seed', seed); await page.click('#radio-start'); check(await waitReady(), `${name}: session ${seed} is ready`); await sleep(2000); await freshPhrase(2 * s0.phrase); };
+    const fresh = async seed => { await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(800); await page.fill('#radio-seed', seed); await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); check(await waitReady(), `${name}: session ${seed} is ready`); await sleep(2000); await freshPhrase(2 * s0.phrase); };
     // 1b. a lock and then an unlock of an instrument late in the song (D8): the same path as "+"; on a session of its
     // own with the same standing commands (the song above has no room left for two more entries)
     await fresh(`add-ahead-${profile}-k`);
@@ -481,10 +482,10 @@ const table = [];
     // of two instruments (#82): they wait in one batch and enter soon, never at the end of the growth; no long task
     if (profile === 'switch') {
       const mine = [{ id: 'p-bass', name: 'Basso mio', kind: 'basslines', type: 'bass', pattern: { preset: 'rolling' }, sound: 'sawtooth', settings: { wave: 'sawtooth', gain: 0.7 }, context: { key: 'A', chords: 'notturna', meter: '4/4', bpm: 128, mode: 'minor' }, styles: [], source: 'compose', created: '2026-11-07' }];
-      await page.click('#radio-start'); await sleep(800);
+      await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(800);
       await R(list => { localStorage.setItem('coding-misk-patterns', JSON.stringify(list)); localStorage.removeItem('coding-misk-radio-saved-hidden'); localStorage.setItem('coding-misk-radio-saved-open', 'true'); }, mine);
       await page.click('[data-song-length="exact"]'); await sleep(300); await page.fill('[data-song-minutes]', '11'); await page.click('[data-song-length="exact"]'); await sleep(300);
-      await page.fill('#radio-seed', `add-ahead-${profile}-saved`); await page.click('#radio-start'); check(await waitReady(), `${name}: session add-ahead-${profile}-saved is ready`); await sleep(2000);
+      await page.fill('#radio-seed', `add-ahead-${profile}-saved`); await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); check(await waitReady(), `${name}: session add-ahead-${profile}-saved is ready`); await sleep(2000);
       const s1 = await steering(), grown = await R(() => { const s = globalThis.codingMiskRadio.steering.song; return s.crescendo ? s.crescendo.growth : 0; });
       await freshPhrase(Math.min(50, Math.max(2 * s1.phrase, grown - 3 * s1.phrase)));
       if ((await page.getAttribute('#sp-toggle', 'aria-expanded')) !== 'true') { await page.click('#sp-toggle'); await sleep(300); }
@@ -623,7 +624,7 @@ const table = [];
         report(`${name}, ${n} tracks, "+ ${a}" and "− ${r}"`, m);
       }
     }
-    await page.click('#radio-start').catch(() => {});
+    await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))).catch(() => {});
     await sleep(500);
     if (profile === 'switch' && !QUICK) await ownerCase();
   }

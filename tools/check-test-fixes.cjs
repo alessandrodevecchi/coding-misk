@@ -2,10 +2,11 @@
 // the tempo that follows the slider, the shape of a composed melody, "Song harmony" with its hint and "This song" in
 // the radio export. Dev server on PORT (default 5173). Usage: PORT=5191 node tools/check-test-fixes.cjs [shots-dir]
 const { chromium } = require(process.env.PLAYWRIGHT_CORE);
+const { follow } = require('./radio-view.cjs');
 const path = require('path'); const shots = process.argv[2];
 (async () => {
   const b = await chromium.launch({ channel: 'chrome', args: ['--autoplay-policy=no-user-gesture-required'] });
-  const page = await b.newPage({ viewport: { width: 1440, height: 1000 } });
+  const page = follow(await b.newPage({ viewport: { width: 1440, height: 1000 } }));
   const errs = []; page.on('pageerror', e => errs.push(e.message));
   await page.goto(`http://localhost:${process.env.PORT || 5173}`); await page.waitForTimeout(2500);
   await page.evaluate(() => { localStorage.clear(); localStorage.setItem('coding-misk-lang', 'en'); localStorage.setItem('coding-misk-panel', JSON.stringify('one')); }); await page.reload(); await page.waitForTimeout(3000);
@@ -21,7 +22,7 @@ const path = require('path'); const shots = process.argv[2];
   await page.evaluate(() => { const el = document.querySelector('[data-pn-cfg="bpm"]'); el.value = 100; el.dispatchEvent(new Event('input', { bubbles: true })); });
   await page.waitForTimeout(2500); out.cpsWhileDragging = await cps();
   if (shots) { const el = await page.$('.pn-detail'); await el.screenshot({ path: path.join(shots, 'pattern-new-row.png') }); }
-  await page.click('[data-pn-toggle]');
+  await page.click(await page.evaluate(() => (document.querySelector('[data-pn-toggle]') ? '[data-pn-toggle]' : '#stop')));
   // compose: composed melody shape
   await page.click('[data-mode="ascolta"]'); await page.click('[data-tab="componi"]'); await page.waitForTimeout(800);
   await page.selectOption('#track-pick', 'luci-rosse'); await page.waitForTimeout(1200);
@@ -36,9 +37,10 @@ const path = require('path'); const shots = process.argv[2];
   if (shots) { const el = await page.$(`[data-ptrk="${pick.i}"] [id$="pt-compose"]`); if (el) { await el.scrollIntoViewIfNeeded(); const box = await el.evaluate(n => { const r = n.closest('.card, section, fieldset').getBoundingClientRect(); return { x: Math.max(0, r.left), y: r.top + scrollY, width: Math.min(1440, r.width), height: Math.min(500, r.height) }; }); await page.screenshot({ path: shots + '/compose-shape.png', fullPage: true, clip: box }); } }
   // radio: This song and Song harmony
   await page.click('[data-tab="radio"]').catch(() => {}); await page.waitForTimeout(800);
-  await page.click('#radio-start').catch(() => {}); await page.waitForTimeout(6000);
+  await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))).catch(() => {}); await page.waitForTimeout(6000);
   out.harmony = await page.evaluate(() => { const l = [...document.querySelectorAll('.steer-group .lbl')].find(x => x.title); return l ? [l.textContent, l.title] : null; });
-  const ex = await page.$('#radio-export'); if (ex) { await ex.click(); await page.waitForTimeout(400); out.exportOpts = await page.evaluate(() => [...document.querySelectorAll('.rx-opt')].map(x => x.textContent.trim().slice(0, 50))); if (shots) { const m = await page.$('.radio-export-menu'); if (m) await m.screenshot({ path: shots + '/export-this-song.png' }); } }
+  // (Export may sit in the ON AIR strip's More menu: page.click opens it, radio-view.cjs)
+  const ex = await page.$('#radio-export'); if (ex) { await page.click('#radio-export'); await page.waitForTimeout(400); out.exportOpts = await page.evaluate(() => [...document.querySelectorAll('.rx-opt')].map(x => x.textContent.trim().slice(0, 50))); if (shots) { const m = await page.$('.radio-export-menu'); if (m) await m.screenshot({ path: shots + '/export-this-song.png' }); } }
   out.errors = errs.slice(0, 3);
   const checks = [
     [/New pattern/.test(out.newHead || '') && /only shape New/.test(out.newHead || ''), 'Patterns: New pattern heading and hint'],

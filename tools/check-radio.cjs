@@ -4,6 +4,7 @@
 // Usage: PLAYWRIGHT_CORE=... [PORT=5173] node tools/check-radio.cjs [--long minutes]   (dev server on PORT, default 5173)
 // --long plays the radio for that many minutes with three styles and chaos 1, reporting every song change.
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+const { follow } = require('./radio-view.cjs');
 const PORT = process.env.PORT || 5173;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const args = process.argv.slice(2), long = args.includes('--long') ? +args[args.indexOf('--long') + 1] : 0;
@@ -15,7 +16,7 @@ const check = (ok, name, extra = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'}  
   const { loadStyles } = await import('./styles-dir.mjs');
   const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--autoplay-policy=no-user-gesture-required'] });
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
-  const page = await ctx.newPage();
+  const page = follow(await ctx.newPage());
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   const R = () => page.evaluate(() => { const r = globalThis.codingMiskRadio; return { on: r.on, paused: r.paused, state: r.state, history: r.history.map(h => ({ title: h.title, n: h.n })), options: r.options }; });
@@ -46,7 +47,7 @@ const check = (ok, name, extra = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'}  
   // determinism: same songs as the director with seed aurora
   await pick(['berlin-techno']); await setRange('chaos', 0.3);
   await page.fill('#radio-seed', 'aurora');
-  await page.click('#radio-start'); await sleep(6000);
+  await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(6000);
   let r = await R();
   const ses = createSession(loadStyles(), 'aurora'), base = { styles: ['berlin-techno'], chaos: 0.3, energy: 0.6, complexity: 0.5 };
   const want1 = ses.next(base).song;
@@ -61,11 +62,11 @@ const check = (ok, name, extra = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'}  
   // pause and resume from the same bar
   await sleep(2000);
   const onAirBefore = (await R()).state.onAir;
-  await page.click('#radio-pause'); await sleep(300);
+  await page.click('#play'); await sleep(300);
   const pausedAt = (await R()).state.paused;
   await sleep(2500);
   check(!(await ed()).started && typeof pausedAt === 'number', 'pause stops the sound and keeps the bar', `bar ${pausedAt}`);
-  await page.click('#radio-pause'); await sleep(1500);
+  await page.click('#play'); await sleep(1500);
   const after = await ed(), rs = await R();
   check(after.started && rs.state.onAir === onAirBefore && after.cyc >= pausedAt && after.cyc < pausedAt + 1.5 && !after.err, 'resume goes on from the same bar of the same song', `paused ${pausedAt.toFixed(2)}, now ${after.cyc.toFixed(2)}`);
   // tooltips on every control
@@ -75,7 +76,7 @@ const check = (ok, name, extra = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'}  
   // options from the next song: raise energy now, then skip
   await setRange('energy', 0.9);
   const before = (await R()).state.stream[0];
-  await page.click('#radio-skip'); await sleep(5000);
+  await page.click('#pb-next'); await sleep(5000);
   r = await R();
   const want2 = ses.next({ ...base, energy: 0.9 }).song;
   check(r.state.stream[0].id === before.id && r.state.stream[0].title === before.title, 'the song on air was not changed by the control');
@@ -123,21 +124,21 @@ const check = (ok, name, extra = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'}  
     const voiceBank = async () => { const code = await evaluated(); return code === stale ? '' : (code.match(/s\("(say_[a-z_]+)"\)[^\n]*\.orbit\((?:1[5-9]|2\d)\)/) || [])[1] || ''; };
     const banks = {};
     for (const style of ['industrial', 'country']) {
-      await page.click('#radio-start'); await sleep(500);
+      await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(500);
       stale = await evaluated();
-      await pick([style]); await page.fill('#radio-seed', `voice-${style}`); await page.click('#radio-start');
+      await pick([style]); await page.fill('#radio-seed', `voice-${style}`); await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start')));
       // (up to a minute: a voice-track line on bar 0 makes the narrator yield there, voice-track-tuning)
       for (let k = 0; k < 300 && !banks[style]; k++) { banks[style] = await voiceBank(); if (!banks[style]) await sleep(200); }
     }
     check(banks.industrial && banks.country && banks.industrial !== banks.country, 'two styles speak with different speakers', JSON.stringify(banks));
-    await page.click('#radio-start'); await sleep(500);
-    await pick(['berlin-techno']); await page.fill('#radio-seed', 'aurora'); await page.click('#radio-start'); await sleep(5000);
-    for (let i = 0; i < 1; i++) { await page.click('#radio-skip'); await sleep(3000); }
+    await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(500);
+    await pick(['berlin-techno']); await page.fill('#radio-seed', 'aurora'); await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(5000);
+    for (let i = 0; i < 1; i++) { await page.click('#pb-next'); await sleep(3000); }
   }
 
   // three song changes in a row
   const startAir = (await R()).state.onAir;
-  for (let i = 0; i < 3; i++) { await page.click('#radio-skip'); await sleep(4000); }
+  for (let i = 0; i < 3; i++) { await page.click('#pb-next'); await sleep(4000); }
   r = await R(); const e2 = await ed();
   check(r.state.onAir === startAir + 3 && !e2.err, 'three more song changes without errors', `on air ${r.state.onAir}`);
   check(r.history.length >= 5 && r.history[0].title === r.state.stream[r.state.onAir].title, 'history lists the songs heard, newest first');
@@ -145,7 +146,7 @@ const check = (ok, name, extra = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'}  
   // replay gives the same songs
   const titles = r.state.stream.slice(0, 3).map(x => x.title);
   await page.click('#radio-replay'); await sleep(5000);
-  await page.click('#radio-skip'); await sleep(3000); await page.click('#radio-skip'); await sleep(3000);
+  await page.click('#pb-next'); await sleep(3000); await page.click('#pb-next'); await sleep(3000);
   r = await R();
   check(r.state.stream.slice(0, 3).map(x => x.title).join('|') === titles.join('|'), 'replay plays the same songs with the recorded change', `${r.state.stream.slice(0, 3).map(x => x.title).join('|')} vs ${titles.join('|')}`);
 
@@ -165,7 +166,7 @@ const check = (ok, name, extra = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'}  
   check(!(await ed()).err && (await ed()).started, 'the opened song plays in Compose');
 
   // exclusive playback
-  await page.click('[data-mode="ascolta"]'); await page.click('[data-tab="radio"]'); await page.click('#radio-start'); await sleep(4000);
+  await page.click('[data-mode="ascolta"]'); await page.click('[data-tab="radio"]'); await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(4000);
   check((await R()).on, 'radio on again');
   await page.click('#play'); await sleep(1000);
   check((await R()).paused && (await R()).on, 'the header pause pauses the radio');
@@ -179,15 +180,15 @@ const check = (ok, name, extra = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'}  
   // heard; a free growth in the Custom profile turns it off with its line; As the style sends nothing
   {
     await page.click('[data-mode="ascolta"]'); await page.click('[data-tab="radio"]');
-    if ((await R()).on) await page.click('#radio-start');
+    if ((await R()).on) await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start')));
     await page.click('[data-song-length="medium"]'); await sleep(300);
     const o = (await R()).options, kept = await page.evaluate(() => JSON.parse(localStorage.getItem('coding-misk-radio')).length);
     check(kept === 'medium' && o.length === 'medium' && o.lengthHeard === true && /not yet queued/.test(await page.innerText('#radio-length-line')), 'Durata Media: kept, sent to the director, its line', JSON.stringify({ kept, length: o.length }));
     await page.selectOption('#radio-profile', 'switch'); await sleep(300);
-    await pick(['synthwave']); await page.fill('#radio-seed', 'durata'); await page.click('#radio-start'); await sleep(6000);
+    await pick(['synthwave']); await page.fill('#radio-seed', 'durata'); await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(6000);
     const d = await R(), it = d.state.stream[0], pos = await page.innerText('#pb-pos'), m = /\/\s*(\d+):(\d\d)/.exec(pos), sec = m ? +m[1] * 60 + +m[2] : NaN;
     check(d.state.recipe.options.length === 'medium' && it.grown && sec >= 180 - 40 && sec <= 240 + 40, 'a Live coder song on air with Media lasts 3 to 4 minutes, give or take a phrase', `${pos}, grown ${it.grown}`);
-    await page.click('#radio-start'); await sleep(500);
+    await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(500);
     await page.selectOption('#radio-profile', 'custom'); await sleep(300);
     if ((await page.getAttribute('#custom-toggle', 'aria-expanded')) !== 'true') { await page.click('#custom-toggle'); await sleep(200); }
     const planned = await page.evaluate(() => { const s = document.querySelector('#radio-custom [data-custom="duration"]'); return s ? s.value : null; });
@@ -200,14 +201,14 @@ const check = (ok, name, extra = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'}  
   // the Durata with a compilation (#82): the song on air keeps the asked length (Short, then exactly 12 minutes), not its
   // style's; a change while a song is queued says it applies from the song after the queued one
   {
-    if ((await R()).on) await page.click('#radio-start');
+    if ((await R()).on) await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start')));
     await page.selectOption('#radio-profile', 'switch'); await sleep(300);
     while ((await page.getAttribute('#radio-comp', 'aria-pressed')) !== 'true') { await page.click('#radio-comp'); await sleep(300); }
     const total = async () => { const m = /\/\s*(\d+):(\d\d)/.exec(await page.innerText('#pb-pos')); return m ? +m[1] * 60 + +m[2] : NaN; };
     for (const [len, lo, hi, seed] of [['short', 120, 150, 'comp-len-a'], [12, 720, 720, 'comp-len-b']]) {
       if (len === 12) { await page.click('[data-song-length="exact"]'); await sleep(300); await page.fill('[data-song-minutes]', '12'); await page.click('[data-song-length="exact"]'); } else await page.click(`[data-song-length="${len}"]`);
       await sleep(300);
-      await page.fill('#radio-seed', seed); await page.click('#radio-start'); await sleep(6000);
+      await page.fill('#radio-seed', seed); await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(6000);
       const d = await R(), sec = await total();
       check(d.state.recipe.options.compilation && d.state.recipe.options.length === len && sec >= lo - 40 && sec <= hi + 40, `a compilation song with Durata ${len} lasts ${lo}-${hi} s, give or take a phrase`, `${sec} s, ${JSON.stringify(d.state.recipe.options.length)}`);
       if (len === 12) {
@@ -217,7 +218,7 @@ const check = (ok, name, extra = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'}  
         const msg = await page.evaluate(() => (document.querySelector('.toast') || {}).textContent || '');
         check(/after the one already queued/.test(msg), 'a Durata change with a song queued applies from the song after it', msg);
       }
-      await page.click('#radio-start'); await sleep(500);
+      await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(500);
     }
     while ((await page.getAttribute('#radio-comp', 'aria-pressed')) === 'true') { await page.click('#radio-comp'); await sleep(300); }
     await page.click('[data-song-length="style"]'); await sleep(300);
@@ -227,8 +228,8 @@ const check = (ok, name, extra = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'}  
   // by hand the song on air is held past its end; resume starts the next song on the next bar
   {
     await page.click('[data-mode="ascolta"]'); await page.click('[data-tab="radio"]');
-    if ((await R()).on) await page.click('#radio-start');
-    await pick(['lo-fi']); await page.fill('#radio-seed', 'hand'); await page.click('#radio-start'); await sleep(4000);
+    if ((await R()).on) await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start')));
+    await pick(['lo-fi']); await page.fill('#radio-seed', 'hand'); await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(4000);
     await page.click('#edhost .cm-line >> nth=0'); await page.keyboard.press('End'); await page.keyboard.type(' mine'); await sleep(300);
     let h = await R();
     const cur = h.state.stream[0], end = cur.start + cur.bars;
@@ -241,7 +242,7 @@ const check = (ok, name, extra = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'}  
     await page.click('#hand-resume'); await sleep(4000);
     h = await R(); const e = await ed();
     check(h.state.onAir === 1 && !(await page.isVisible('#hand-tag')) && !e.err && e.cyc >= h.state.stream[1].start, 'radio: resume after the end starts the next song', `on air ${h.state.onAir}, start ${h.state.stream[1] && h.state.stream[1].start}`);
-    await page.click('#radio-start'); await sleep(500);
+    await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(500);
   }
 
   // radio-profiles stage 4: a Live coder session. The song on air grows in its own view, the next one plays hidden on
@@ -258,7 +259,7 @@ const check = (ok, name, extra = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'}  
     const waitFor = async (fn, ms = 30000) => { const end = Date.now() + ms; while (Date.now() < end) { if (await fn()) return true; await sleep(300); } return false; };
     await pick(['berlin-techno']); await setRange('chaos', 0.3);
     await page.selectOption('#radio-transition', 'mix'); await page.selectOption('#radio-profile', 'switch'); await page.selectOption('#radio-incoming', 'profile');
-    await page.fill('#radio-seed', 'coder'); await page.click('#radio-start');
+    await page.fill('#radio-seed', 'coder'); await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start')));
     await waitFor(async () => (await R()).on, 20000); await sleep(3000);
     r = await R();
     const s0 = r.state.stream[0];
@@ -303,17 +304,17 @@ const check = (ok, name, extra = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'}  
     await page.selectOption('#radio-incoming', 'profile');
     // replay: the same songs grow the same
     const recipe = r.state.recipe;
-    await page.click('#radio-start'); await sleep(300);
+    await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(300);
     await page.evaluate(rc => globalThis.codingMiskRadio.start({ recipe: rc }), recipe); await sleep(5000);
     r = await R();
     check(r.state.stream[0].id === s0.id && r.state.stream[0].grown && JSON.stringify(r.state.stream[0].shape) === JSON.stringify(s0.shape) && r.state.stream[0].bars === s0.bars, 'replay grows the same first song');
     // a recipe saved before the growth marker: every song in blocks, as heard
     const old = { ...recipe }; delete old.growth;
-    await page.click('#radio-start'); await sleep(300);
+    await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(300);
     await page.evaluate(rc => globalThis.codingMiskRadio.start({ recipe: rc }), old); await sleep(4000);
     r = await R(); e = await ed();
     check(r.state.stream[0].id === s0.id && !r.state.stream[0].grown && r.state.stream[0].profile === 'classic' && !e.err, 'a recipe without the growth marker replays in blocks');
-    await page.click('#radio-start'); await sleep(300);
+    await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(300);
     // the Custom profile: no comments, functions at the mixer
     await page.selectOption('#radio-profile', 'custom'); await sleep(200);
     if (await page.getAttribute('#custom-toggle', 'aria-expanded') !== 'true') await page.click('#custom-toggle');
@@ -323,16 +324,16 @@ const check = (ok, name, extra = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'}  
     const sum = await page.innerText('.custom-summary');
     await page.click('#custom-toggle'); await sleep(100);
     check(await page.getAttribute('#custom-toggle', 'aria-expanded') === 'false' && await page.isHidden('#custom-body') && (await page.innerText('.custom-summary')).length > 10, 'the Custom section folds to a summary', sum);
-    await page.fill('#radio-seed', 'coder'); await page.click('#radio-start'); await sleep(6000);
+    await page.fill('#radio-seed', 'coder'); await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(6000);
     r = await R(); e = await ed(); const c4 = await code();
     check(r.state.recipe.options.custom && r.state.stream[0].grown && /Custom|Personalizzato/.test(await page.innerText('.radio-profile-now')) && !e.err, 'Custom profile: the songs grow with its controls, saved in the recipe');
     check(!c4.includes('// ========== ') && !/\.orbit\(/.test(c4), 'Custom profile: no comments and the buses in the hidden mixer');
-    await page.click('#radio-start'); await sleep(300);
+    await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(300);
     // reused-lines D5, D6: the growth shape settings of Settings, Advanced recorded with a new session; the first song
     // grows at once with the default search, the next one with the default search and then, when in time, the wider one
     await page.evaluate(() => { localStorage.setItem('coding-misk-shape-all', 'true'); localStorage.setItem('coding-misk-shape-keep', '"best"'); });
     await page.selectOption('#radio-profile', 'switch'); await sleep(200);
-    await page.fill('#radio-seed', 'coder'); await page.click('#radio-start');
+    await page.fill('#radio-seed', 'coder'); await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start')));
     await waitFor(async () => (await R()).on, 20000); await sleep(2000);
     r = await R();
     const ss0 = r.state.recipe.options.shapeSearch;
@@ -341,7 +342,7 @@ const check = (ok, name, extra = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'}  
     const ready = await waitFor(async () => { const st = (await R()).state; const p = st.recipe.options.shapeSearch.played || {}; return st.stream.length > 1 && !st.stream[1].growing && p[1] === 'wide'; }, 60000);
     r = await R(); e = await ed();
     check(ready && !e.err, 'the next song takes its wider growth when it is ready in time', JSON.stringify(r.state.recipe.options.shapeSearch));
-    await page.click('#radio-start'); await sleep(300);
+    await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(300);
     await page.evaluate(() => { localStorage.removeItem('coding-misk-shape-all'); localStorage.removeItem('coding-misk-shape-keep'); });
     await page.selectOption('#radio-profile', 'custom'); await sleep(200);
     // radio-profiles 9.1: a display option changed during a Live coder song reaches it at its next code edit, and the
@@ -351,7 +352,7 @@ const check = (ok, name, extra = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'}  
       if (await page.getAttribute('#custom-toggle', 'aria-expanded') !== 'true') await page.click('#custom-toggle');
       await page.click('[data-custom-base="switch"]'); await sleep(100);
       await page.selectOption('[data-custom="comments"]', 'essential'); await sleep(100);
-      await page.fill('#radio-seed', 'display'); await page.click('#radio-start');
+      await page.fill('#radio-seed', 'display'); await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start')));
       await waitFor(async () => (await R()).on, 20000);
       r = await R();
       const d0 = r.state.stream[0];
@@ -365,7 +366,7 @@ const check = (ok, name, extra = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'}  
       check(gone && r.state.onAir === 0 && !e.err, 'display: comments none, the track names leave the code at the next edit of the same song', `from bar ${t0.toFixed(1)} to ${e.cyc.toFixed(1)}, on air ${r.state.onAir} ${e.err.slice(0, 80)}`);
       // the same events with and without the track names: the window's code at the next steps of the song on air,
       // evaluated with each display (the radio paused meanwhile)
-      await page.click('#radio-pause'); await sleep(300);
+      await page.click('#play'); await sleep(300);
       await page.evaluate(() => { globalThis.__dispNone = globalThis.codingMiskRadio.airPlayable; });
       await page.selectOption('[data-custom="comments"]', 'essential'); await sleep(100);
       const same = await page.evaluate(async from => {
@@ -380,17 +381,17 @@ const check = (ok, name, extra = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'}  
         return { out };
       }, Math.floor(t0));
       check(!same.err && same.out.length >= 2 && same.out.every(x => x.same && !x.heads[0] && x.heads[1]), 'display: the same events with and without the track names', JSON.stringify(same));
-      await page.click('#radio-pause'); await sleep(1500);
+      await page.click('#play'); await sleep(1500);
       check(!(await ed()).err, 'display: the radio plays on after the check');
       // replay with the console's comments set to none: no track names from the start, the same song
       await page.selectOption('[data-custom="comments"]', 'none'); await sleep(100);
       const rc = r.state.recipe;
-      await page.click('#radio-start'); await sleep(300);
+      await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(300);
       await page.evaluate(x => globalThis.codingMiskRadio.start({ recipe: x }), rc); await sleep(5000);
       r = await R(); const cr = await code();
       check(r.state.stream[0].id === d0.id && r.state.stream[0].bars === d0.bars && !tracksIn(cr) && !(await ed()).err, 'display: a replay shows the display options set when it starts', cr.split('\n').slice(0, 3).join(' / '));
     }
-    await page.click('#radio-start'); await sleep(300);
+    await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(300);
     await page.selectOption('#radio-profile', 'artist'); await sleep(200);
   }
 
@@ -411,11 +412,11 @@ const check = (ok, name, extra = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'}  
     check(s0 && s0.profile === 'switch' && s0.grown && L && L.profile === 'switch' && L.controls && L.controls.build === 'crescendo', 'Continue in radio: song 0 keeps Live coder and the Compose controls', JSON.stringify(s0 && { profile: s0.profile, grown: s0.grown, lead: L && L.profile }));
     check(!a.err && !b.err && lines(a.code).length > 0 && lines(a.code).join('\n') === lines(b.code).join('\n'), 'Continue in radio: the same code on screen, no evaluation error', `${lines(a.code).length} lines in Compose, ${lines(b.code).length} in the radio ${b.err.slice(0, 80)}`);
     const recipe = r.state.recipe;
-    await page.click('#radio-start'); await sleep(300);
+    await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(300);
     await page.evaluate(rc => globalThis.codingMiskRadio.start({ recipe: rc }), recipe); await sleep(4000);
     r = await R();
     check(r.state.stream[0].grown && r.state.stream[0].bars === s0.bars && JSON.stringify(r.state.stream[0].shape) === JSON.stringify(s0.shape), 'Continue in radio: a replay grows song 0 the same');
-    await page.click('#radio-start'); await sleep(300);
+    await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(300);
     await page.click('[data-tab="radio"]'); await sleep(200);
   }
 
@@ -431,7 +432,7 @@ const check = (ok, name, extra = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'}  
     for (const [profile, style] of [['switch', 'pure-trance'], ['classic', 'dark-cyberpunk']]) {
     await pick([style]);
     await page.selectOption('#radio-profile', profile); await sleep(200);
-    await page.fill('#radio-seed', 'next-changes'); await page.click('#radio-start');
+    await page.fill('#radio-seed', 'next-changes'); await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start')));
     for (let k = 0; k < 120; k++) { const q = await R(); if (q.state && (profile === 'classic' || q.state.stream[q.state.onAir].grown)) break; await sleep(500); }
     const q = (await R()).state, cur = q.stream[q.onAir];
     if (profile === 'switch') it = cur;
@@ -447,7 +448,7 @@ const check = (ok, name, extra = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'}  
     }
     e = await ed();
     if (e.err) break;
-    await page.click('#radio-start'); await sleep(300);
+    await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(300);
     }
     check(it.profile === 'switch' && it.grown && seen.rows > 20 && !seen.bad.length, 'Next changes: every row of a Live coder song has a label or a voice, no "undefined"', `${seen.rows} rows ${seen.bad.slice(0, 3).join(' | ')}`);
     check(seen.n > 0 && seen.t > 0 && seen.alone > 0, 'Next changes: V:N and V:T rows, and a V:T row where no step falls', `V:N ${seen.n}, V:T ${seen.t}, alone ${seen.alone}`);
@@ -458,14 +459,14 @@ const check = (ok, name, extra = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'}  
 
   // history limit
   await page.evaluate(() => { const h = Array.from({ length: 50 }, (_, i) => ({ title: `old ${i}`, styles: ['jazz'], seed: 'x', n: i, at: new Date().toISOString(), song: null })); localStorage.setItem('coding-misk-radio-history', JSON.stringify(h)); });
-  await page.reload(); await sleep(5000); await page.click('[data-mode="ascolta"]'); await page.click('[data-tab="radio"]'); await page.click('#radio-start'); await sleep(4000);
+  await page.reload(); await sleep(5000); await page.click('[data-mode="ascolta"]'); await page.click('[data-tab="radio"]'); await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(4000);
   r = await R();
   check(r.history.length === 50 && r.history[49].title === 'old 48', 'history keeps 50 songs and drops the oldest');
-  await page.click('#radio-start'); await sleep(300);
+  await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(300);
 
   if (long) {
     await pick(['synthwave', 'jazz', 'country']); await setRange('chaos', 1); await setRange('energy', 0.6);
-    await page.fill('#radio-seed', 'long'); await page.click('#radio-start');
+    await page.fill('#radio-seed', 'long'); await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start')));
     const t0 = Date.now(); let last = -1, changes = 0;
     while (Date.now() - t0 < long * 60000) {
       await sleep(2000);
@@ -483,29 +484,29 @@ const check = (ok, name, extra = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'}  
   {
     const C = (fn, ...a) => page.evaluate(([f, x]) => globalThis.codingMiskPhrases.combos[f](...x), [fn, a]);
     const songs = rec => page.evaluate(r => JSON.stringify(globalThis.codingMiskRadio.rebuild(r, 4).map(x => x.song)), rec);
-    if ((await R()).on) { await page.click('#radio-start'); await sleep(500); }
+    if ((await R()).on) { await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(500); }
     await C('set', '', ['clear']);
-    await pick(['dark-cyberpunk', 'ambient']); await page.fill('#radio-seed', 'combos-replay'); await page.click('#radio-start'); await sleep(5000);
+    await pick(['dark-cyberpunk', 'ambient']); await page.fill('#radio-seed', 'combos-replay'); await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(5000);
     let r = await R();
     const rec = r.state.recipe, ids = r.state.stream.slice(0, 2).map(x => x.id);
     check(rec.combos && JSON.stringify(rec.combos.it.default) === '["clear"]' && JSON.stringify(rec.combos.en.default) === '["clear"]', 'combos: a session started with overrides records the effective table', JSON.stringify(rec.combos));
     const heard = await songs(rec), plain = await songs({ ...rec, combos: undefined });
     check(heard !== plain, 'combos: the recorded table changes the voices of the session (the test proves something)');
     // the user changes the overrides on air: the session keeps its table, Replay gives the same songs
-    await C('reset', ''); await C('set', 'kathy', ['clear', 'echo']);
-    await page.click('#radio-skip'); await sleep(3000);
+    await C('reset', ''); await C('set', 'rocko', ['clear', 'echo']);
+    await page.click('#pb-next'); await sleep(3000);
     await page.click('#radio-replay'); await sleep(5000);
     r = await R();
     check(JSON.stringify(r.state.recipe.combos) === JSON.stringify(rec.combos) && await songs(r.state.recipe) === heard && r.state.stream[0].id === ids[0], 'combos: Replay after the overrides changed gives the same songs (recorded table)', `${r.state.stream[0].id} vs ${ids[0]}`);
     // a new session: the new table; with no overrides: nothing recorded
-    await page.click('#radio-start'); await sleep(500); await page.click('#radio-start'); await sleep(4000);
+    await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(500); await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(4000);
     r = await R();
-    check(r.state.recipe.combos && JSON.stringify(r.state.recipe.combos.en.kathy) === '["clear","echo"]' && JSON.stringify(r.state.recipe.combos.it.default) !== '["clear"]', 'combos: a new session records the new table', JSON.stringify(r.state.recipe.combos));
-    await C('reset', 'kathy');
-    await page.click('#radio-start'); await sleep(500); await page.click('#radio-start'); await sleep(4000);
+    check(r.state.recipe.combos && JSON.stringify(r.state.recipe.combos.en.rocko) === '["clear","echo"]' && JSON.stringify(r.state.recipe.combos.it.default) !== '["clear"]', 'combos: a new session records the new table', JSON.stringify(r.state.recipe.combos));
+    await C('reset', 'rocko');
+    await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(500); await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(4000);
     r = await R();
     check(!('combos' in r.state.recipe), 'combos: a session with no overrides records nothing');
-    await page.click('#radio-start'); await sleep(300);
+    await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(300);
   }
   check(!errors.length, 'no page errors', errors.slice(0, 3).join(' | '));
   await browser.close();

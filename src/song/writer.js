@@ -10,6 +10,7 @@
 import { chainLines, breakPoints } from './typing.js';
 import { stripWidgets, installWidgets } from '../live/widgets.js';
 import { installAppWidgets } from '../widgets/app-widgets.js';
+import { installKnob } from '../sounds/live-bus.js';
 import { EFFECTS, LIBRARY, LIBRARY_NAMES, nameOrder, NAMES } from './functions.js';
 import { hashString } from '../endless/random.js';
 import { LABEL_SPACE, isLine, isPathLine } from './line-names.js';
@@ -528,6 +529,8 @@ export function installHelpers({ register, Pattern = globalThis.Pattern }) {
   installWidgets(Pattern);
   // the app's own widgets (code-over-visual D8): registered in the page's editor, stubs elsewhere
   installAppWidgets(Pattern);
+  // the live knob (knobs-in-note K4): a stub that leaves the pattern as it is; the page puts its live bus in its place
+  installKnob(Pattern);
   register('chan', (name, pat) => { const n = (globalThis.miskBuses || {})[name]; return (n === undefined ? pat : pat.orbit(n)).analyze(name); });
   register('crunch', (x, pat) => pat.distort(x).distortvol(0.5));
   // the decoded code's top line group (decode-refine D6): plain functions that give silence, so a `vox(...)` or

@@ -2,6 +2,7 @@
 // session, steering waits for song 1, song 1 follows in the styles near the song, Replay plays song 0 again.
 // Usage: PLAYWRIGHT_CORE=... node tools/check-continue.cjs [shots-dir]   (dev server on :5173)
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+const { follow } = require('./radio-view.cjs');
 const fs = require('node:fs'), path = require('node:path');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let failed = 0;
@@ -11,7 +12,7 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
 
 (async () => {
   const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--autoplay-policy=no-user-gesture-required'] });
-  const page = await (await browser.newContext({ viewport: { width: 1300, height: 1200 } })).newPage();
+  const page = follow(await (await browser.newContext({ viewport: { width: 1300, height: 1200 } })).newPage());
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.goto(`http://localhost:${process.env.PORT || 5173}/`); await sleep(2500);
@@ -38,7 +39,7 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
   await page.click('#radio-replay'); await sleep(1500);
   r = await R();
   check(r && r.lead && r.onAir === 0 && r.steering.lead, 'Replay plays song 0 again');
-  await page.click('#radio-start'); await sleep(400);
+  await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(400);
 
   // from a song card
   // a known song found by its title, as tools/check-export.cjs does: the first card in the page may be on another page of
@@ -54,7 +55,7 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
     await card.click(); await sleep(1500);
     r = await R();
     check(r && r.lead && r.first && r.onAir === 0 && await page.isVisible('#tab-radio'), 'a song card starts the radio with it as song 0', id);
-    await page.click('#radio-start'); await sleep(300);
+    await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(300);
   }
   check(!errors.length, 'no page errors', errors.slice(0, 3).join(' | '));
   await browser.close();

@@ -9,6 +9,7 @@
 //    playback stats), long tasks, notes per second. Underruns with gestures should be no more than without.
 // Usage: PORT=5270 PLAYWRIGHT_CORE=... node tools/check-gestures.cjs [style,style…] [--songs 5] [--seconds 30] [--cost darksynth,industrial]
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+const { follow } = require('./radio-view.cjs');
 const { CLIP, tapOutput, outputPeak } = require('./output-peak.cjs');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const args = process.argv.slice(2), opt = k => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : null; };
@@ -23,7 +24,8 @@ const idsOf = t => (t.type === 'drums' ? [...new Set(Object.entries((t.patterns.
 
 // the radio's start button stops it while it plays (the seed field is read-only meanwhile)
 async function stopRadio(page) {
-  if ((await page.getAttribute('#radio-start', 'aria-pressed')) === 'true') await page.click('#radio-start');
+  // (the radio's own state: the start key has no pressed state since the player bar plays the radio)
+  if (await page.evaluate(() => !!(globalThis.codingMiskRadio && globalThis.codingMiskRadio.on))) await page.click('#stop');
   await sleep(400);
 }
 // play code from a bar for ms in real time: the output peak, the peak of some analysers, underruns, long tasks, notes
@@ -51,7 +53,7 @@ async function play(page, code, at, ms, ids) {
 (async () => {
   const { rackCode } = await import('../src/song/rack.js');
   const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--autoplay-policy=no-user-gesture-required'] });
-  const page = await (await browser.newContext({ viewport: { width: 1300, height: 1000 } })).newPage();
+  const page = follow(await (await browser.newContext({ viewport: { width: 1300, height: 1000 } })).newPage());
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.goto(`http://localhost:${PORT}/`); await sleep(3500);
@@ -65,7 +67,7 @@ async function play(page, code, at, ms, ids) {
     await page.click('[data-mode="ascolta"]'); await page.click('[data-tab="radio"]'); await sleep(300);
     let found = 0, costDone = !COST.includes(style);
     for (let i = 0; i < 60 && found < SONGS; i++) {
-      await page.fill('#radio-seed', `gest-${style}-${i}`); await page.click('#radio-start'); await sleep(1800);
+      await page.fill('#radio-seed', `gest-${style}-${i}`); await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(1800);
       const s = await page.evaluate(() => { const st = globalThis.codingMiskRadio.steering; return st && { gestures: st.plan.gestures || [], song: st.song, phrase: st.plan.phrase }; });
       if (!s || !s.gestures.length) { await stopRadio(page); continue; }
       found++; songs++;

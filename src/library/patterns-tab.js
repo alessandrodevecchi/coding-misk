@@ -10,6 +10,7 @@ import { builtinPatterns, stylesUsing, patternStore, loopSong, previewOf, KINDS,
 import { draftStore, DRAFT_CAP } from './pattern-drafts.js';
 import { confirmInline } from './songs-view.js';
 import { PLAY, STOP, COMPOSE, KEEP, PENCIL, ADD_TO, BIN, CROSS } from '../icons.js';
+import { phSlot } from '../player/play-here.js';
 
 const PAGE = 20, GROUP = 4;
 // loop: { play(song, uid, title), stop(), state() → { uid, cycle } | null }; codeOf(song) → the loop's code as the app
@@ -100,9 +101,9 @@ export function createPatternsTab({ root, t, tx, esc, store, recipes, loop, code
     // (number, energy and style only shape New: a heading and a hint say so, owner's tests #76)
     // riffs: a guitar riff (the guitar generator) or a bass riff (pattern-followups D3)
     const riff = k === 'riffs' ? `<div class="chips pn-riffas" role="group" aria-label="${esc(t('pnRiffAs'))}">${RIFF_AS.map(r => `<button class="chip small" data-pn-riff="${r}" aria-pressed="${st.riffAs === r}">${esc(t(`pnRiff_${r}`))}</button>`).join('')}</div>` : '';
-    return `<div class="pn-gen"><div class="pn-gen-head"><span class="lbl">${esc(t('pnNewHead'))}</span><span class="muted small">${esc(t('pnNewHint'))}</span></div>${riff}<button class="btn small" data-pn-new title="${esc(t('plNewTip'))}">${COMPOSE}<span>${esc(t('plNew', { kind: kindName(k) }))}</span></button>
+    return `<div class="pn-gen"><div class="pn-gen-head"><span class="lbl">${esc(t('pnNewHead'))}</span><span class="muted small">${esc(t('pnNewHint'))}</span></div>${riff}<button class="btn small" data-pn-new title="${esc(t('pnNewTip'))}">${COMPOSE}<span>${esc(t('pnNewKind', { kind: kindName(k) }))}</span></button>
       <label class="tp-cnum"><span class="lbl">#</span><input type="number" data-pn-num min="1" max="9999" step="1" value="${numOf(k)}" aria-label="${esc(t('composeNum'))}"></label>
-      <div class="ctrl tp-cen"><div class="row"><label class="lbl" for="pn-energy">${esc(t('composeEnergy'))}</label><output>${Math.round(st.energy * 100)}%</output></div><input type="range" id="pn-energy" data-pn-energy min="0" max="1" step="0.05" value="${st.energy}"></div>
+      <div class="ctrl tp-cen"><div class="row"><label class="lbl" for="pn-energy">${esc(t('composeEnergy'))}</label><output>${Math.round(st.energy * 100)}%</output></div><input type="range" id="pn-energy" data-pn-energy data-fader="h" min="0" max="1" step="0.05" value="${st.energy}"></div>
       <div class="ctrl"><label class="lbl" for="pn-style">${esc(t('plStyle'))}</label><select id="pn-style" data-pn-style>${opt([['', t('plAnyStyle')], ...recipes().map(r => [r.id, tx(r.name || { en: r.id })])], st.style)}</select></div></div>`;
   }
   function detail() {
@@ -123,14 +124,14 @@ export function createPatternsTab({ root, t, tx, esc, store, recipes, loop, code
     const del = st.armed && st.armed.uid === it.uid && Date.now() - st.armed.at < 4000;
     return `<div class="card pn-detail">
       <div class="pn-dhead"><div><h3>${esc(it.name)}</h3><span class="lbl">${kindLine(it)}${it.src !== 'builtin' && it.created ? ` · ${esc(it.created)}` : ''}</span></div>
-        <button class="btn primary pn-play" data-pn-toggle aria-pressed="${on}">${on ? STOP : PLAY}<span>${esc(t(on ? 'plStop' : 'plPlay'))}</span></button></div>
+        ${phSlot('pattern')}</div>
       <canvas class="pn-pv big" data-pv="${esc(it.uid)}" data-big="1" width="480" height="110" aria-label="${esc(t('plPreviewAria'))}"></canvas>
       <div class="pn-ctrls">
         <div class="ctrl"><label class="lbl" for="pn-sound">${esc(t('plSound'))}</label><select id="pn-sound" data-pn-cfg="sound">${soundOptions(it.type, c.sound)}</select></div>
         ${it.type === 'drums' ? '' : `<div class="ctrl"><label class="lbl" for="pn-key">${esc(t('key'))}</label><select id="pn-key" data-pn-cfg="key">${opt(KEYS.map(k => [k[0], tx(k[2])]), c.key)}</select></div>
         <div class="ctrl"><label class="lbl" for="pn-chords">${esc(t('plChords'))}</label><select id="pn-chords" data-pn-cfg="chords">${opt(Object.entries(PROGS).map(([k, v]) => [k, tx(v[0])]), c.chords)}</select></div>`}
         ${it.type === 'hook' ? `<div class="ctrl"><label class="lbl" for="pn-mode">${esc(t('plMode'))}</label><select id="pn-mode" data-pn-cfg="mode">${opt(MODES.map(([k, v]) => [k, tx(v)]), c.mode)}</select></div>` : ''}
-        <div class="ctrl"><div class="row"><label class="lbl" for="pn-bpm">${esc(t('plTempo'))}</label><output>${c.bpm} BPM</output></div><input type="range" id="pn-bpm" data-pn-cfg="bpm" min="60" max="200" step="1" value="${c.bpm}"></div>
+        <div class="ctrl"><div class="row"><label class="lbl" for="pn-bpm">${esc(t('plTempo'))}</label><output>${c.bpm} BPM</output></div><input type="range" id="pn-bpm" data-pn-cfg="bpm" min="60" max="200" step="1" value="${c.bpm}" data-fader="h"></div>
         <label class="pn-beat"><input type="checkbox" data-pn-cfg="beat"${c.beat ? ' checked' : ''}> ${esc(t('plBeat'))}</label>
       </div>
       ${it.why && it.why.length ? `<p class="note pn-why">${esc(t('plWhy', { seed: it.seed || '', why: it.why.join(' · ') }))}</p>` : ''}
@@ -171,7 +172,6 @@ export function createPatternsTab({ root, t, tx, esc, store, recipes, loop, code
     const s = loop.state();
     refreshCards();
     const tg = root.querySelector('[data-pn-toggle]'), cur = find(st.sel);
-    if (tg && cur) { const on = !!s && s.uid === cur.uid; if (tg.getAttribute('aria-pressed') !== String(on)) { tg.setAttribute('aria-pressed', on); tg.innerHTML = `${on ? STOP : PLAY}<span>${esc(t(on ? 'plStop' : 'plPlay'))}</span>`; } }
     root.querySelectorAll('canvas[data-pv]').forEach(cv => {
       const it = find(cv.dataset.pv); if (!it) return;
       const cfg = st.sel === it.uid && st.cfg ? st.cfg : cfgOf(it), pv = pvOf(it, cfg);
@@ -265,7 +265,6 @@ export function createPatternsTab({ root, t, tx, esc, store, recipes, loop, code
     }
     if (d.pnOpenStyle) return onStyle(d.pnOpenStyle);
     const it = find(st.sel); if (!it) return;
-    if (d.pnToggle !== undefined) return playing() === it.uid ? loop.stop() : play(it);
     if (d.pnAdd !== undefined) return toast(addToSong(it, st.cfg));
     if (d.pnSave !== undefined && it.src === 'new') return saveFresh(it);
     if (d.pnDiscard !== undefined && it.src === 'new') {
@@ -287,6 +286,9 @@ export function createPatternsTab({ root, t, tx, esc, store, recipes, loop, code
   });
 
   return {
+    // the selected pattern, the Patterns tab's object, and its «Suona questo» (play-source D3)
+    get selected() { return find(st.sel) || null; },
+    playSelected() { const it = find(st.sel); if (it) play(it); },
     render() { using = null; render(); },
     // opens a pattern with the loop values of a link (Compose, Sounds, Styles): { kind, id } of a built-in pattern, saved
     // (the id of a saved one), or item (a pattern of a song not saved yet, shown in the "new" strip); over: { sound, key, chords, mode, bpm, meter, settings }

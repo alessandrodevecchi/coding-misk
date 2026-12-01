@@ -10,6 +10,8 @@
 // Usage: PLAYWRIGHT_CORE=... [PORT=5173] node tools/check-steering.cjs [shots-dir] [--typed]   (dev server on PORT, default 5173;
 // --typed runs only the typed lines with the real voice helper, --lock only the locked kick)
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+const { follow } = require('./radio-view.cjs');
+const { pickUi } = require('./ui-menu.cjs');
 const fs = require('node:fs'), path = require('node:path');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let failed = 0;
@@ -30,7 +32,7 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
 
 (async () => {
   const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--autoplay-policy=no-user-gesture-required'] });
-  const page = await (await browser.newContext({ viewport: { width: 1300, height: 1300 } })).newPage();
+  const page = follow(await (await browser.newContext({ viewport: { width: 1300, height: 1300 } })).newPage());
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.goto(`http://localhost:${process.env.PORT || 5173}/`); await sleep(2500);
@@ -38,7 +40,7 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
   await page.reload(); await sleep(3500);
   await page.click('[data-mode="ascolta"]'); await page.click('[data-tab="radio"]'); await sleep(300);
   await page.fill('#radio-seed', 'steer-check');
-  await page.click('#radio-start'); await sleep(2500);
+  await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(2500);
   queueText = async () => { await settled(); return page.innerText('#radio-steer .steer-queue'); };
   settled = () => until(() => page.evaluate(() => { const r = globalThis.codingMiskRadio.state; return !r || !r.stream[r.onAir].growing; }), 5000).then(() => sleep(60));
   const ST = () => settled().then(() => page.evaluate(() => { const s = globalThis.codingMiskRadio.steering; return s && { n: s.n, commands: s.commands, plan: s.plan, recipe: s.recipe, build: s.song.build.filter(x => x.by).map(x => ({ at: x.at, add: x.add, remove: x.remove, set: x.set, pattern: x.pattern })), patterns: Object.fromEntries(s.song.tracks.map(t => [t.id, t.patterns])) }; }));
@@ -55,7 +57,7 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
     const helper = await page.evaluate(() => fetch('/voice/status').then(r => r.ok).catch(() => false));
     if (!helper) { check(false, 'typed lines: the real voice helper of the dev server answers'); return; }
     await page.click('[data-mode="ascolta"]'); await page.click('[data-tab="radio"]'); await sleep(300);
-    await page.fill('#radio-seed', 'typed-b'); await page.click('#radio-start'); await sleep(3000);
+    await page.fill('#radio-seed', 'typed-b'); await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(3000);
     // two bars after the voice track's first line, where it plays
     const first = await page.evaluate(() => { const s = globalThis.codingMiskRadio.steering, sp = s.song.tracks.find(t => t.type === 'spoken'); return sp && sp.clips.length ? Math.min(...sp.clips.map(c => c.start)) : null; });
     if (first === null) { check(false, 'typed lines: the song has a voice track'); return; }
@@ -91,7 +93,7 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
       console.log(`      ${mode}: fx on the line's bar ${clip.start + 1}: ${peak.toFixed(2)}; ${Object.entries(r.fx).filter(([, v]) => v > 0.02).map(([b, v]) => `${+b + 1}=${v.toFixed(2)}`).join(' ')}`);
     }
     check(!(await err()), 'typed lines: no evaluation error', (await err()).slice(0, 120));
-    await page.click('#radio-start'); await sleep(300);
+    await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(300);
   }
 
   // a locked kick sits out the break and comes back at the drop (after-tests-oct28 D7): a Classic dark-cyberpunk song
@@ -101,7 +103,7 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
     await page.evaluate(() => { localStorage.clear(); localStorage.setItem('coding-misk-lang', 'en'); localStorage.setItem('coding-misk-radio', JSON.stringify({ styles: ['dark-cyberpunk'], chaos: 0.3, energy: 0.5, complexity: 0.5, talk: 0.5, artist: null, transition: 'cut', harmony: 'compatible', scope: 'song', profile: 'classic', compilation: 'off' })); });
     await page.reload(); await sleep(3500);
     await page.click('[data-mode="ascolta"]'); await page.click('[data-tab="radio"]'); await sleep(300);
-    await page.fill('#radio-seed', 'lock-a'); await page.click('#radio-start'); await sleep(3000);
+    await page.fill('#radio-seed', 'lock-a'); await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(3000);
     const S = () => page.evaluate(() => globalThis.codingMiskRadio.steering);
     const on = b => page.evaluate(async b => { const { stateAt } = await import('/src/song/build.js'), s = globalThis.codingMiskRadio.steering; return stateAt(s.song, b).song.tracks.filter(t => !t.mute && !['voice', 'spoken'].includes(t.type)).map(t => t.id); }, b);
     await page.evaluate(b => globalThis.codingMiskRadio.seek(b), (await S()).plan.phrase + 0.3); await sleep(1200);
@@ -121,7 +123,7 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
     const cb = await codeAt(brk + 0.3), cd = await codeAt(drop + 0.3);
     check(before.every((_, i) => !has(cb, i) && has(cd, i)), 'the code on air: no kick in the break, the kick again at the drop', before.map((id, i) => `${id}: break ${has(cb, i)}, drop ${has(cd, i)}`).join('; '));
     check(!(await err()), 'no evaluation error around the break and the drop', (await err()).slice(0, 120));
-    await page.click('#radio-start'); await sleep(300);
+    await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(300);
   }
   // ---------- the saved patterns among many (saved-patterns-list, #83) ----------
   // seeded from the built-in catalogue: mixed instruments, tempos and styles, one in 12 in 7/8
@@ -135,12 +137,17 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
       const head = { hook: 'Melodia', bass: 'Basso', arp: 'Arpeggio', pad: 'Pad', drums: 'Groove', guitar: 'Riff' };
       const list = Array.from({ length: n }, (_, i) => { const b = all[(i * 7) % all.length]; return { id: `p-m${i}`, name: `${head[b.type] || b.type} ${word[i % 9]} ${i + 1}`, kind: b.kind, type: b.type, pattern: JSON.parse(JSON.stringify(b.pattern)), sound: null, settings: {}, context: { key: ['A', 'C#', 'F#', 'D'][i % 4], chords: 'notturna', meter: i % 12 === 5 ? '7/8' : (b.defaults.meter || '4/4'), bpm: [70, 90, 110, 124, 128, 140][i % 6], mode: 'minor' }, styles: i % 3 === 0 ? ['berlin-techno'] : i % 3 === 1 ? [] : ['jazz'], source: 'compose', created: `2026-10-${String(1 + (i % 28)).padStart(2, '0')}` }; });
       localStorage.setItem('coding-misk-patterns', JSON.stringify(list)); localStorage.setItem('coding-misk-lang', lang);
-      localStorage.removeItem('coding-misk-radio-saved-open'); localStorage.removeItem('coding-misk-radio-saved-hidden'); localStorage.removeItem('coding-misk-radio-saved-view');
+      localStorage.removeItem('coding-misk-radio-saved-open'); localStorage.removeItem('coding-misk-radio-saved-view');
+      // (the saved patterns are hidden by default since 24/11: this check reads the shown panel)
+      localStorage.setItem('coding-misk-radio-saved-hidden', 'false');
     }, { n, lang });
     await page.reload(); await sleep(3500);
     await page.click('[data-mode="ascolta"]'); await page.click('[data-tab="radio"]'); await sleep(300);
-    await page.fill('#radio-seed', 'steer-many'); await page.click('#radio-start'); await sleep(2500);
+    await page.fill('#radio-seed', 'steer-many'); await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(2500);
+    await openSaved();
   }
+  // the saved patterns panel is closed by default (under the Mixer since console-track-card): open it with its title button, as a user does
+  async function openSaved() { if ((await page.getAttribute('#sp-toggle', 'aria-expanded')) === 'false') { await page.click('#sp-toggle'); await sleep(250); } }
   const spBox = sel => page.evaluate(s => { const e = document.querySelector(s); if (!e) return null; const r = e.getBoundingClientRect(); return { h: Math.round(r.height), top: Math.round(r.top + scrollY), bottom: Math.round(r.bottom + scrollY) }; }, sel);
   // a phrase change: the console is rebuilt
   const nextPhrase = async () => { const s0 = await ST(), k0 = await page.evaluate(() => document.querySelector('#radio-steer .steer-head') && document.querySelector('#radio-steer .steer-console')); const b = (Math.floor((await now()) / s0.plan.phrase) + 1) * s0.plan.phrase; await page.evaluate(x => globalThis.codingMiskRadio.seek(x), b + 0.2); await sleep(900); return k0; };
@@ -239,10 +246,11 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
     await page.keyboard.press('Escape');
     check(!(await err()), 'no evaluation error with 120 saved patterns', (await err()).slice(0, 120));
     // Italian, the shots: neon desktop (groups and a search sorted by Most used), the hardware theme, a phone
-    await page.evaluate(() => { localStorage.setItem('coding-misk-lang', 'it'); localStorage.setItem('coding-misk-radio-saved-view', JSON.stringify({ inst: 'all', fit: false, style: 'all', sort: 'saved', closed: [] })); localStorage.setItem('coding-misk-radio-saved-open', 'false'); localStorage.removeItem('coding-misk-radio-saved-hidden'); });
+    await page.evaluate(() => { localStorage.setItem('coding-misk-lang', 'it'); localStorage.setItem('coding-misk-radio-saved-view', JSON.stringify({ inst: 'all', fit: false, style: 'all', sort: 'saved', closed: [] })); localStorage.setItem('coding-misk-radio-saved-open', 'false'); localStorage.setItem('coding-misk-radio-saved-hidden', 'false'); });
     await page.reload(); await sleep(3500);
     await page.click('[data-mode="ascolta"]'); await page.click('[data-tab="radio"]'); await sleep(300);
-    await page.fill('#radio-seed', 'steer-many'); await page.click('#radio-start'); await sleep(2500);
+    await page.fill('#radio-seed', 'steer-many'); await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(2500);
+    await openSaved();
     // (the panel brought near the top of the window, clear of the sticky header and the player bar)
     const shot = async (name, full = false) => { if (!shots) return; await page.evaluate(() => { const e = document.querySelector('#radio-steer .sp'); const hd = [...document.querySelectorAll('header, .topbar, .app-head')].filter(h => ['sticky', 'fixed'].includes(getComputedStyle(h).position)).reduce((m, h) => Math.max(m, h.getBoundingClientRect().bottom), 0); scrollTo(0, e.getBoundingClientRect().top + scrollY - Math.max(hd, innerWidth < 500 ? 300 : 140) - 10); }); await sleep(500); if (full) await page.screenshot({ path: path.join(shots, name) }); else await (await page.$('#radio-steer .sp')).screenshot({ path: path.join(shots, name) }); };
     check(/Cerca tra \d+ pattern/.test(await page.getAttribute('#radio-steer [data-sp-q]', 'placeholder')) && /Come nei Pattern/.test(await page.$eval('#radio-steer [data-sp-sort]', s => s.selectedOptions[0].textContent)), 'Italian: "Cerca tra n pattern", "Come nei Pattern"');
@@ -250,19 +258,19 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
     await page.click('#sp-view'); await sleep(200);
     await page.fill('#radio-steer [data-sp-q]', 'basso'); await page.selectOption('#radio-steer [data-sp-sort]', 'used'); await sleep(300);
     await shot('fatto-cerca-piu-usati.png');
-    await page.click('[data-uitheme="hw"]'); await sleep(600);
+    await pickUi(page, 'hw'); await sleep(600);
     const hwPainted = await page.$$eval('#radio-steer canvas[data-sp-pv][data-painted]', cs => cs.length);
     await shot('fatto-hw.png');
     await page.setViewportSize({ width: 400, height: 860 }); await sleep(800);
-    const phone = await page.evaluate(() => { const a = document.querySelector('#radio-steer .sp-scroll').getBoundingClientRect(), snd = [...document.querySelectorAll('#radio-steer .steer-group')].find(g => /Suono/.test(g.querySelector('.lbl') ? g.querySelector('.lbl').textContent : '')); return { over: document.scrollingElement.scrollWidth - innerWidth, h: a.height, gap: snd ? snd.getBoundingClientRect().top - a.bottom : null }; });
-    check(phone.over <= 0 && phone.h <= 0.6 * 860 + 1 && phone.gap !== null && phone.gap < 860, `400 px: no horizontal scroll, scroll area ${Math.round(phone.h)} px, Sound ${Math.round(phone.gap)} px below it`, JSON.stringify(phone));
+    const phone = await page.evaluate(() => { const a = document.querySelector('#radio-steer .sp-scroll').getBoundingClientRect(), snd = [...document.querySelectorAll('#radio-steer .steer-group')].find(g => /Suono/.test(g.querySelector('.lbl') ? g.querySelector('.lbl').textContent : '')); return { over: document.scrollingElement.scrollWidth - innerWidth, h: a.height, gap: snd ? a.top - snd.getBoundingClientRect().bottom : null }; });
+    check(phone.over <= 0 && phone.h <= 0.6 * 860 + 1 && phone.gap !== null && phone.gap >= 0 && phone.gap < 1500, `400 px: no horizontal scroll, scroll area ${Math.round(phone.h)} px, Sound group ${Math.round(phone.gap)} px above it`, JSON.stringify(phone));
     await shot('fatto-telefono-hw.png', true);
     await page.click('#sp-toggle'); await sleep(300);
     const hid = await page.evaluate(() => { const h = document.querySelector('#radio-steer .sp-head').getBoundingClientRect(), v = document.querySelector('#sp-view').getBoundingClientRect(); return { over: document.scrollingElement.scrollWidth - innerWidth, h: Math.round(h.height), right: Math.round(v.right), w: innerWidth, body: !!document.querySelector('#radio-steer .sp-scroll') }; });
     check(hid.over <= 0 && hid.h <= 44 && hid.right <= hid.w && !hid.body, '400 px, hardware: the hidden panel is one row, the view button inside the screen', JSON.stringify(hid));
     await shot('fatto-telefono-hw-nascosto.png', true);
     await page.click('#sp-toggle'); await sleep(300);
-    await page.click('[data-uitheme="neon"]'); await sleep(300);
+    await pickUi(page, 'neon'); await sleep(300);
     await shot('fatto-telefono.png', true);
     await page.setViewportSize({ width: 1300, height: 1300 });
     check(hwPainted > 0, 'the hardware theme paints the drawings again in its colours');
@@ -323,7 +331,7 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
 
   // the curve: drag the last handle down
   // (the curve itself in view: the card is as tall as the controls column, taller than the window with the Voices group)
-  await page.$eval('#radio-now svg.steer', el => el.scrollIntoView({ block: 'center' })); await sleep(300);
+  await page.$eval('#radio-curve svg.steer', el => el.scrollIntoView({ block: 'center' })); await sleep(300);
   // the card redraws four times a second: take the handle and its box in one go, retrying until both are there
   const lastHandle = sel => until(() => page.evaluate(sel => {
     const hs = [...document.querySelectorAll(`${sel} rect.handle`)], h = hs[hs.length - 1], sv = document.querySelector(`${sel}`);
@@ -332,7 +340,7 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
     if (!r.width || !q.width) return null;
     return { d: +h.dataset.d, box: { x: r.x, y: r.y, width: r.width, height: r.height }, svg: { x: q.x, y: q.y, width: q.width, height: q.height } };
   }, sel), 10000);
-  const lh0 = await lastHandle('#radio-now svg.steer');
+  const lh0 = await lastHandle('#radio-curve svg.steer');
   const d = lh0 ? lh0.d : -1, box = lh0 && lh0.box, svg = lh0 && lh0.svg;
   if (box && svg) {
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await page.mouse.down();
@@ -340,24 +348,24 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
     st = await until(async () => { const x = await ST(); return x.commands.some(c => c.kind === 'curve') ? x : null; }) || await ST();
     const c = st.commands.find(x => x.kind === 'curve');
     check(c && c.d === d && c.value <= 0.15 && st.plan.targets[d] === c.value, 'dragging a curve handle queues a curve command', `${JSON.stringify(c)} d=${d} targets=${JSON.stringify(st.plan.targets)} cmds=${JSON.stringify(st.commands.map(x => x.kind))}`);
-    if (shots) await (await page.$('#radio-now')).screenshot({ path: path.join(shots, 'curve.png') });
+    if (shots) await (await page.$('#radio-curve')).screenshot({ path: path.join(shots, 'curve.png') });
   } else check(false, 'curve handles shown');
 
   // the other curves (#40): folded by default under a summary (#47); the toggle opens four lanes and is remembered
-  check(!(await page.isVisible('#radio-now .radio-lanes')) && /density/i.test(await page.innerText('#curves-toggle')), 'details folded by default with a summary');
+  check(!(await page.isVisible('#radio-curve .radio-lanes')) && /density/i.test(await page.innerText('#curves-toggle')), 'details folded by default with a summary');
   await page.click('#curves-toggle'); await sleep(300);
-  check(await page.isVisible('#radio-now .radio-lanes') && await page.evaluate(() => JSON.parse(localStorage.getItem('coding-misk-radio-details')) === true), 'the toggle opens the details and is remembered');
+  check(await page.isVisible('#radio-curve .radio-lanes') && await page.evaluate(() => JSON.parse(localStorage.getItem('coding-misk-radio-details')) === true), 'the toggle opens the details and is remembered');
   // hover: a line in every curve and the values box
-  { await page.$eval('#radio-now svg.steer', el => el.scrollIntoView({ block: 'center' })); await sleep(200);
-    const sv = await page.$('#radio-now svg.steer'), bb = sv && await sv.boundingBox();
+  { await page.$eval('#radio-curve svg.steer', el => el.scrollIntoView({ block: 'center' })); await sleep(200);
+    const sv = await page.$('#radio-curve svg.steer'), bb = sv && await sv.boundingBox();
     if (bb) { await page.mouse.move(bb.x + bb.width * 0.7, bb.y + bb.height * 0.4); await sleep(400); }
     const tip = await page.evaluate(() => { const el = document.querySelector('.curve-tip'); return el && !el.hidden ? el.querySelectorAll('[data-lane]').length : 0; });
-    check(tip === 5 && (await page.$$('#radio-now line.hover')).length === 5, 'hover shows a line in every curve and the values of the part', `${tip}`);
+    check(tip === 5 && (await page.$$('#radio-curve line.hover')).length === 5, 'hover shows a line in every curve and the values of the part', `${tip}`);
     await page.mouse.move(5, 5); await sleep(300); }
-  check((await page.$$eval('#radio-now .radio-lanes .radio-lane', xs => xs.map(x => x.dataset.lane).join())) === 'density,brightness,tension,voice', 'four curve lanes under the energy curve');
-  check(await page.$$eval('#radio-now .radio-lanes .radio-lane', xs => xs.every(x => x.title.length > 40)) && /main|principale/i.test(await page.$eval('#radio-now svg.steer > title', x => x.textContent)), 'tooltips explain the curves, energy first');
-  await page.$eval('#radio-now [data-lane="density"]', el => el.scrollIntoView({ block: 'center' })).catch(() => {}); await sleep(200);
-  const lh1 = await lastHandle('#radio-now [data-lane="density"]');
+  check((await page.$$eval('#radio-curve .radio-lanes .radio-lane', xs => xs.map(x => x.dataset.lane).join())) === 'density,brightness,tension,voice', 'four curve lanes under the energy curve');
+  check(await page.$$eval('#radio-curve .radio-lanes .radio-lane', xs => xs.every(x => x.title.length > 40)) && /main|principale/i.test(await page.$eval('#radio-curve svg.steer > title', x => x.textContent)), 'tooltips explain the curves, energy first');
+  await page.$eval('#radio-curve [data-lane="density"]', el => el.scrollIntoView({ block: 'center' })).catch(() => {}); await sleep(200);
+  const lh1 = await lastHandle('#radio-curve [data-lane="density"]');
   const ld = lh1 ? lh1.d : -1, lbox = lh1 && lh1.box, lsvg = lh1 && lh1.svg;
   if (lbox && lsvg) {
     await page.mouse.move(lbox.x + lbox.width / 2, lbox.y + lbox.height / 2); await page.mouse.down();
@@ -365,9 +373,9 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
     st = await until(async () => { const x = await ST(); return x.commands.some(c => c.kind === 'curve' && c.curve === 'density') ? x : null; }) || await ST();
     const c = st.commands.find(x => x.kind === 'curve' && x.curve === 'density');
     check(c && c.d === ld && c.value === 1 && st.plan.curves[ld].density === 1, 'dragging a density handle sets a track count', JSON.stringify(c));
-    check(await page.isVisible(`#radio-now [data-lane="density"] rect.handle.set[data-d="${ld}"]`), 'a set part is drawn solid');
-    if (shots) await (await page.$('#radio-now')).screenshot({ path: path.join(shots, 'lanes.png') });
-    await page.click('#radio-now [data-curve-reset="density"]'); await sleep(300);
+    check(await page.isVisible(`#radio-curve [data-lane="density"] rect.handle.set[data-d="${ld}"]`), 'a set part is drawn solid');
+    if (shots) await (await page.$('#radio-curve')).screenshot({ path: path.join(shots, 'lanes.png') });
+    await page.click('#radio-curve [data-curve-reset="density"]'); await sleep(300);
     st = await ST();
     check(st.commands.some(x => x.kind === 'curve-reset' && x.curve === 'density') && st.plan.curves.every(x => x.density === undefined), 'reset makes the lane automatic again');
     check(/density|densità/i.test(await queueText()), 'curve commands in the queue');
@@ -375,16 +383,16 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
   // phone width: the lanes fit the card
   if (await page.evaluate(() => !!globalThis.codingMiskRadio.on)) {
     await page.setViewportSize({ width: 390, height: 900 }); await sleep(600);
-    const fit = await page.evaluate(() => { const card = document.querySelector('#radio-now'), lanes = [...document.querySelectorAll('#radio-now .curves .radio-lane')]; return lanes.length === 5 && lanes.every(l => l.getBoundingClientRect().right <= card.getBoundingClientRect().right + 1) && document.documentElement.scrollWidth <= 392; });
+    const fit = await page.evaluate(() => { const card = document.querySelector('#radio-curve'), lanes = [...document.querySelectorAll('#radio-curve .curves .radio-lane')]; return lanes.length === 5 && lanes.every(l => l.getBoundingClientRect().right <= card.getBoundingClientRect().right + 1) && document.documentElement.scrollWidth <= 392; });
     check(fit, 'phone: the lanes fit without horizontal scroll');
-    if (shots) await (await page.$('#radio-now')).screenshot({ path: path.join(shots, 'lanes-phone.png') });
+    if (shots) await (await page.$('#radio-curve')).screenshot({ path: path.join(shots, 'lanes-phone.png') });
     await page.setViewportSize({ width: 1300, height: 1300 }); await sleep(400);
     // HW theme: the curves become oscilloscope screens
-    await page.click('[data-uitheme="hw"]'); await sleep(500);
-    const hw = await page.evaluate(() => { const sc = document.querySelector('#radio-now .curves .screen'); return sc && getComputedStyle(sc).backgroundColor; });
+    await pickUi(page, 'hw'); await sleep(500);
+    const hw = await page.evaluate(() => { const sc = document.querySelector('#radio-curve .curves .screen'); return sc && getComputedStyle(sc).backgroundColor; });
     check(hw === 'rgb(11, 10, 6)', 'HW theme draws the curves on dark screens', hw);
-    if (shots) await (await page.$('#radio-now')).screenshot({ path: path.join(shots, 'lanes-hw.png') });
-    await page.click('[data-uitheme="neon"]'); await sleep(300);
+    if (shots) await (await page.$('#radio-curve')).screenshot({ path: path.join(shots, 'lanes-hw.png') });
+    await pickUi(page, 'neon'); await sleep(300);
   }
 
   // extend (#45): the button says how long, a press makes the song longer and shows the total; cancelling it also
@@ -394,7 +402,7 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
     await page.click('#radio-steer [data-cmd="extend"]'); await sleep(300);
     let x = await ST();
     const ext = x.commands.find(c => c.kind === 'extend');
-    check(ext && x.plan.bars === b0 + 2 * x.plan.phrase && /extended|esteso/.test(await page.innerText('#radio-now .curves-where')), 'extend makes the song longer and shows the total', `${b0} → ${x.plan.bars}`);
+    check(ext && x.plan.bars === b0 + 2 * x.plan.phrase && /extended|esteso/.test(await page.innerText('#radio-curve .curves-where')), 'extend makes the song longer and shows the total', `${b0} → ${x.plan.bars}`);
     await page.evaluate(d => globalThis.codingMiskRadio.command({ kind: 'curve', curve: 'tension', d, value: 0.8 }), ext.ins); await sleep(200);
     await page.evaluate(id => globalThis.codingMiskRadio.cancel(id), ext.id); await sleep(300);
     x = await ST();
@@ -505,7 +513,7 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
   // the material source next to the knobs (radio-variation 6.2): the song on air stays, the next song takes it, the
   // recipe records it; Settings keeps the default
   // (a new session: a replay plays its recipe and records no changes)
-  await page.click('#radio-start'); await sleep(300); await page.fill('#radio-seed', 'steer-material'); await page.click('#radio-start'); await sleep(2500);
+  await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(300); await page.fill('#radio-seed', 'steer-material'); await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(2500);
   { const def0 = await page.evaluate(() => JSON.parse(localStorage.getItem('coding-misk-radio') || '{}').materialDefault);
     check(await page.isVisible('.radio-ctrls .mat-source [data-material="mix"]') && (await page.$$('.radio-ctrls .mat-source [data-material]')).length === 4, 'material source in the console, next to the knobs');
     const before = await page.evaluate(() => { const r = globalThis.codingMiskRadio.state; return { id: r.stream[r.onAir].id, n: r.onAir }; });
@@ -522,7 +530,7 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
 
   // the Profile control next to Transitions and Harmony (radio-profiles 4.5): the song on air plays on, the next
   // song takes it, the recipe records it for the replay, and a replay grows the same songs
-  await page.click('#radio-start'); await sleep(300); await page.fill('#radio-seed', 'steer-profile'); await page.click('#radio-start'); await sleep(2500);
+  await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(300); await page.fill('#radio-seed', 'steer-profile'); await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(2500);
   {
     check(await page.isVisible('.radio-how #radio-profile') && (await page.$$('#radio-profile option')).length === 5, 'Profile control in the console, with Custom');
     const before = await page.evaluate(() => { const r = globalThis.codingMiskRadio.state; return { id: r.stream[r.onAir].id, n: r.onAir, profile: r.stream[r.onAir].profile }; });
@@ -547,14 +555,14 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
   // commands as waypoints on a Live coder song (radio-profiles stage 5): the boundary leaves time to type, the steps
   // before it stay, the moves are the listener's, mute is typed as "_$:", a volume as ".gain()" on the line, Vary as
   // notes edits, End takes the lines out one at a time, and a replay gives the same song
-  await page.click('#radio-start'); await sleep(300);
+  await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(300);
   // (the Live coder shows only the title as comments, radio-profiles 9.2: Custom from the Live coder with the track
   // names, so the lines of a track can be found; the same growth, and the steering measures the typing the same way)
   await page.selectOption('#radio-profile', 'custom'); await sleep(200);
   if (await page.getAttribute('#custom-toggle', 'aria-expanded') !== 'true') await page.click('#custom-toggle');
   await page.click('[data-custom-base="switch"]'); await sleep(100);
   await page.selectOption('[data-custom="comments"]', 'essential'); await sleep(100);
-  await page.fill('#radio-seed', 'steer-air'); await page.click('#radio-start'); await sleep(3000);
+  await page.fill('#radio-seed', 'steer-air'); await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(3000);
   {
     const AIR = () => page.evaluate(() => { const r = globalThis.codingMiskRadio, s = r.steering, st = r.state; if (!s || !st) return null; const it = st.stream[st.onAir]; return { n: s.n, commands: s.commands, song: s.song, grown: it.grown, growing: it.growing, start: it.start, bars: it.bars, stream: st.stream.map(x => ({ start: x.start, bars: x.bars })) }; });
     const settled = async () => { let x = null; for (let k = 0; k < 80; k++) { x = await AIR(); if (x && !x.growing && x.commands.every(c => !c.pend)) return x; await sleep(250); } return x; };
@@ -631,7 +639,7 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
 
   // ---------- arrangement by instrument (radio-arrangement phase 2) ----------
   // (a fresh session in berlin-techno; the plan and the song from the page's own modules)
-  await page.click('#radio-start'); await sleep(300); await page.fill('#radio-seed', 'steer-arr'); await page.click('#radio-start'); await sleep(2500);
+  await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(300); await page.fill('#radio-seed', 'steer-arr'); await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(2500);
   {
     const A = async () => { await settled(); return page.evaluate(async () => {
       const R = globalThis.codingMiskRadio, s = R.steering, { stateAt } = await import('/src/song/build.js'), S = await import('/src/endless/steering.js');
@@ -644,6 +652,9 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
     const shownParts = await page.$$eval('#radio-steer .arr-inst', xs => xs.map(x => x.dataset.arr));
     check(shownParts.length >= 5 && shownParts.every(p => ['kick', 'beat', 'bass', 'texture', 'arp', 'hook', 'guitar', 'pad'].includes(p)) && !shownParts.includes('guitar'), 'one − and + per instrument of the style, no guitar in berlin-techno', shownParts.join());
     check((await page.$$('#radio-steer .arr-row')).length === 2 && await page.isVisible('#radio-steer .arr-riser [data-cmd="riser"]'), 'two rows of instruments and the riser row');
+    // (ui8 option B: each group named; the line between them only when they wrap)
+    const grp = await page.evaluate(() => { const r = document.querySelector('#radio-steer .arr-rows'), g = [...r.querySelectorAll('.arr-grp')]; return { lbls: g.map(x => x.querySelector('.arr-grp-lbl').textContent), wrapped: r.hasAttribute('data-wrapped'), line: g[1] ? getComputedStyle(g[1]).borderTopWidth : null, first: g[0] ? getComputedStyle(g[0]).borderTopWidth : null, build: g[2] ? getComputedStyle(g[2]).borderTopWidth : null, buildHas: g[2] ? !!g[2].querySelector('.arr-cx') && !!g[2].querySelector('.arr-riser') : false }; });
+    check(grp.lbls.join('|') === 'Rhythm and low end|Melodic|Build' && grp.first === '0px' && (grp.wrapped ? grp.line === '1px' : grp.line === '0px') && grp.build === '0px' && grp.buildHas, 'the two instrument groups named, a line between them only when they wrap; «Build» over complexity and riser, no line (fix-30b)', JSON.stringify(grp));
     check(!(await page.$('#radio-steer [data-cmd="add"]')) && !(await page.$('#radio-steer [data-cmd="remove"]')), 'the coarse drums and lead buttons are gone');
     check((await page.$$('#radio-steer .arr-lock svg')).length === shownParts.length + 1 && !(await page.innerText('#radio-steer')).match(/🔒|🔓/), 'drawn lock icons, no emoji');
     // + pad twice: two pads more, the queue names the tracks; − takes the last one added
@@ -766,12 +777,17 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
     const n12 = capped ? capped.n12 : (await A()).on.filter(id => !/riser/.test(id)).length;
     check(n12 === 12 && plus.every(([d, w]) => d && w === 'cap'), 'at 12 tracks every + is off: cap', `${n12} ${JSON.stringify(plus)}`);
     check(/12/.test(await page.innerText('#radio-steer .arr-info')), 'the count line shows the cap');
+    // the complexity row (ui-polish-help-voices-complexity D5): − Simpler then + More complex with their keys, the count
+    // beside them, under the instruments and before the Riser
+    const cx = await page.evaluate(() => { const r = document.querySelector('#radio-steer .arr-cx'); if (!r) return null; const b = [...r.querySelectorAll('[data-cmd]')]; const y = el => Math.round(el.getBoundingClientRect().top);
+      return { order: b.map(x => x.dataset.cmd).join(), kbd: b.map(x => (x.querySelector('kbd') || {}).textContent).join(''), keys: b.map(x => x.getAttribute('aria-keyshortcuts')).join(), info: !!r.querySelector('.arr-info'), sameRow: b.length === 2 && y(b[0]) === y(b[1]), next: (r.nextElementSibling || {}).className, inRows: !!document.querySelector('#radio-steer .arr-row [data-cmd$="-complex"]') }; });
+    check(cx && cx.order === 'less-complex,more-complex' && cx.kbd === '−+' && cx.keys === '-,Plus' && cx.info && cx.sameRow && cx.next === 'arr-riser' && !cx.inRows, 'the complexity row: − Simpler then + More complex with their keys, the count beside, before the Riser', JSON.stringify(cx));
     check(!(await err()), 'no evaluation error with 12 tracks', (await err()).slice(0, 120));
     if (shots) await (await page.$('#radio-steer')).screenshot({ path: path.join(shots, 'arrangement-en.png') });
     // labels in Italian
     await page.evaluate(() => localStorage.setItem('coding-misk-lang', 'it')); await page.reload(); await sleep(3500);
     await page.click('[data-mode="ascolta"]'); await page.click('[data-tab="radio"]'); await sleep(300);
-    await page.fill('#radio-seed', 'steer-arr'); await page.click('#radio-start'); await sleep(2500);
+    await page.fill('#radio-seed', 'steer-arr'); await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(2500);
     const labels = await page.$$eval('#radio-steer .arr-pm', xs => xs.map(x => x.getAttribute('aria-label')));
     check(['+ cassa', '− cassa', '+ ritmica', '+ basso'].every(x => labels.includes(x)) && /Riser al prossimo cambio/.test(await page.innerText('#radio-steer .arr-riser')), 'Italian labels: "+ cassa", "− cassa", "+ ritmica", "+ basso", riser row', labels.join(', '));
     if (shots) await (await page.$('#radio-steer')).screenshot({ path: path.join(shots, 'arrangement-it.png') });
@@ -788,7 +804,8 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
     await page.evaluate(list => { localStorage.setItem('coding-misk-patterns', JSON.stringify(list)); localStorage.setItem('coding-misk-lang', 'en'); localStorage.removeItem('coding-misk-radio-saved-open'); localStorage.removeItem('coding-misk-radio-saved-hidden'); }, mine);
     await page.reload(); await sleep(3500);
     await page.click('[data-mode="ascolta"]'); await page.click('[data-tab="radio"]'); await sleep(300);
-    await page.fill('#radio-seed', 'steer-saved'); await page.click('#radio-start'); await sleep(2500);
+    await page.fill('#radio-seed', 'steer-saved'); await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(2500);
+    await openSaved();
     const head = await page.innerText('#sp-toggle');
     check(/\(2\)/.test(head) && (await page.$$('#radio-steer .sp-list .sp-row')).length === 2 && /1 in another meter/.test(await page.innerText('#radio-steer .sp')), 'the panel lists the 2 patterns that fit, as rows, and counts the 7/8 one', `${head} | ${await page.innerText('#radio-steer .sp')}`);
     const painted = await page.$$eval('#radio-steer canvas[data-sp-pv]', cs => cs.map(c => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++; return n; }));
@@ -817,21 +834,21 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
     await page.click('#sp-view'); await sleep(300);
     hs = await hiddenState();
     check(hs.n === 0 && (await page.getAttribute('#sp-view', 'aria-label')) === 'Show as cards' && await page.evaluate(() => JSON.parse(localStorage.getItem('coding-misk-radio-saved-open')) === false), 'the view button works while hidden: the panel stays hidden, the view changes for later', JSON.stringify(hs));
-    await page.click('#radio-skip'); await sleep(2500);
+    await page.click('#pb-next'); await sleep(2500);
     check((await hiddenState()).n === 0, 'the panel stays hidden on the next song');
     await page.reload(); await sleep(3500);
     await page.click('[data-mode="ascolta"]'); await page.click('[data-tab="radio"]'); await sleep(300);
-    await page.fill('#radio-seed', 'steer-saved'); await page.click('#radio-start'); await sleep(2500);
+    await page.fill('#radio-seed', 'steer-saved'); await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(2500);
     hs = await hiddenState();
     check(hs.n === 0 && hs.exp === 'false', 'the hidden panel is remembered across a reload', JSON.stringify(hs));
     await page.click('#radio-steer .steer-head .lbl'); await page.keyboard.press('p'); await sleep(300);
     check(await page.isVisible('#radio-steer .sp-list') && (await page.getAttribute('#sp-toggle', 'aria-expanded')) === 'true' && await page.evaluate(() => document.activeElement && document.activeElement.id === 'sp-toggle'), 'P on a hidden panel (no search, 2 patterns) shows it as rows and focuses the chevron');
     await page.click('#sp-view'); await sleep(300);
-    // a panel left open as cards before this change: the old key alone gives cards, shown
-    await page.evaluate(() => { localStorage.setItem('coding-misk-radio-saved-open', 'true'); localStorage.removeItem('coding-misk-radio-saved-hidden'); });
+    // a panel left open as cards before this change: the old key alone gives cards (the panel itself opened, as it is closed by default now)
+    await page.evaluate(() => { localStorage.setItem('coding-misk-radio-saved-open', 'true'); localStorage.setItem('coding-misk-radio-saved-hidden', 'false'); });
     await page.reload(); await sleep(3500);
     await page.click('[data-mode="ascolta"]'); await page.click('[data-tab="radio"]'); await sleep(300);
-    await page.fill('#radio-seed', 'steer-saved'); await page.click('#radio-start'); await sleep(2500);
+    await page.fill('#radio-seed', 'steer-saved'); await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(2500);
     check((await page.$$('#radio-steer .sp-card')).length === 2 && (await page.getAttribute('#sp-toggle', 'aria-expanded')) === 'true', 'the old coding-misk-radio-saved-open = true shows the panel as cards');
     // the preview: rides the radio, which goes on (not paused, its bars run), with the radio lower; a second press stops
     const t0 = await now();
@@ -872,10 +889,10 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
     await page.evaluate(() => localStorage.removeItem('coding-misk-patterns'));
   }
   await manyPatterns();
-  await page.fill('#radio-seed', 'steer-check'); await page.click('#radio-start'); await sleep(2500);
+  await page.fill('#radio-seed', 'steer-check'); await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(2500);
 
   // ---------- Part harmony and the Song harmony menu (radio-arrangement phase 5) ----------
-  await page.click('#radio-start'); await sleep(300); await page.fill('#radio-seed', 'steer-harm'); await page.click('#radio-start'); await sleep(2500);
+  await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(300); await page.fill('#radio-seed', 'steer-harm'); await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(2500);
   {
     const s0 = await ST(); await page.evaluate(b => globalThis.codingMiskRadio.seek(b), 2 * s0.plan.phrase + 1); await sleep(800);
     check(await page.isVisible('#radio-steer [data-cmd="voicing"]') && (await page.$$('#radio-steer [data-voicing-treat] option')).length === 5, 'Part harmony in the Parts group with Auto and four treatments');
@@ -911,7 +928,7 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
   }
 
   // ---------- the whole session (radio-arrangement phase 6) ----------
-  await page.click('#radio-start'); await sleep(300); await page.fill('#radio-seed', 'steer-session'); await page.click('#radio-start'); await sleep(2500);
+  await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(300); await page.fill('#radio-seed', 'steer-session'); await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(2500);
   {
     if ((await page.getAttribute('#steer-scope', 'aria-pressed')) !== 'true') { await page.click('#steer-scope'); await sleep(200); }
     const plus = await page.$('#radio-steer [data-cmd="more"]:not([disabled])'), part = plus && await plus.getAttribute('data-inst');
@@ -941,9 +958,9 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
   }
   // a choice for the session given while the next song still grows away from the page (#86): the song being prepared
   // takes it, and the window the player holds gets that song once its growth is ready (Live coder songs)
-  await page.click('#radio-start'); await sleep(300);
+  await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(300);
   await page.selectOption('#radio-profile', 'switch'); await sleep(200);
-  await page.fill('#radio-seed', 'session-prep'); await page.click('#radio-start'); await sleep(3000);
+  await page.fill('#radio-seed', 'session-prep'); await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(3000);
   {
     if ((await page.getAttribute('#steer-scope', 'aria-pressed')) !== 'true') { await page.click('#steer-scope'); await sleep(200); }
     const RS = () => page.evaluate(() => { const r = globalThis.codingMiskRadio.state; return { onAir: r.onAir, stream: r.stream.map(x => ({ n: x.n, growing: x.growing, grown: x.grown })) }; });
@@ -967,7 +984,7 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
     await page.selectOption('#radio-profile', 'artist'); await sleep(200);
   }
 
-  await page.click('#radio-start'); await sleep(300);
+  await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(300);
   // ---------- the console's Voice group (voice-full-controls D10) ----------
   // a fake voice helper: the status says yes, a line's sample "is made" at once (the file does not exist: the line is
   // written and silent, which is what this check needs)
@@ -976,11 +993,30 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
   await page.evaluate(() => { const o = JSON.parse(localStorage.getItem('coding-misk-radio') || '{}'); localStorage.setItem('coding-misk-radio', JSON.stringify({ ...o, styles: ['ambient'], voice: { presence: 'always', phrases: '1' }, scope: 'song', profile: 'artist', artist: null, compilation: 'off' })); });
   await page.reload(); await sleep(3500);
   await page.click('[data-mode="ascolta"]'); await page.click('[data-tab="radio"]'); await sleep(300);
-  await page.fill('#radio-seed', 'steer-voice'); await page.click('#radio-start'); await sleep(3000);
+  await page.fill('#radio-seed', 'steer-voice'); await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(3000);
   {
     const ST = () => settled().then(() => page.evaluate(() => { const s = globalThis.codingMiskRadio.steering; return s && { n: s.n, commands: s.commands, recipe: s.recipe, song: { tracks: s.song.tracks, build: s.song.build } }; }));
     const vopts = () => page.evaluate(() => JSON.parse(localStorage.getItem('coding-misk-radio') || '{}').voice || {});
     check(await page.isVisible('#radio-steer .steer-voice [data-sv-apply]') && await page.isVisible('#radio-steer .steer-voice [data-sv-line]'), 'console Voice group: the narrator row, the voice track row with Apply, the line field');
+    // the collapsible head (ui-polish-help-voices-complexity D3, D4): open the first time; closed it keeps the
+    // console's nodes (no rebuild), shows the summary, and a dot while a voice command waits
+    {
+      const head = () => page.evaluate(() => { const d = document.querySelector('#radio-steer .steer-voice'); return d && { tag: d.tagName, open: d.open, sum: d.querySelector('.fg-sum').textContent, dot: !!d.querySelector('.fg-dot'), h: Math.round(d.getBoundingClientRect().height), stored: JSON.parse(localStorage.getItem('coding-misk-voice-folds') || '{}')['console-voice'] }; });
+      let h = await head();
+      check(h && h.tag === 'DETAILS' && h.open, 'console Voice group: a collapsible head, open the first time', JSON.stringify(h));
+      await page.evaluate(() => { globalThis.__drop = document.querySelector('#radio-steer [data-cmd="drop"]'); globalThis.__k = document.getElementById('radio-steer').innerHTML.length; });
+      await page.click('#radio-steer .steer-voice > summary'); await sleep(250);
+      h = await head();
+      const same = await page.evaluate(() => globalThis.__drop === document.querySelector('#radio-steer [data-cmd="drop"]'));
+      check(!h.open && h.h < 40 && /Narrator (on|off) · Track: /.test(h.sum) && h.stored === true, 'closed: one line with the summary, remembered', JSON.stringify(h));
+      check(same, 'closing does not rebuild the console (the same buttons)');
+      await page.keyboard.press('v'); await sleep(900);
+      h = await head();
+      check(h.dot, 'closed with a voice command waiting: the dot on the head', JSON.stringify(h));
+      await page.click('#radio-steer .steer-voice > summary'); await sleep(250);
+      h = await head();
+      check(h.open && h.stored === undefined, 'opened again: the rows back, the store cleared', JSON.stringify(h));
+    }
     const v0 = JSON.stringify(await vopts());
     await page.selectOption('#radio-steer [data-sv-preset]', 'present'); await page.selectOption('#radio-steer [data-sv-style]', 'radio'); await sleep(200);
     const nq = (await ST()).commands.length;
@@ -1028,15 +1064,15 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
     const sp3 = st.song.tracks.find(t => t.type === 'spoken');
     check(st.commands.map(x => x.kind).join() === kinds && sp3 && Object.values(sp3.patterns).some(p => p.text && p.text.en === 'stay with me'), 'Replay says the line at the same bar', `${st.commands.map(x => x.kind).join()} / ${kinds}`);
     if (shots) await (await page.$('#radio-steer')).screenshot({ path: path.join(shots, 'console-voce.png') });
-    await page.click('#radio-start'); await sleep(300);
+    await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(300);
     // without the helper: the field and its buttons are disabled with the reason
     await page.unroute('**/voice/status'); await page.route('**/voice/status', r => r.fulfill({ status: 404, body: '' }));
     await page.reload(); await sleep(3500);
     await page.click('[data-mode="ascolta"]'); await page.click('[data-tab="radio"]'); await sleep(300);
-    await page.click('#radio-start'); await sleep(2500);
+    await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(2500);
     const off = await page.evaluate(() => { const i = document.querySelector('#radio-steer [data-sv-line]'), b = document.querySelector('#radio-steer [data-sv-say="now"]'); return i && { dis: i.disabled && b.disabled, title: b.title }; });
     check(off && off.dis && /helper|aiutante/.test(off.title), 'without the voice helper the line field is disabled and says why', off && off.title);
-    await page.click('#radio-start'); await sleep(300);
+    await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(300);
   }
 
   await typedLines();

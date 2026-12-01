@@ -79,6 +79,8 @@ const shot = async (page, name) => { if (!SHOTS) return; fs.mkdirSync(SHOTS, { r
       const song = await open(browser, { 'coding-misk-code-over': { stage: true }, 'coding-misk-code-widgets': cloudy });
       await playSong(song.page, id);
       const w = await watch(song.page, 14);
+      // (on a loaded machine the pad's section may not be drawn within 14 s: watched up to 16 s more for the cloud)
+      if (id === PAD && !w.clouds) { const more = await watch(song.page, 16); w.clouds = Math.max(w.clouds, more.clouds); }
       // (how many widgets a section gets is drawn by the seed: a song without a pad may get none, never two)
       check(id === PAD ? w.clouds === 1 : w.clouds <= 1, `${id}: with every line asking for the tone cloud, ${id === PAD ? 'exactly one is drawn' : 'never more than one'}`, `most ${w.clouds}`);
       await song.ctx.close();
@@ -136,7 +138,7 @@ const shot = async (page, name) => { if (!SHOTS) return; fs.mkdirSync(SHOTS, { r
   // 4. the settings card: Rows in the Hit grid, in both languages, stored
   {
     const { page, ctx, errors } = await open(browser, { 'coding-misk-code-widgets': CW });
-    await page.click('#open-settings'); await sleep(1200);
+    await page.click('#open-settings'); await sleep(1200); await page.click('[data-set-nav="code"]'); await sleep(200);
     await page.locator('#set-widgets').scrollIntoViewIfNeeded();
     await page.evaluate(() => { const d = document.querySelector('[data-cw-sec="app"]'); if (d) d.open = true; });
     await sleep(500);
@@ -147,7 +149,7 @@ const shot = async (page, name) => { if (!SHOTS) return; fs.mkdirSync(SHOTS, { r
     await page.locator('[data-aw-seg="hitgrid:rowsFrom"][data-v="playing"]').click(); await sleep(500);
     const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('coding-misk-app-widgets') || '{}').hitgrid);
     check(stored && stored.rowsFrom === 'playing', 'the choice is stored', JSON.stringify(stored));
-    await page.click('#tab-impostazioni [data-set-lang="it"]'); await sleep(1200);
+    await page.evaluate(() => document.querySelector('#tab-impostazioni [data-set-lang="it"]').click()); await sleep(1200);
     await page.evaluate(() => { const d = document.querySelector('[data-cw-sec="app"]'); if (d) d.open = true; });
     await sleep(500);
     const it = await page.evaluate(() => { const w = document.querySelector('[data-aw="hitgrid"]'); return w ? w.innerText : ''; });

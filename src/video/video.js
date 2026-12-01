@@ -12,6 +12,7 @@ import { appRoles, MUTED_TEXT, overRoles } from '../code-themes/themes.js';
 import { drawCodeOver, codeOverWidgets, litSpans, codeOverSettings, codeOverAreas } from './code-over.js';
 import { drawCaptions } from '../captions/captions.js';
 import { LINE, MUTED_LINE } from '../song/line-names.js';
+import { iconLabel, STOP, CROSS } from '../icons.js'; // controls-polish (P1)
 
 const KEY = 'coding-misk-video';
 const LIVE_KEY = 'coding-misk-live-preset';
@@ -46,7 +47,7 @@ export function createVideo({ getCodeOver = () => null, getCodeTheme = () => nul
     if (!job) { bar.hidden = true; return; }
     bar.hidden = job.layout === 'tab';
     const o = opts(), soulBtn = (job.layout === 'code' || job.layout === 'code-widgets') && getSoul() ? `<button class="chip" data-vid="soul" aria-pressed="${o.soulPanel}">${esc(t(o.soulPanel ? 'vidSoulFold' : 'vidSoulOpen'))}</button>` : '';
-    bar.innerHTML = `<span class="vid-dot" aria-hidden="true"></span><span class="vid-time" data-vid-time></span>${soulBtn}<button class="chip" data-vid="stop">${esc(t('vidStop'))}</button><button class="chip" data-vid="cancel">${esc(t('vidCancel'))}</button>`;
+    bar.innerHTML = `<span class="vid-dot" aria-hidden="true"></span><span class="vid-time" data-vid-time></span>${soulBtn}<button class="chip" data-vid="stop">${iconLabel(STOP, t('vidStop'))}</button><button class="chip" data-vid="cancel">${iconLabel(CROSS, t('vidCancel'))}</button>`;
     bar.prepend(preview);
     job.soulShown = !!soulBtn;
   }
@@ -315,7 +316,10 @@ export function createVideo({ getCodeOver = () => null, getCodeTheme = () => nul
 
   // the stage into an area: exact while recording (the stage draws at the area's size), cropped to fill for the preview
   function drawStage(A) {
-    const src = visuals.canvas, k = Math.max(A.w / src.width, A.h / src.height), sw = A.w / k, sh = A.h / k;
+    const src = visuals.canvas;
+    // (a stage hidden or at size zero, layouts-and-navigation D2 and D5, has no picture to copy)
+    if (!src.width || !src.height) return;
+    const k = Math.max(A.w / src.width, A.h / src.height), sw = A.w / k, sh = A.h / k;
     g.drawImage(src, (src.width - sw) / 2, (src.height - sh) / 2, sw, sh, A.x, A.y, A.w, A.h);
   }
   // the live preview in the settings (a canvas element, or null): the frame of the chosen layout, small, while it shows

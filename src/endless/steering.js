@@ -1,11 +1,11 @@
 // Radio steering (#24, docs/ENDLESS.md "Steering"): the listener's commands turn into a rewrite of the song on
 // air from a boundary. A song is always rebuilt from its original plan plus every command still standing,
 // in order, so cancelling a command or replaying a session gives exactly the same song.
-import { directSong, sectionsOf, candidateMoves, ENTRY, tracksOfKind, trackForPart, liftOf, OPTION_DEFAULTS, TRACK_CAP } from './director.js';
+import { directSong, sectionsOf, candidateMoves, ENTRY, tracksOfKind, trackForPart, liftOf, OPTION_DEFAULTS, TRACK_CAP, countsToCap } from './director.js';
 import { stream } from './random.js';
 import { memoOn, baseId, contextVersion, caches, keep, work, timed } from './steer-memo.js';
 import { stateAt, buildSteps } from '../song/build.js';
-import { sameDevice, deviceRef } from '../song/movement.js';
+import { sameDevice, deviceRef, setKnob, isMove, moveKey } from '../song/movement.js';
 import { playing, curveParts, CURVES } from './energy.js';
 import { WAVES, TEXTURES, GUITAR_TYPES, KITS, KEYS, GROOVES, PROGS, meterSteps, fitSteps } from '../music.js';
 import { airIdea, airGroove, rowsKey, composesOnAir, sessionSource, readyParts, soundOf, toneFor, varyFor } from './material.js';
@@ -30,6 +30,9 @@ export const COMMANDS = {
   // a whole sound for one track from the console's track card (console-track-card D2): the settings and the rack the
   // page rolled with the sound dice, from the next phrase
   sound: { group: 'sound' },
+  // a movement device's main knob from the track card's Movement row (sound-modulation D16): { track, dev (moveKey),
+  // value }, the device's set value from the next bar, like the mixer
+  knob: { group: 'sound', bar: true },
   // how one part sits on the chords (D8): in thirds, an octave away, chord colour, another inversion, or Auto
   voicing: { group: 'arrangement' },
   // new notes for a part (radio-variation): a pattern step from the next phrase
@@ -60,7 +63,7 @@ export const LOCK_PARTS = [...INSTRUMENTS, 'riser'];
 export const RECOMMENDED = { kick: 1, beat: 2, bass: 2, arp: 3, hook: 3, guitar: 3, pad: 3, texture: 3 };
 // the most tracks a song plays at once from the console (riser and voices not counted, D4); the director holds it at
 // every bar (after-tests-oct28 D8), so it lives there
-export { TRACK_CAP };
+export { TRACK_CAP, countsToCap };
 // the riser row (D11): lengths and sounds
 export const RISER_BARS = ['auto', 2, 4, 8];
 export const RISER_SOUNDS = ['noise'];
@@ -72,8 +75,8 @@ export function instrumentOf(t) {
 }
 // the tracks a lock holds: the mixer's per-track locks and every track of a locked instrument (D12)
 export const lockedIds = plan => [...new Set([...(plan.locked || []), ...(plan.tracks || []).filter(t => (plan.lockedParts || []).includes(instrumentOf(t))).map(t => t.id)])];
-// the tracks the console counts (the riser marks a moment and is left out, D4)
-const counted = t => t.type !== 'riser';
+// the tracks the console counts (the riser and the voices are left out, D4)
+const counted = countsToCap;
 // whether the song's style can play an instrument: kick and beat need a groove with those rows; the riser always can
 export function partHas(R, part) {
   if (part === 'riser') return true;
@@ -165,6 +168,7 @@ export function whyNot(cmd, song, plan, now, tail = 0, opts = {}) {
   }
   if (cmd.kind === 'riser') return riserTarget(plan, at, cmd) ? null : 'late';
   if (cmd.kind === 'sound') return song.tracks.some(t => t.id === cmd.track) ? null : 'not-playing';
+  if (cmd.kind === 'knob') { const t = stateAt(song, at).song.tracks.find(x => x.id === cmd.track); return t && !t.mute && (t.rack || []).some(d => isMove(d) && d.on !== false && moveKey(d) === cmd.dev) ? null : 'not-playing'; }
   if (cmd.kind === 'pattern') {
     if (!cmd.item || !fitsAir(cmd.item, plan, song)) return 'no-fit';
     if (cmd.mode === 'replace') return on.some(t => t.id === cmd.target && t.type === cmd.item.type) ? null : 'not-playing';
@@ -438,6 +442,20 @@ function soundOnAir(song, P, O, cmd) {
   return { song: { ...song, build }, plan: P, opts: O };
 }
 
+// A knob of the track card's Movement row (sound-modulation D16): the device's set value from the command's bar, one
+// rack step by the listener (the device whole, as a sound command writes it); nothing when the track holds no such
+// device there or the value is already set
+function knobOnAir(song, P, O, cmd) {
+  const now = stateAt(song, cmd.at).song.tracks.find(t => t.id === cmd.track);
+  if (!now || !Array.isArray(now.rack)) return { song, plan: P, opts: O };
+  const rack = setKnob(now.rack, cmd.dev, cmd.value);
+  if (rack === now.rack) return { song, plan: P, opts: O };
+  const d = rack.find(x => isMove(x) && moveKey(x) === cmd.dev), step = { at: cmd.at, rack: { track: now.id, ...clone(d) }, by: 'listener' };
+  P.varied = [...(P.varied || []), step];
+  const build = [...(song.build || []), step].map((x, i) => [x, i]).sort((a, b) => a[0].at - b[0].at || a[1] - b[1]).map(([x]) => x);
+  return { song: { ...song, build }, plan: P, opts: O };
+}
+
 // ---------- per-instrument arrangement (radio-arrangement) ----------
 
 // a saved pattern on air (D9): the instrument it plays (a groove with the bd row only is a kick, else a beat)
@@ -611,7 +629,7 @@ function placeRisers(song, P, from) {
 // to its gain when the count comes down. Only in songs where the listener added tracks.
 function headroom(song, P, from) {
   const ph = P.phrase, usual = Math.max(1, P.usualHigh), all = buildSteps(song);
-  const own = Object.fromEntries(song.tracks.filter(t => counted(t) && t.type !== 'voice' && t.type !== 'spoken' && t.settings && Number.isFinite(t.settings.gain) && !(t.pinned || []).includes('gain')).map(t => [t.id, t.settings.gain]));
+  const own = Object.fromEntries(song.tracks.filter(t => counted(t) && t.settings && Number.isFinite(t.settings.gain) && !(t.pinned || []).includes('gain')).map(t => [t.id, t.settings.gain]));
   const types = Object.fromEntries(song.tracks.map(t => [t.id, t.type]));
   // (the song walked bar by bar without copies: which tracks play and the gain each one has)
   const brought = new Set(all.flatMap(s => [...listOf(s.add), ...(s.clone ? [s.clone.track] : [])]));
@@ -677,6 +695,7 @@ function rewrite(song, plan, opts, cmd, rng) {
   const st = stateOf(song, P, at), on = playing(st);
   const ctx = { usual: P.usualHigh, weights: P.R.energy, hardMax: P.hardMax };
   if (cmd.kind === 'sound') return soundOnAir(song, P, O, cmd);
+  if (cmd.kind === 'knob') return knobOnAir(song, P, O, cmd);
   if (cmd.kind === 'vary' || cmd.kind === 'swap' || cmd.kind === 'voicing' || (cmd.kind === 'pattern' && cmd.mode === 'replace')) return vary(song, P, O, cmd, st, `${rng.seed}:${cmd.kind}:${rng.n}:${rng.i}`);
   // the voice instrument (voice-placement): kept in the plan, so later rewrites (which write the spoken track again
   // from the plan) apply it again in order; the song is not directed again

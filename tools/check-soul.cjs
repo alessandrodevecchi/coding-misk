@@ -2,6 +2,8 @@
 // draws and moves, HW amber, analyzing on a new song, recalibrating on steering, lock, full screen.
 // Usage: PLAYWRIGHT_CORE=... node tools/check-soul.cjs [shots-dir]   (dev server on :5173)
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+const { follow } = require('./radio-view.cjs');
+const { pickUi } = require('./ui-menu.cjs');
 const fs = require('node:fs'), path = require('node:path');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let failed = 0;
@@ -11,7 +13,7 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
 
 (async () => {
   const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--autoplay-policy=no-user-gesture-required'] });
-  const page = await (await browser.newContext({ viewport: { width: 1300, height: 1000 } })).newPage();
+  const page = follow(await (await browser.newContext({ viewport: { width: 1300, height: 1000 } })).newPage());
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.goto(`http://localhost:${process.env.PORT || 5173}/`); await sleep(2500);
@@ -26,7 +28,7 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
   const S = () => page.evaluate(() => { const s = globalThis.codingMiskSoul; return { view: s.view, locked: s.locked, overlay: s.overlay, title: s.data && s.data.title, seed: s.data && s.data.seed }; });
 
   check(await page.locator('select#looks option[value="soul"][disabled]').count() === 1 && await page.isVisible('#fs'), 'the visual picker is a dropdown with Soul locked, next to full screen');
-  await page.click('[data-tab="radio"]'); await sleep(300); await page.click('#radio-start'); await sleep(1500);
+  await page.click('[data-tab="radio"]'); await sleep(300); await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(1500);
   // the soul reaches the stage through the Soul display: reveal, open, yes, override (the cable plugs in)
   await page.keyboard.type('soul'); await sleep(1400); await page.click('.soul-tab .st-open'); await sleep(3600);
   await page.evaluate(() => globalThis.codingMiskSoulDisplay.answer(true)); await sleep(1800);
@@ -54,12 +56,12 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
   check(seen.size === 10 && !still.length, 'every view draws and moves', still.length ? `still: ${still.join()}` : '');
 
   // HW: amber, for a CRT view and a colour view
-  await page.click('[data-uitheme="hw"]');
+  await pickUi(page, 'hw');
   const amber = [];
   for (const v of ['b', 'g']) { await page.evaluate(v => globalThis.codingMiskSoul.pick(v), v); await sleep(2000); const p = await pixels(); if (!(p.r > p.b * 1.4 && p.r >= p.g)) amber.push(`${v} ${p.r.toFixed(0)},${p.g.toFixed(0)},${p.b.toFixed(0)}`); }
   check(!amber.length, 'HW theme: the screens are amber', amber.join(' '));
   if (shots) await page.locator('#stagewrap').screenshot({ path: path.join(shots, 'hw.png') });
-  await page.click('[data-uitheme="neon"]'); await sleep(300);
+  await pickUi(page, 'neon'); await sleep(300);
 
   // steering: interference
   await page.evaluate(() => globalThis.codingMiskRadio.command({ kind: 'curve', curve: 'tension', d: 3, value: 0.9 })); await sleep(120);
