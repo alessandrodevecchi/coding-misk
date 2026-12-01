@@ -1,6 +1,6 @@
 // Requires playwright-core and Google Chrome. Set PLAYWRIGHT_CORE to the playwright-core path (see AGENTS.md).
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
-const { follow } = require('./radio-view.cjs');
+const { follow, composeView } = require('./radio-view.cjs');
 const { pickUi } = require('./ui-menu.cjs');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const OUT = process.argv[2];
@@ -19,6 +19,8 @@ const OUT = process.argv[2];
     await page.selectOption('#track-pick', 'example-voices'); await sleep(1500);
     if ((await page.getAttribute('#live-toggle', 'aria-pressed')) !== 'true') { await page.click('#live-toggle'); await sleep(400); }
     await page.click('#live-profile [data-profile="classic"]'); await sleep(1200);
+    // the Voices view stays open for the whole block: follow() opens it only for one call, and the fader's box is read after
+    await composeView(page, 'voices'); await sleep(300);
     const sel = '#live-narrator-parts [data-vs-ctl="pitch"]';
     ok(await page.isVisible(`${sel} .fader`) && !(await page.isVisible(`${sel} .knob`)), 'the Sound part shows faders, not knobs');
     const f = await page.$(`${sel} .fader`); await f.evaluate(el => el.scrollIntoView({ block: 'center' })); await sleep(200);
@@ -31,6 +33,7 @@ const OUT = process.argv[2];
     const p2 = await pitch();
     ok(Math.abs(p2 - p1 - 0.05) < 1e-9, 'the keyboard moves the same value', `${p1} → ${p2}`);
     const ti = await page.evaluate(() => globalThis.codingMiskPatterns.compose().T.tracks.findIndex(x => x.type === 'voice'));
+    await composeView(page, 'arrangement'); await sleep(300);
     await page.click(`#arr-grid [data-trk="${ti}"]`); await sleep(500);
     const panel = await page.evaluate(ti => { const i = document.querySelector(`#track-panel [data-ptrk="${ti}"] [data-set="pitch"]`); return i ? +i.value : null; }, ti);
     ok(panel === null || Math.abs(panel - p2) < 1e-9, 'the track panel knob shows the same value', `${panel} / ${p2}`);
@@ -98,7 +101,9 @@ const OUT = process.argv[2];
     for (const w of [1300, 390]) {
       await page.setViewportSize({ width: w, height: 900 }); await sleep(400);
       await page.click('[data-tab="radio"]'); await sleep(800);
-      const ex = await page.$('#radio-export'); await ex.scrollIntoViewIfNeeded(); await ex.click(); await sleep(400);
+      // the Export key lives in the strip's More menu, opened by hand so it stays open while the menu is measured
+      await page.evaluate(() => { const m = document.getElementById('radio-more'); if (m && getComputedStyle(m).display === 'none') document.getElementById('radio-more-btn').click(); }); await sleep(200);
+      await page.click('#radio-export'); await sleep(400);
       const g = await page.evaluate(() => {
         const g = document.querySelector('.radio-export-menu .rx-group'), s = getComputedStyle(g, '::before'), gr = g.getBoundingClientRect();
         const top = gr.top + parseFloat(s.top), h = parseFloat(s.height), cx = gr.left + parseFloat(s.left) + parseFloat(s.width) / 2, half = parseFloat(s.width) / 2;
@@ -106,7 +111,8 @@ const OUT = process.argv[2];
         return { role: g.getAttribute('role'), n: dots.length, dx: Math.max(...dots.map(d => Math.abs(d.dx))), first: dots[0].cy - top, last: top + h - dots[dots.length - 1].cy, half, line: Math.max(...dots.filter(d => d.line !== null).map(d => Math.abs(d.cy - d.line)), 0) };
       });
       ok(g.role === 'radiogroup' && g.n === 5 && g.dx < 0.6 && Math.abs(g.first - g.half) < 1.5 && Math.abs(g.last - g.half) < 1.5 && g.line < 2.5, `${w} px: the radio export's dots in one strip, centred, from the first dot to the last`, JSON.stringify(g));
-      await ex.click(); await sleep(200);
+      await page.keyboard.press('Escape'); await sleep(200);
+      await page.evaluate(() => { const m = document.getElementById('radio-more'); if (m && m.classList.contains('open')) document.getElementById('radio-more-btn').click(); }); await sleep(200);
     }
     await page.setViewportSize({ width: 1440, height: 900 }); await sleep(400);
     await page.click('[data-tab="componi"]'); await sleep(800);
