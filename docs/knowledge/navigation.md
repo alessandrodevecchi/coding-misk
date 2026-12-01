@@ -33,6 +33,6 @@ L1 at 1440 × 900 leaves the tab 797 px wide: the Groove Lab shows the index. At
 
 ## Where to read more
 
-- [openspec/changes/layouts-and-navigation/design.md](../../openspec/changes/layouts-and-navigation/design.md): D6, D7, D9 and owner decision 7.
+- [openspec/changes/archive/2026-12-01-layouts-and-navigation/design.md](../../openspec/changes/archive/2026-12-01-layouts-and-navigation/design.md): D6, D7, D9 and owner decision 7.
 - The Guide card `section-navigation` in `src/guide.js`.
 - [settings.md](settings.md), [library.md](library.md).
