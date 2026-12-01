@@ -298,6 +298,8 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 
 ### Fixed
 
+- A long caption under Code over is fitted again to the free side of the stage, on up to three lines, instead of being cut.
+- The base path of a sample list is no longer registered as a sound named `_base`.
 - Opening another song over unsaved changes shows an "Open anyway" button in a notice that stays 8 seconds.
 - The radio's Open in Compose no longer stops the radio before unsaved changes in Compose are confirmed.
 - The notes of the Voices group share one font size in every theme, and its link to the Voci tab sits at the far right of the head.

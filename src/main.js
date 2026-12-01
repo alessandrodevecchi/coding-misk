@@ -578,8 +578,9 @@ let capStage = null;
 let coLane = { on: false, side: 'left', width: 62 };
 const fitMeasure = document.createElement('canvas').getContext('2d');
 function fitLane(say) {
+  // (the lane sits in the stage's inner box since the layouts, #96: its size from that box, Code over from the stage)
   const wrap = say.parentElement, W = wrap.clientWidth, H = wrap.clientHeight, phone = matchMedia('(max-width: 480px)').matches;
-  const co = coLane.on && wrap.classList.contains('co-on');
+  const co = coLane.on && !!say.closest('.co-on');
   const room = (co && coLane.side !== 'whole' ? W * (100 - coLane.width - 3) / 100 : W - (phone ? 24 : 32)) - 30;
   const rows = [...say.querySelectorAll('.cap-row')], tag = say.querySelector('.cap-tag');
   const tall = co && coLane.side === 'whole' ? H * 0.13 : H * 0.45;
@@ -883,6 +884,10 @@ const soundRegister = createRegister({ version: soundfonts.version, store: local
 { const seen = new Set(), iv = setInterval(() => {
   if (!globalThis.soundMap || !globalThis.soundMap.listen || !globalThis.registerSound) return;
   clearInterval(iv);
+  // a sample map's `_base` key (the base path of its files) is not a sound, but Strudel's samples() registers it as one
+  // (a sample at "<base><base>" that never decodes): taken out of the sound map whenever a map is loaded
+  const dropBase = m => { if (m && '_base' in m) globalThis.soundMap.setKey('_base', undefined); };
+  dropBase(globalThis.soundMap.get()); globalThis.soundMap.listen(dropBase);
   guardSounds({ soundMap: globalThis.soundMap, registerSound: globalThis.registerSound, register: soundRegister, now: () => globalThis.getAudioContext().currentTime,
     onReplace: (name, from, to, midi) => { const k = `${name}:${from}→${to}`; if (seen.has(k)) return; seen.add(k);
       if (midi != null) { console.info(`[sounds] ${name} ${from} has no zone for MIDI ${midi}, playing ${to}`); return; }
