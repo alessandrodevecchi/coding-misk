@@ -424,6 +424,8 @@
   .rec-dot::before { content: ''; width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--rec); box-sizing: border-box; }
   .rec-dot[aria-pressed="true"]::before { background: var(--rec); box-shadow: 0 0 6px var(--rec); }
   .dev-body [data-dev-gesture] { grid-column: 1 / -1; }
+  /* the row's mark of a recorded gesture (#96): opens the details */
+  .dev-tools .dev-gest { width: auto; height: 30px; padding: 0 8px; font-size: 11px; color: var(--rec); border-color: var(--rec); white-space: nowrap; }
   /* an empty rack is one line (rack-compact D5) */
   .rack-empty > .row { align-items: center; }
   .rack-empty .rack-add { margin-left: auto; }
@@ -434,7 +436,7 @@
     .dev-main, .dev-none { grid-area: k; } .dev-main input[type=range] { height: 44px; }
     .dev-main select { min-height: 44px; flex: 1; }
     .dev-tools .dev-ico { width: 44px; height: 44px; }
-    .dev-tools .rec-dot { width: 44px; height: 44px; }
+    .dev-tools .rec-dot { width: 44px; height: 44px; } .dev-tools .dev-gest { height: 44px; }
     .dev-row .dev-up, .dev-row .dev-down { display: none; }
     .dev-order { display: flex; } .dev-order .btn { min-height: 44px; }
     .dev-body { padding-left: 12px; }

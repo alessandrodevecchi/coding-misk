@@ -4447,3 +4447,9 @@ Nota del proprietario su fx31-4: «Gesto registrato» non si vede, né nel codic
 - **Controllo.** `check-live-knobs` provava il caso con un passo scritto a mano nel brano in onda. Ora rifà anche il percorso vero: «Nuovo suono» finché arriva un'Oscillazione sul filtro, manopola trascinata prima della sua battuta, «Apri in Componi» (con «Apri comunque»), gesto nel rack, `.bmod` nel codice, «Gesto registrato» dietro il tasto dei dettagli. Senza la correzione falliva (porta 5270), con la correzione passa (porta 5303). `check-confirm-open` ok.
 - **check-gestures su develop.** Lo stesso FAIL di industrial seme 2 (0,344 contro 0,297): c'era già prima dell'integrazione.
 
+
+## 2026-12-01: fx31-4, il segno «Gesto» sulla riga del modulo
+
+- **Cosa.** Proposta 1 approvata: un modulo del rack con un gesto registrato mostra «Gesto» sulla sua riga, accanto al pallino di registrazione; il clic apre i dettagli dove ci sono «Gesto registrato: N punti» e il grafico. Prima il gesto si vedeva solo aprendo ☰.
+- **Controllo.** `check-live-knobs`, percorso del proprietario: il segno è visibile con i dettagli chiusi e il clic sul segno apre il corpo con «Gesto registrato». 52 ok su 5303.
+- **Pompa e Gate.** Il proprietario vuole che tutte le manopole funzionino allo stesso modo; resta in sospeso finché sceglie (serve un gesto letto a ogni nota, non sul bus della nota tenuta).

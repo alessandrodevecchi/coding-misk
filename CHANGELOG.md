@@ -7,6 +7,7 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 
 ### Added
 
+- A rack device with a recorded gesture shows a «Gesture» mark on its row, which opens its details.
 - GRAFITE / "GRAPHITE" theme, the dark ALU, as its own entry in the ☰ menu and Settings → Appearance.
 - Section help: one help icon at the end of the section navigation (Radio, Compose, Groove Lab, Settings) opens a popover with what the section does, how to use it and a link to the Guide.
 - Radio console and Program: the Voice and Voices groups fold at their head, with a one-line summary and a dot for a waiting voice command.

@@ -39,7 +39,7 @@ import { voicesFoldSummary } from './radio/song-controls.js';
 import { FORMAT, VERSION, SETTING_FIELDS, SOUND_FIELDS, SECTION_DEFAULTS, VISUALS, VOICE_DEFAULT, VOICE_STYLES, voiceFxValue, styleOf, fromScenes, clipState } from './song/format.js';
 import { DEVICES, deviceArgs, newDevice, choiceLabel, deviceFits, mainArg, knobColours, knobNumber } from './song/rack.js';
 import { renderDeviceGraph, tickGraphs, gateStepAt, gateToggled, rackMapHtml, INFO_ICON } from './widgets/device-graphs.js';
-import { MOVE_TYPES, MOVE_MAX, SWEEP_DEFAULTS, PATH_PRESETS, pathPreset, pathPoints, pathAt, setLiveKnobs, liveKnobs, liveMap, hasLive, knobOf, moveKey, sweepOffsetAt, gesturePoints, recordedPath, pathBuses, PATH_MAX_SONG, MOVE_DEVICES, setKnob } from './song/movement.js';
+import { MOVE_TYPES, MOVE_MAX, SWEEP_DEFAULTS, PATH_PRESETS, pathPreset, pathPoints, pathAt, setLiveKnobs, liveKnobs, liveMap, hasLive, hasGesture, knobOf, moveKey, sweepOffsetAt, gesturePoints, recordedPath, pathBuses, PATH_MAX_SONG, MOVE_DEVICES, setKnob } from './song/movement.js';
 import { createLiveBus, installKnob, showKnob } from './sounds/live-bus.js';
 import { copiedCode, strudelCcCode } from './song/strudel-link.js';
 // the page's code carries the live knobs (knobs-in-note K1, K4); Node, the checks and the exports never do
@@ -4305,7 +4305,7 @@ function deviceHtml(d, i, tr, open = false) {
       <b class="dev-name" title="${esc(label)}">${esc(label)}</b>
       <div class="dgraph dgraph-mini dev-mini" data-dev-mini="${i}" data-dg-size="mini" aria-hidden="true"></div>
       ${mainX ? devArgHtml(d, i, spec, a, mainX, true, knobColours(tr.rack)[i]) : `<span class="dev-none">${esc(t('devNoValues'))}</span>`}
-      <span class="dev-tools">${recDotHtml(d, i, tr)}<button class="mini dev-ico dev-up" data-dev-move="${i}:-1" ${i === 0 ? 'disabled' : ''} aria-label="${esc(t('moveUp'))}" title="${esc(t('moveUp'))}">${DEV_ICO.up}</button><button class="mini dev-ico dev-down" data-dev-move="${i}:1" ${i === n - 1 ? 'disabled' : ''} aria-label="${esc(t('moveDown'))}" title="${esc(t('moveDown'))}">${DEV_ICO.down}</button><button class="mini dev-ico dev-det" data-dev-open="${i}" aria-expanded="${open}" aria-controls="devb-${i}" aria-label="${esc(t('devDetails', { name: label }))}" title="${esc(t('devDetailsTip'))}">${DEV_ICO.det}</button><button class="mini dev-ico dev-x" data-dev-del="${i}" aria-label="${esc(t('remove'))}" title="${esc(t('remove'))}">${DEV_ICO.x}</button></span></div>
+      <span class="dev-tools">${gestTagHtml(d, i)}${recDotHtml(d, i, tr)}<button class="mini dev-ico dev-up" data-dev-move="${i}:-1" ${i === 0 ? 'disabled' : ''} aria-label="${esc(t('moveUp'))}" title="${esc(t('moveUp'))}">${DEV_ICO.up}</button><button class="mini dev-ico dev-down" data-dev-move="${i}:1" ${i === n - 1 ? 'disabled' : ''} aria-label="${esc(t('moveDown'))}" title="${esc(t('moveDown'))}">${DEV_ICO.down}</button><button class="mini dev-ico dev-det" data-dev-open="${i}" aria-expanded="${open}" aria-controls="devb-${i}" aria-label="${esc(t('devDetails', { name: label }))}" title="${esc(t('devDetailsTip'))}">${DEV_ICO.det}</button><button class="mini dev-ico dev-x" data-dev-del="${i}" aria-label="${esc(t('remove'))}" title="${esc(t('remove'))}">${DEV_ICO.x}</button></span></div>
     <div class="dev-body" id="devb-${i}"${open ? '' : ' hidden'}>
       ${graph}${knobRecHtml(d, i, tr)}${body}
       <div class="dev-order"><button class="btn small" data-dev-move="${i}:-1" ${i === 0 ? 'disabled' : ''}>${DEV_ICO.up}<span>${esc(t('moveUp'))}</span></button><button class="btn small" data-dev-move="${i}:1" ${i === n - 1 ? 'disabled' : ''}>${DEV_ICO.down}<span>${esc(t('moveDown'))}</span></button></div>
@@ -5074,6 +5074,11 @@ function recDotHtml(d, i, tr) {
   if (!hasLive(d)) return '';
   return `<button type="button" class="mini rec-dot" data-dev-rec="${i}" aria-pressed="${recOn(tr, d)}" aria-label="${esc(t('recDot'))}" title="${esc(t('recDotTip'))}"></button>`;
 }
+// on the row: a device with a recorded gesture says so without opening its details (#96, fx31-4); a click opens them
+function gestTagHtml(d, i) {
+  if (!hasGesture(d)) return '';
+  return `<button type="button" class="mini dev-gest" data-dev-gest="${i}" title="${esc(t('gestureTagTip', { n: gesturePoints(d).length }))}">${esc(t('gestureTag'))}</button>`;
+}
 // under the knob's graph: what the dot does, or the recorded gesture's curve and its clear button
 function knobRecHtml(d, i, tr) {
   if (!hasLive(d)) return '';
@@ -5224,6 +5229,7 @@ $('#track-panel').addEventListener('click', e => {
     return;
   }
   // details of a device and Open all / Close all (rack-compact D3, D4): shown in place, remembered per song and track
+  if (b.dataset.devGest !== undefined) { const i = +b.dataset.devGest, fl = rackOpen(tr).slice(); fl[i] = true; setRackOpen(tr, fl); showRackOpen(tr, b.closest('.tp-rack')); return; }
   if (b.dataset.devOpen !== undefined) { const i = +b.dataset.devOpen, fl = rackOpen(tr).slice(); fl[i] = !fl[i]; setRackOpen(tr, fl); showRackOpen(tr, b.closest('.tp-rack')); return; }
   if (b.dataset.rackAll !== undefined) { const all = (tr.rack || []).every((_, k) => rackOpen(tr)[k]); setRackOpen(tr, (tr.rack || []).map(() => !all)); showRackOpen(tr, b.closest('.tp-rack')); return; }
   if (b.dataset.setRamp) { const k = b.dataset.setRamp + 'End', ev = eff(tr); setSetting(k, ev[k] == null ? ev[b.dataset.setRamp] : null); changed(); syncTrackPanel(); return; }

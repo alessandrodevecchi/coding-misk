@@ -324,10 +324,13 @@ async function holdDrag(page, el, { vertical = false, at = 0.5 } = {}) {
         await page.click('#track-panel [data-view="full"]').catch(() => {}); await sleep(600);
         const rs = `#track-panel [data-ptrk="${O.ti}"] [data-dev-recrow]`;
         const shut = await page.$eval(rs, x => !x.offsetParent).catch(() => null);
-        const db = await page.evaluateHandle(sel => { const r = document.querySelector(sel), dev = r && r.closest('[data-dev]'); return dev && dev.querySelector('[data-dev-open]'); }, rs);
+        // the row's «Gesto» mark shows the gesture with the details closed, and a click on it opens them (#96, fx31-4)
+        const db = await page.evaluateHandle(sel => { const r = document.querySelector(sel), dev = r && r.closest('[data-dev]'); return dev && dev.querySelector('.dev-row [data-dev-gest]'); }, rs);
+        const tag = db.asElement() ? await db.asElement().evaluate(x => (x.offsetParent ? x.textContent.trim() : '')) : null;
+        check(/^(Gesto|Gesture)$/.test(tag || ''), 'owner path: the device\'s row shows the «Gesto» mark with its details closed', `mark ${tag}`);
         if (db.asElement()) await db.asElement().click(); await sleep(500);
         const txt = await page.$eval(rs, x => (x.offsetParent ? x.textContent : '')).catch(() => '');
-        check(shut === true && /Gesto registrato|Recorded gesture/.test(txt), 'owner path: «Gesto registrato» in the device\'s body, shown by its details button', `closed ${shut}, ${txt}`);
+        check(shut === true && /Gesto registrato|Recorded gesture/.test(txt), 'owner path: «Gesto registrato» in the device\'s body, opened by the row\'s mark', `closed ${shut}, ${txt}`);
         if (shots) { await page.$eval(rs, x => x.scrollIntoView({ block: 'center' })).catch(() => {}); await shot(page, 'componi-gesto-percorso-vero', `#track-panel [data-ptrk="${O.ti}"]`); }
       }
     }
