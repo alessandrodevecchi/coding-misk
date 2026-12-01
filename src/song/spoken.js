@@ -8,7 +8,7 @@
 // per way with a mask lane, on orbits 13 and 14 (the narrator speaks on 15 and up). Samples are made offline by
 // `npm run voices` (tools/voice.mjs); a line without its sample stays silent. Pure: the app and the Node checks resolve
 // the same lines and bars.
-import { normalizeSong, VOICE_DEFAULT, VOICE_LIMITS } from './format.js';
+import { normalizeSong, VOICE_DEFAULT, VOICE_LIMITS, voiceFxCode } from './format.js';
 import { meterSteps, rle } from '../music.js';
 import { stream } from '../endless/random.js';
 import { rackCode } from './rack.js';
@@ -269,17 +269,14 @@ export function spokenBars(input, lang = langOf()) {
 }
 
 // ---------- code ----------
-const f3 = x => Math.round(x * 1000) / 1000;
 const clampV = (k, x) => (VOICE_LIMITS[k] ? Math.max(VOICE_LIMITS[k][0], Math.min(VOICE_LIMITS[k][1], x)) : x);
 // effects of a line: the voice settings within the voice limits (chops may go further), a passage lightly treated
 export function spokenFx(v, way, rack) {
   const s = { ...v };
   if (way !== 'chop') for (const k of Object.keys(VOICE_LIMITS)) if (Number.isFinite(s[k])) s[k] = clampV(k, s[k]);
   if (way === 'passage') { s.drive = 0; s.room = Math.min(s.room || 0, 0.3); s.delay = Math.min(s.delay || 0, 0.15); }
-  const shift = f3(s.pitch / s.tempo);
-  return (s.tempo !== 1 ? `.speed(${f3(s.tempo)})` : '') + (shift !== 1 ? `.stretch(${shift})` : '') + (s.cutoff < 18000 ? `.lpf(${s.cutoff})` : '') + (s.hpf > 0 ? `.hpf(${s.hpf})` : '')
-    + (s.drive > 0 ? `.distort(${s.drive})` : '') + (s.delay > 0 ? `.delay(${s.delay}).delaysync(0.1875).delayfeedback(0.4)` : '') + (s.room > 0 ? `.room(${s.room})` : '')
-    + (way === 'passage' ? '' : rackCode(rack, 'voice'));
+  // (the chain every voice plays, voiceFxPairs: speed, the pitch shift, filters, drive, delay, room)
+  return voiceFxCode(s) + (way === 'passage' ? '' : rackCode(rack, 'voice'));
 }
 const lane = (bars, total) => { const v = Array(total).fill('0'); for (const b of bars) if (b >= 0 && b < total) v[b] = '1'; return rle(v); };
 

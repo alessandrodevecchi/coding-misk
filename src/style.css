@@ -3334,6 +3334,9 @@ body.lay-drag-y, body.lay-drag-y * { cursor: row-resize !important; }
 .cp-growth { display: grid; gap: 8px; }
 .cp-growth .live-panel { margin: 0; }
 .cp-voices .live-voices { padding-top: 0; border-top: 0; }
+/* the Compose Voices view's group folds as a whole (voices-pick D6, with the radio's collapsible head) */
+.live-voices > .fold-group > .fg-body { gap: 4px; min-width: 0; }
+.live-voices > .fold-group > .fg-body > .vt-link { justify-self: start; }
 .cp-song { display: grid; gap: 10px; }
 .cp-song .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .cp-v-song .new-song { margin-top: 0; }
@@ -3347,8 +3350,8 @@ body.lay-drag-y, body.lay-drag-y * { cursor: row-resize !important; }
   #track-panel:has(> .tp-host.tp-full) { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
   #track-panel:has(> .tp-host.tp-full) > :not(.tp-host) { grid-column: 1 / -1; }
   .cp-growth .live-panel { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .cp-voices .live-voices { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; column-gap: 20px; }
-  .cp-voices .live-voices > .lbl, .cp-voices .live-voices > .vt-link { grid-column: 1 / -1; }
+  .cp-voices .live-voices > .fold-group > .fg-body { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; column-gap: 20px; }
+  .cp-voices .live-voices > .fold-group > .fg-body > .vt-link { grid-column: 1 / -1; }
   .cp-voices .live-voices .voices-row + .voices-row { border-top: 0; padding-top: 0; }
 }
 

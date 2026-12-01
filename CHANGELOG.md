@@ -88,6 +88,7 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 - `docs/AGENT-API.md`: every console command an AI engine or agent may give, generated from the command registry.
 - `npm run agent-api`, `npm run check:agent-api`, `npm run check:ai` and `tools/check-ai.cjs`: the command registry, its document and the console assistant.
 - Guide: "Ask the console" part in the Radio card.
+- Voices: Rocko, a speaker for English and Italian.
 - Code: Instrument name option (Random per song, `$:`, name at line start) and Names from option (instrument or track), in Compose's code options, the radio's Custom section and the Decode tab's Options.
 - `tools/check-light-start.cjs`: browser check of a light start (no Sounds photo at startup, layout shift under 0.1 at desktop and phone width).
 - `tools/decode-hits.mjs`: hit density per band and per part for the Decode bench, with six songs built for repeated chords and basses (`tools/decode-export.cjs --hits`, `tools/decode-bench.cjs --set hits`).
@@ -225,6 +226,9 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 - `onnxruntime-web` 1.31.1 is an app dependency instead of a development dependency.
 - Built-in styles give drum tone ranges and variation amounts and targets in their character.
 - Playlists: a session saved with an older composed sound version warns that it may sound different.
+- Compose: the Voices group folds at its head, as in the radio, with a summary of the narrator and the voice track when closed.
+- Voices: automatic draws give Cathedral only to Rocko, and never give Bright to Fred.
+- Styles and built-in songs name Fred, Rocko or the default voice instead of the removed speakers.
 - Startup: the photos of the Sounds tab load only when the tab opens, and only for the rows on screen.
 - Startup: the header, the stage and the work area keep their place after the first paint (no layout jump).
 - Decode: in Full, chords that hit with clear, repeating gaps are written with their rhythm (`.struct("…")` after the voicing).
@@ -312,6 +316,8 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 - Decode: Full writes the quiet pads of intros, breaks and outros, at a lower level, instead of silence.
 - Decode: Full writes no chords where they are only the harmonics of a distorted bass on 16ths.
 - Decode: Full writes the kick on its click when the beat grid sits a 16th early, and a backbeat snare a 16th off the grid as a clap, not an open hat.
+- Voices: the Deep, Bright, Distant, Robot, Dirty, Slow and Cathedral styles play at the pitch they mean; Deep was higher than Clear.
+- Voci tab: the test bench plays a line with the same effects as the radio and Compose.
 - Radio: near the end of a growth the console's riser button stays enabled when the riser fits on the grown song, and a riser with no room within two phrases shows a notice instead of disappearing.
 - Radio: a track added with "+" on the half-phrase start just before a break or a charge plays its whole first phrase instead of leaving with the drums after 4 bars.
 
@@ -359,6 +365,7 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 - **Breaking:** Settings → Appearance: «Segui il sistema» / "Follow the system" and the ALU variant row (Light, Dark, System); a stored choice becomes once the theme the system showed.
 - Decode: the file's Play/Pause and Stop; Radio: Stop, Pause and Skip; Compose: Pause and Stop of the song bar; Patterns: the detail's Stop. The player bar has them.
 - Radio console: the Instrument key of the Sound group and the instrument key of each Mixer row.
+- Voices: the speakers Albert, Junior and Kathy; saved songs and sessions that name them speak with the default voice.
 - Decode: the `// vox: …` comment at the end of the decoded code.
 - The radio button Apply to the song on air (the console's Voice group replaces it).
 - The speakers Eddy, Flo, Grandma, Grandpa, Reed, Rocko, Sandy and Shelley.

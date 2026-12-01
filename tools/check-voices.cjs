@@ -145,29 +145,29 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
   await page.selectOption(`#track-panel [data-ptrk="${ti}"] [data-set="speaker"]`, 'fred'); await sleep(600);
   check(await page.$eval('[data-vsound="narrator:speaker"]', s => s.value) === 'fred', 'panel to group: the speaker Fred picked in the panel shows in the group');
   { const o = await page.$eval('[data-vsound="narrator:speaker"]', s => [...s.options].map(x => x.value + '=' + x.textContent));
-    check(o.join() === '=Default (Samantha),albert=Albert,fred=Fred,junior=Junior,kathy=Kathy,siri4=Siri 4 (Italian only: Samantha speaks in English)', 'English speakers (real-voices): the default voice, Albert, Fred, Junior and Kathy, then siri4 with its Italian-only note', o.join()); }
+    check(o.join() === '=Default (Samantha),fred=Fred,rocko=Rocko,siri4=Siri 4 (Italian only: Samantha speaks in English)', 'English speakers (voices-pick): the default voice, Fred and Rocko with no note, Siri 4 with the note that Samantha speaks', o.join()); }
   // (voice-style-combos D6: a style not allowed for the speaker carries a mark and a tip in both pickers, stays selectable,
   // and the marks follow the speaker)
   { await setCombos(page, { format: 1, en: { fred: ['clear', 'radio'] } });
     const marks = () => page.evaluate(ti => [`#track-panel [data-ptrk="${ti}"] [data-vstyle]`, '[data-vsound-style="narrator"]'].map(q => { const o = document.querySelector(q).querySelector('option[value="robot"]'), r = document.querySelector(q).querySelector('option[value="radio"]'); return { robot: o.textContent, tip: o.title, disabled: o.disabled, radio: r.textContent }; }), ti);
-    await page.selectOption(`#track-panel [data-ptrk="${ti}"] [data-set="speaker"]`, 'kathy'); await sleep(400);
+    await page.selectOption(`#track-panel [data-ptrk="${ti}"] [data-set="speaker"]`, 'rocko'); await sleep(400);
     await page.selectOption(`#track-panel [data-ptrk="${ti}"] [data-set="speaker"]`, 'fred'); await sleep(600);
     const m = await marks();
     check(m.every(x => x.robot === 'Robot ·' && /Not in the allowed set/.test(x.tip) && !x.disabled && x.radio === 'Radio'), 'combos: Robot marked for Fred in the panel and the group (tip, still enabled), Radio not', JSON.stringify(m));
     await page.selectOption(`#track-panel [data-ptrk="${ti}"] [data-vstyle]`, 'robot'); await sleep(600);
     check((await T()).T.tracks[ti].settings.drive === 3.5, 'combos: a marked style picked by hand is set', String((await T()).T.tracks[ti].settings.drive));
-    await page.selectOption(`#track-panel [data-ptrk="${ti}"] [data-set="speaker"]`, 'kathy'); await sleep(600);
-    check((await marks()).every(x => x.robot === 'Robot' && !x.tip), 'combos: the marks follow the speaker (Kathy, no entry: every style allowed)', JSON.stringify(await marks()));
+    await page.selectOption(`#track-panel [data-ptrk="${ti}"] [data-set="speaker"]`, 'rocko'); await sleep(600);
+    check((await marks()).every(x => x.robot === 'Robot' && !x.tip), 'combos: the marks follow the speaker (Rocko, no entry: every style allowed)', JSON.stringify(await marks()));
     if (shots) { await page.selectOption(`#track-panel [data-ptrk="${ti}"] [data-set="speaker"]`, 'fred'); await sleep(400); await page.screenshot({ path: path.join(shots, 'combos-panel.png') }); }
     await setCombos(page, null); }
   // (voice-combos-ui 2.3: a toggle of the Voices tab grid, through the browser's overrides, marks the pickers the same way)
   { await page.evaluate(() => globalThis.codingMiskPhrases.combos.set('fred', ['clear', 'radio'])); await sleep(200);
     const marks = () => page.evaluate(ti => [`#track-panel [data-ptrk="${ti}"] [data-vstyle]`, '[data-vsound-style="narrator"]'].map(q => { const o = document.querySelector(q).querySelector('option[value="robot"]'); return { robot: o.textContent, tip: o.title }; }), ti);
-    await page.selectOption(`#track-panel [data-ptrk="${ti}"] [data-set="speaker"]`, 'kathy'); await sleep(400);
+    await page.selectOption(`#track-panel [data-ptrk="${ti}"] [data-set="speaker"]`, 'rocko'); await sleep(400);
     await page.selectOption(`#track-panel [data-ptrk="${ti}"] [data-set="speaker"]`, 'fred'); await sleep(600);
     const on = await marks();
     await page.evaluate(() => globalThis.codingMiskPhrases.combos.reset('fred')); await sleep(200);
-    await page.selectOption(`#track-panel [data-ptrk="${ti}"] [data-set="speaker"]`, 'kathy'); await sleep(400);
+    await page.selectOption(`#track-panel [data-ptrk="${ti}"] [data-set="speaker"]`, 'rocko'); await sleep(400);
     await page.selectOption(`#track-panel [data-ptrk="${ti}"] [data-set="speaker"]`, 'fred'); await sleep(600);
     const off = await marks();
     check(on.every(x => x.robot === 'Robot ·' && /Not in the allowed set/.test(x.tip)) && off.every(x => x.robot === 'Robot' && !x.tip), 'combos UI: an override marks Robot for Fred in both pickers, Reset clears the mark', JSON.stringify({ on, off }));
@@ -278,6 +278,15 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
   // the old voice of the next song by an artist (coding-misk-artist-voice) is no longer read (new-song-panel D9)
   check(!(await page.$('#live-vinst-next')), 'Compose has no "In the next song" row: the New song panel holds the voices of a new song');
 
+  // the Compose Voices group folds as a whole (voices-pick D6, with the radio's collapsible head): open the first time,
+  // closed with its summary and remembered in the voices' fold store, open again
+  { const cf = () => page.evaluate(() => { const d = document.querySelector('#live-voices-fold'); return d && { open: d.open, chevron: !!d.querySelector(':scope > .fg-head > .ico-chevron'), sum: document.querySelector('#live-voices-sum').textContent, row: document.querySelector('#live-narrator-row').checkVisibility() }; });
+    await compose(); await composeView(page, 'voices'); const c0 = await cf();
+    await page.click('#live-voices-fold > summary'); await sleep(300);
+    const c1 = await cf(), kept = await page.evaluate(() => JSON.parse(localStorage.getItem('coding-misk-voice-folds') || '{}'));
+    await page.click('#live-voices-fold > summary'); await sleep(300);
+    const c2 = await cf(), kept2 = await page.evaluate(() => JSON.parse(localStorage.getItem('coding-misk-voice-folds') || '{}'));
+    check(c0 && c0.open && c0.chevron && c0.row && !c1.open && !c1.row && /^Narrator (on|off) · (Track on|Track off|No voice track)$/.test(c1.sum) && kept['compose-voices'] === true && c2.open && !kept2['compose-voices'], 'Compose Voices fold: open by default, closed with its summary and remembered, open again', JSON.stringify({ c0, c1, kept })); }
   // ---------- radio ----------
   await page.click('[data-tab="radio"]'); await sleep(800);
   const rg = () => page.evaluate(() => {
@@ -365,7 +374,7 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
   // (real-voices: every speaker stays selectable in Italian, with the note that Alice speaks for it; choosing Fred keeps
   // fred in the song)
   { const o = await page.$eval('[data-vsound="narrator:speaker"]', s => [...s.options].map(x => x.value + '=' + x.textContent));
-    check(o[0] === '=Predefinita (Alice)' && o.length === 6 && o[5] === 'siri4=Siri 4' && o.slice(1, 5).every(x => /\(solo inglese: in italiano parla Alice\)$/.test(x)) && o[2] === 'fred=Fred (solo inglese: in italiano parla Alice)', 'Italian speakers: each English-only speaker with the note that Alice speaks in Italian, siri4 without it', o.join(' | '));
+    check(o.join(' | ') === '=Predefinita (Alice) | fred=Fred (solo inglese: in italiano parla Alice) | rocko=Rocko | siri4=Siri 4', 'Italian speakers: Fred with the note that Alice speaks in Italian, Rocko and Siri 4 with none', o.join(' | '));
   }
   const addTxt = await page.evaluate(() => { const b = document.querySelector('#live-vinst [data-vinst-add]'); return b ? b.textContent : ''; });
   check(addTxt === 'Aggiungi Voce: traccia', 'Italian: Aggiungi Voce: traccia', addTxt);

@@ -9,7 +9,7 @@ import { execFileSync, execFile } from 'node:child_process';
 // imports src/ would restart the dev server at every edit; check:spoken asserts they stay the same)
 export const saySlug = text => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 48);
 // (the speaker table of src/song/build.js, the same way: the speakers and the languages each speaks, real-voices D1, D2)
-export const SPEAKER_LANGS = { albert: ['en'], fred: ['en'], junior: ['en'], kathy: ['en'], siri4: ['it'] };
+export const SPEAKER_LANGS = { fred: ['en'], rocko: ['en', 'it'], siri4: ['it'] };
 // the speakers spoken with the macOS system voice (`say` without -v): voices that `say -v` cannot name, such as the
 // Italian "Voce 4" set as the system voice in System Settings, Accessibility, Spoken Content (#82). The guard of D5
 // still applies: when the system voice speaks like the default voice, the speaker is not installed.

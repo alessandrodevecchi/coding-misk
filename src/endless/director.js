@@ -61,7 +61,10 @@ export const SESSION_FORMAT = 'coding-misk/endless-session';
 // groove and preset lists in the styles, so the drawn drums and presets move; "+ kick" and "+ beat" compose first
 // 21 (fix-31 sf3, #96): the listener's added tracks sit on top of the usual count, so a steered song with "+" keeps more
 // of the director's own tracks (songs without commands do not move)
-export const DIRECTOR_VERSION = 21;
+// 22 (voices-pick, #82): albert, junior and kathy leave the speakers and rocko joins them (English and Italian); the
+// styles' speaker lists name the kept voices and combos.json turns cathedral off for every voice but rocko and bright off
+// for fred, so the drawn speakers and narrator characters move; the music does not
+export const DIRECTOR_VERSION = 22;
 // material (material-generator): where parts come from, patterns, varied, composed or mix (each recipe decides)
 // (gestures, director-fold-ring D6: false turns the effect gestures off; the checks use it to compare with version 14)
 // profile (radio-profiles D3): as the artist and the style say ('artist'), or one profile for every generated song

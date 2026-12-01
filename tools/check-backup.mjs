@@ -144,16 +144,16 @@ const CHECKS = {
     assert(!('coding-misk-decodes' in makeBackup([['coding-misk-ui', 'hw']]).data), 'no decodes: no key');
   },
   'allowed voice styles: export, import in an empty browser, merge per speaker, no key, a malformed value (voice-combos-ui 4.1)'() {
-    const K = 'coding-misk-voice-combos', kathy = ['clear', 'radio', 'deep'], fred = ['clear', 'echo'];
-    const b = makeBackup([[K, { format: 1, en: { kathy } }]]);
-    assert(JSON.stringify(b.data[K]) === JSON.stringify({ format: 1, en: { kathy } }), 'exported');
+    const K = 'coding-misk-voice-combos', rocko = ['clear', 'radio', 'deep'], fred = ['clear', 'echo'];
+    const b = makeBackup([[K, { format: 1, en: { rocko } }]]);
+    assert(JSON.stringify(b.data[K]) === JSON.stringify({ format: 1, en: { rocko } }), 'exported');
     const empty = mergeBackup(b, () => null);
-    assert(JSON.stringify(empty.values[K].en.kathy) === JSON.stringify(kathy) && empty.counts.settings === 1, `empty browser: ${JSON.stringify(empty)}`);
-    const merged = mergeBackup(b, k => (k === K ? { format: 1, en: { kathy: ['clear'], fred }, it: { default: ['clear', 'radio'] } } : null)).values[K];
-    assert(JSON.stringify(merged.en.kathy) === JSON.stringify(kathy) && JSON.stringify(merged.en.fred) === JSON.stringify(fred) && JSON.stringify(merged.it.default) === JSON.stringify(['clear', 'radio']), `merge: Kathy from the backup, Fred and Alice kept: ${JSON.stringify(merged)}`);
+    assert(JSON.stringify(empty.values[K].en.rocko) === JSON.stringify(rocko) && empty.counts.settings === 1, `empty browser: ${JSON.stringify(empty)}`);
+    const merged = mergeBackup(b, k => (k === K ? { format: 1, en: { rocko: ['clear'], fred }, it: { default: ['clear', 'radio'] } } : null)).values[K];
+    assert(JSON.stringify(merged.en.rocko) === JSON.stringify(rocko) && JSON.stringify(merged.en.fred) === JSON.stringify(fred) && JSON.stringify(merged.it.default) === JSON.stringify(['clear', 'radio']), `merge: Rocko from the backup, Fred and Alice kept: ${JSON.stringify(merged)}`);
     assert(!(K in mergeBackup(makeBackup([['coding-misk-ui', 'hw']]), () => ({ format: 1, en: { fred } })).values), 'a backup without the key leaves it alone');
-    const bad = mergeBackup({ format: BACKUP_FORMAT, data: { [K]: { format: 1, en: { kathy: ['clear', 'robott', 'robot'], bob: ['deep'], fred: 'echo' }, it: { albert: ['deep'] }, fr: {} } } }, k => (k === K ? { format: 1, en: { fred } } : null)).values[K];
-    assert(JSON.stringify(bad) === JSON.stringify({ format: 1, en: { fred, kathy: ['clear', 'robot'] } }), `malformed parts dropped: ${JSON.stringify(bad)}`);
+    const bad = mergeBackup({ format: BACKUP_FORMAT, data: { [K]: { format: 1, en: { rocko: ['clear', 'robott', 'robot'], bob: ['deep'], junior: ['deep'], fred: 'echo' }, it: { fred: ['deep'] }, fr: {} } } }, k => (k === K ? { format: 1, en: { fred } } : null)).values[K];
+    assert(JSON.stringify(bad) === JSON.stringify({ format: 1, en: { fred, rocko: ['clear', 'robot'] } }), `malformed parts dropped: ${JSON.stringify(bad)}`);
     assert(JSON.stringify(mergeBackup({ format: BACKUP_FORMAT, data: { [K]: 'oops' } }, k => (k === K ? { format: 1, en: { fred } } : null)).values[K]) === JSON.stringify({ format: 1, en: { fred } }), 'a value that is not an object changes nothing');
   },
   'Decode analyses in parts and the mixtapes, without handles (decode-library D11, D14; the store side in npm run check:decode-library)'() {

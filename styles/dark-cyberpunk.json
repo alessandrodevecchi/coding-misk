@@ -152,7 +152,7 @@
   "voice": {
     "speakers": [
       "fred",
-      "junior"
+      "rocko"
     ],
     "gain": 0.32,
     "pitch": [
@@ -184,7 +184,7 @@
     "weight": 0.3,
     "ways": { "refrain": 2, "passage": 1 },
     "vocab": "dark",
-    "speakers": ["albert", "kathy"],
+    "speakers": ["rocko", "fred"],
     "lines": {
       "refrain": [
         { "en": "the signal never sleeps", "it": "il segnale non dorme mai" },

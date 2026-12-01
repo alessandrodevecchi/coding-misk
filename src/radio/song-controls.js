@@ -135,6 +135,9 @@ export function customPanel({ state, t, esc, prefix }, { C = customControls(stat
 // growth keep the Custom-only rule (voice-placement); the knob, the switches and the Sound parts work with every profile.
 // talkKnob: the narrator knob (option talk), drawn by the view's knob so its die, lock and compilation mark stay the same
 // vfold(id): whether a folded part was left open; hint: the line under the group
+// the closed head's summary of a Voices group (ui-polish D4, voices-pick): "Narrator on · Track off"; track null: the
+// song has no voice track (Compose)
+export const voicesFoldSummary = (narrator, track, t) => `${t(narrator ? 'fgNarrOn' : 'fgNarrOff')} · ${t(track === null ? 'vfTrNone' : track ? 'fgTrackOn' : 'fgTrackOff')}`;
 export function voicesGroup({ state, t, esc, prefix }, { talkKnob = '', vfold = () => false, hint = 'radioVoicesHint', fold: fold0 = true } = {}) {
   const opts = state, custom = opts.profile === 'custom', C = custom ? customControls(opts.custom) : RADIO_PROFILES.includes(opts.profile) ? customControls({ base: opts.profile, controls: {} }) : null;
   const vswitch = (k, on, label) => `<button class="vswitch" data-rvoice-switch="${k}" aria-pressed="${on}" title="${esc(t('voiceSwitchTip', { voice: t(label) }))}"><span class="vs-lamp" aria-hidden="true"></span>${POWER}<span class="vs-txt">${esc(t(on ? 'switchOn' : 'switchOff'))}</span></button>`;
@@ -162,7 +165,7 @@ export function voicesGroup({ state, t, esc, prefix }, { talkKnob = '', vfold = 
         <div class="vb-parts">${phrases}<div data-rsound="spoken">${trSound}</div></div></div>
       <p class="hint muted small" id="${idOf(prefix, 'voices-hint')}">${esc(t(hint))}</p>`;
   // (fold: false where the group already sits under a collapsible head of its own: the New song panel's Voices section)
-  const summary = `${t(narOn ? 'fgNarrOn' : 'fgNarrOff')} · ${t(trOn ? 'fgTrackOn' : 'fgTrackOff')}`;
+  const summary = voicesFoldSummary(narOn, trOn, t);
   if (!fold0) return `<div class="radio-voices" id="${idOf(prefix, 'voices')}" role="group" aria-labelledby="${idOf(prefix, 'voices-lbl')}"><span class="lbl" id="${idOf(prefix, 'voices-lbl')}" title="${esc(t('voicesHint'))}">${esc(t('voicesLbl'))}</span><div class="fg-body">${body}</div></div>`;
   return foldGroup({ id: `${prefix}-voices`, cls: 'radio-voices', label: t('voicesLbl'), labelId: idOf(prefix, 'voices-lbl'), labelTip: t('voicesHint'), summary, chevron: CHEVRON, esc,
     attrs: { id: idOf(prefix, 'voices'), role: 'group', 'aria-labelledby': idOf(prefix, 'voices-lbl') }, body });

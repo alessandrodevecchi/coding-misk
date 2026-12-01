@@ -493,7 +493,7 @@ const check = (ok, name, extra = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'}  
     const heard = await songs(rec), plain = await songs({ ...rec, combos: undefined });
     check(heard !== plain, 'combos: the recorded table changes the voices of the session (the test proves something)');
     // the user changes the overrides on air: the session keeps its table, Replay gives the same songs
-    await C('reset', ''); await C('set', 'kathy', ['clear', 'echo']);
+    await C('reset', ''); await C('set', 'rocko', ['clear', 'echo']);
     await page.click('#pb-next'); await sleep(3000);
     await page.click('#radio-replay'); await sleep(5000);
     r = await R();
@@ -501,8 +501,8 @@ const check = (ok, name, extra = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'}  
     // a new session: the new table; with no overrides: nothing recorded
     await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(500); await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(4000);
     r = await R();
-    check(r.state.recipe.combos && JSON.stringify(r.state.recipe.combos.en.kathy) === '["clear","echo"]' && JSON.stringify(r.state.recipe.combos.it.default) !== '["clear"]', 'combos: a new session records the new table', JSON.stringify(r.state.recipe.combos));
-    await C('reset', 'kathy');
+    check(r.state.recipe.combos && JSON.stringify(r.state.recipe.combos.en.rocko) === '["clear","echo"]' && JSON.stringify(r.state.recipe.combos.it.default) !== '["clear"]', 'combos: a new session records the new table', JSON.stringify(r.state.recipe.combos));
+    await C('reset', 'rocko');
     await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(500); await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start'))); await sleep(4000);
     r = await R();
     check(!('combos' in r.state.recipe), 'combos: a session with no overrides records nothing');
