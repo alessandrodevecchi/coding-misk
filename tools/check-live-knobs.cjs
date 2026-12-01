@@ -264,6 +264,74 @@ async function holdDrag(page, el, { vertical = false, at = 0.5 } = {}) {
       await shot(page, 'componi-gesto-da-radio', `#track-panel [data-ptrk="${C.ti}"]`);
     }
   }
+  // ---------- the owner's path (#96, fx31-4): a real knob turn on the radio, then Open in Compose ----------
+  // New sound until the waiting sound brings an LFO on the filter or the pitch (the devices whose moves become a
+  // gesture: a Sweep only when it plays from bar 0, Pump, Gate and an LFO on pan or a send act from the next note and
+  // stay steps); the knob dragged before the sound's bar, so the device and the move land on the same bar; then Open in
+  // Compose: the LFO on the track's rack with a gesture that holds the depth at 0 until that bar and ends on the turned
+  // value, «Gesto registrato» in the device's body (closed until its details button), the gesture's bus in the code of
+  // a bar where the track plays.
+  {
+    await page.setViewportSize({ width: 1300, height: 1100 }); await sleep(300);
+    await page.evaluate(() => { const t = document.querySelector('[data-tab="radio"]'), m = document.querySelector(`[data-mode="${t.dataset.modeOf}"]`); if (m) m.click(); }); await sleep(300);
+    await page.click('[data-tab="radio"]:visible'); await sleep(300);
+    if (await page.evaluate(() => !!(globalThis.codingMiskRadio && globalThis.codingMiskRadio.on))) { await page.click('#stop'); await sleep(500); }
+    await page.fill('#radio-seed', 'knob-check'); await page.click('#radio-start');
+    const on2 = await until(() => page.evaluate(() => { const s = globalThis.codingMiskRadio.steering; return !!(s && s.plan && document.querySelector('#radio-steer .steer-mixer')); }), 30000);
+    check(on2, 'owner path: the radio is on air again');
+    await page.evaluate(() => { const s = globalThis.codingMiskRadio.steering; globalThis.codingMiskRadio.seek(Math.min(4 * s.plan.phrase, s.plan.bars - 6 * s.plan.phrase)); }).catch(() => {});
+    const oid = await until(pick, 40000, 500);
+    const lfoOf = c => c && (c.rack || []).some(d => d.device === 'lfo' && ['filter', 'pitch'].includes(d.target));
+    let at = null;
+    if (oid) {
+      await page.click(`#radio-steer [data-card="${oid}"]`); await sleep(400);
+      for (let n = 0; n < 40 && !at; n++) {
+        await page.click(`#radio-steer [data-card-roll="${oid}"]`); await sleep(700);
+        at = await page.evaluate(id => { const s = globalThis.codingMiskRadio.steering; const all = [...(s.commands || []), ...(globalThis.codingMiskRadio.pendingCards || []).filter(Boolean)]; const c = all.filter(x => x.kind === 'sound' && x.track === id).pop(); return c && (c.rack || []).some(d => d.device === 'lfo' && ['filter', 'pitch'].includes(d.target)) ? true : null; }, oid);
+      }
+      if (at) at = await until(() => page.evaluate(id => { const s = globalThis.codingMiskRadio.steering; const c = (s.commands || []).filter(x => x.kind === 'sound' && x.track === id).pop(); return c && (c.rack || []).some(d => d.device === 'lfo' && ['filter', 'pitch'].includes(d.target)) ? c.at : null; }, oid), 60000, 300);
+    }
+    check(typeof at === 'number' && lfoOf !== null, 'owner path: New sound brought an LFO on the filter or the pitch', String(at));
+    if (typeof at === 'number') {
+      await page.evaluate(b => globalThis.codingMiskRadio.seek(b), Math.max(0, at - 1)).catch(() => {});
+      const lsel = `#radio-steer [data-card-track="${oid}"] .tc-move input[data-dev^="lfo"]`;
+      const lin = await until(() => page.$(lsel), 40000, 300);
+      check(!!lin, 'owner path: the LFO\'s knob shows on the card before its bar');
+      if (lin) {
+        const k = await page.$eval(lsel, x => ({ dev: x.dataset.dev, v: +x.value, min: +x.min, max: +x.max, step: +x.step }));
+        const target = Math.round((k.v > (k.min + k.max) / 2 ? k.min + (k.max - k.min) * 0.2 : k.min + (k.max - k.min) * 0.8) / k.step) * k.step;
+        // a real drag (mouse down, move, up), not a value written into the input
+        const bx = await lin.boundingBox(), fx = v => bx.x + bx.width * (v - k.min) / (k.max - k.min || 1), y = bx.y + bx.height / 2;
+        await page.mouse.move(fx(k.v), y); await page.mouse.down(); await page.mouse.move(fx(target), y, { steps: 12 }); await page.mouse.up(); await sleep(500);
+        const kc = await page.evaluate(() => globalThis.codingMiskRadio.steering.commands.filter(c => c.kind === 'knob').pop());
+        check(kc && kc.dev === k.dev && kc.track === oid, 'owner path: the drag is a knob command on the LFO', JSON.stringify(kc));
+        if (kc) await until(async () => (await rel()) > kc.at + 0.5, 15000, 200);
+        await page.click('#radio-open'); await sleep(800);
+        // (Compose holds the earlier parts' edits: Open asks first, with Open anyway in its notice, fix-32)
+        if (await page.$('.toast:not([hidden]) .toast-act')) await page.click('.toast .toast-act');
+        await sleep(2500);
+        const O =await page.evaluate(async ({ id, dev }) => {
+          const D = globalThis.codingMiskPatterns.compose(), ti = D.T.tracks.findIndex(t => t.id === id), tr = D.T.tracks[ti], [d0, tg] = dev.split('|');
+          const { stateAt } = await import('/src/song/build.js'), { compileSong } = await import('/src/song/compile.js');
+          let code = '';
+          for (let b = 2; b < 400 && !code; b++) { const s = stateAt(D.T, b).song, t = s.tracks.find(x => x.id === id); if (t && !t.mute) code = compileSong(s); }
+          return { song: D.T.id, ti, tab: !document.getElementById('tab-componi').hidden, toast: (document.querySelector('.toast') || {}).textContent, d: tr && (tr.rack || []).find(x => x.device === d0 && x.target === tg), steps: (D.T.build || []).filter(x => x.rack && x.rack.track === id && x.rack.device === d0 && x.rack.target === tg).length, bus: /\.bmod\(/.test(code) };
+        }, { id: oid, dev: k.dev });
+        const pts = O.d && O.d.path && O.d.path.points, last = pts && pts[pts.length - 1];
+        check(!!pts && pts[0][0] === 0 && Math.abs(pts[0][1] + O.d.depth) < 1e-6 && last && last[0] === kc.at && Math.abs(O.d.depth + last[1] - target) < 1e-6 && !O.steps,
+          'owner path: Compose has the LFO on the track\'s rack, its gesture at 0 until the bar and the turned value from it, no step left', JSON.stringify({ song: O.song, ti: O.ti, tab: O.tab, toast: O.toast, d: O.d, steps: O.steps, target, at: kc.at }));
+        check(O.bus, 'owner path: the code of a bar where the track plays carries the gesture\'s bus (.bmod)');
+        await page.click('#track-panel [data-view="full"]').catch(() => {}); await sleep(600);
+        const rs = `#track-panel [data-ptrk="${O.ti}"] [data-dev-recrow]`;
+        const shut = await page.$eval(rs, x => !x.offsetParent).catch(() => null);
+        const db = await page.evaluateHandle(sel => { const r = document.querySelector(sel), dev = r && r.closest('[data-dev]'); return dev && dev.querySelector('[data-dev-open]'); }, rs);
+        if (db.asElement()) await db.asElement().click(); await sleep(500);
+        const txt = await page.$eval(rs, x => (x.offsetParent ? x.textContent : '')).catch(() => '');
+        check(shut === true && /Gesto registrato|Recorded gesture/.test(txt), 'owner path: «Gesto registrato» in the device\'s body, shown by its details button', `closed ${shut}, ${txt}`);
+        if (shots) { await page.$eval(rs, x => x.scrollIntoView({ block: 'center' })).catch(() => {}); await shot(page, 'componi-gesto-percorso-vero', `#track-panel [data-ptrk="${O.ti}"]`); }
+      }
+    }
+  }
   check(errors.length === 0, 'no page error', errors.slice(0, 3).join(' | '));
   await browser.close();
   console.log(failed ? `\n${failed} failed` : '\nall passed');

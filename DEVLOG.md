@@ -4437,3 +4437,13 @@ Otto controlli nel browser fallivano due volte sull'integrazione (`chore/95-inte
 - **Controlli vecchi.** `check-song-pages` (i brani Crescendo letti dai file, non dal nome), `check-gestures` (la radio si ferma dal suo stato, il tasto non ha più `aria-pressed`), `check-patterns` (il pannello traccia apre sulla traccia scelta, le batterie non hanno il menu dei preset), `check-captions` (apertura full-kick come `check-spoken`, clic su Narrated growth dalla pagina), `check-decode-library` (la barra prende la traccia quando suona), `check-ai` (la coda senza i conti alla rovescia).
 - **Carico.** `check-widget-placement` (la nuvola dopo 14 s con load ~26: ora aspetta fino a 30 s), i 100 ms di `check-decode-library` e gli underrun di `check-gestures` passano a carico normale.
 - **Aperto.** `check-gestures`, industrial seme 2: Metal hits alza la linea fx di 0,03 oltre la tolleranza, ripetibile; da guardare a parte.
+
+## 2026-12-01: fx31-4, il gesto della radio in Componi
+
+Nota del proprietario su fx31-4: «Gesto registrato» non si vede, né nel codice.
+
+- **Errore.** Un brano della radio riaperto in Componi teneva la copia già aperta: `loadTrack` sostituisce il brano solo se l'id cambia, e l'id di un brano della radio dipende dal seme e dal posto nella sessione. Le mosse delle manopole fatte dopo la prima apertura non arrivavano. Ora «Apri in Componi» (Console, Cronologia e le altre aperture della radio) sostituisce sempre la copia aperta, con la conferma se ha modifiche non salvate.
+- **Limiti del disegno, non cambiati.** Il gesto esiste solo per Apertura sul filtro e Oscillazione su filtro o intonazione; Pompa, Gate e Oscillazione su pan, volume o mandate cambiano dalla nota dopo e restano passi del brano, senza gesto in Componi. «Gesto registrato» sta nel corpo del modulo, chiuso finché non si preme il tasto dei dettagli; nel codice il gesto è il `.bmod(…)` della riga della traccia, solo nelle battute in cui suona.
+- **Controllo.** `check-live-knobs` provava il caso con un passo scritto a mano nel brano in onda. Ora rifà anche il percorso vero: «Nuovo suono» finché arriva un'Oscillazione sul filtro, manopola trascinata prima della sua battuta, «Apri in Componi» (con «Apri comunque»), gesto nel rack, `.bmod` nel codice, «Gesto registrato» dietro il tasto dei dettagli. Senza la correzione falliva (porta 5270), con la correzione passa (porta 5303). `check-confirm-open` ok.
+- **check-gestures su develop.** Lo stesso FAIL di industrial seme 2 (0,344 contro 0,297): c'era già prima dell'integrazione.
+

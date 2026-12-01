@@ -298,6 +298,7 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 
 ### Fixed
 
+- Opening a radio song in Compose again replaces the copy already open, so knob moves made since then reach Compose.
 - A long caption under Code over is fitted again to the free side of the stage, on up to three lines, instead of being cut.
 - The base path of a sample list is no longer registered as a sound named `_base`.
 - Opening another song over unsaved changes shows an "Open anyway" button in a notice that stays 8 seconds.

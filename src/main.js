@@ -3463,9 +3463,10 @@ function addTrack(type) {
 $('#tk-add').addEventListener('click', () => addTrack($('#tk-type').value));
 
 // again: the caller's action, run again by the toast's button when unsaved changes ask first; confirmed: asked already
-function loadTrack(tr, again = null, confirmed = false) {
+// replace: the song replaces the one open even with the same id (a radio song opened again after more knob moves, #96)
+function loadTrack(tr, again = null, confirmed = false, replace = false) {
   if (!confirmed && tr.id !== T.id && dirty && !confirmTwice('load', t('loadConfirm'), again)) return false;
-  if (tr.id !== T.id) { T = prepare(tr); dirty = false; }
+  if (replace || tr.id !== T.id) { T = prepare(tr); dirty = false; }
   sel = 0; tk = 0; editPat = null; selClip = null; paused = null;
   composeCompiled(); wakeGrowWait();
   saveDraft(); syncAll(); renderArranger(); renderTrackPanel(); renderSource();
@@ -6846,9 +6847,10 @@ radio = createRadio({
     // before: the radio's stop, run only once the song opens (fix-32: unsaved changes ask first, the radio plays on)
     openSong: async function openSong(sg, before = null) {
       const tr = { ...clone(sg), kind: 'composed' };
-      if (tr.id !== T.id && dirty && !confirmTwice('load', t('loadConfirm'), () => openSong(sg, before))) return false;
+      // (the same id too: a radio song opened again replaces the copy open, so its unsaved edits are asked about)
+      if (dirty && !confirmTwice('load', t('loadConfirm'), () => openSong(sg, before))) return false;
       if (before) await before();
-      await stop(); if (loadTrack(tr, null, true)) { if (mode !== 'track') backToTrack(); showTab('componi'); if (composeViews) composeViews.show('arrangement', { scroll: false }); } },
+      await stop(); if (loadTrack(tr, null, true, true)) { if (mode !== 'track') backToTrack(); showTab('componi'); if (composeViews) composeViews.show('arrangement', { scroll: false }); } },
   },
 });
 radio.render();
