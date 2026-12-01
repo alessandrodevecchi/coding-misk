@@ -2089,13 +2089,15 @@ export function createRadio({ liveBus = null, root, t, tx, esc, store, options, 
     const pendViews = pendView(item), pendOf = {};
     for (const v of pendViews) if (!v.lock && !v.card && !pendOf[v.part]) pendOf[v.part] = v;
     const instBox = p => { const n = countOf(p), over = n > RECOMMENDED[p]; return `<span class="arr-inst${over ? ' over' : ''}" data-arr="${p}">${instBtn('less', p)}<span class="arr-name">${(k => (k >= 1 && k <= 8 ? `<kbd class="steer-key arr-key" aria-hidden="true">${k}</kbd>` : ''))(order.indexOf(p) + 1)}${esc(instName(p))}${n > 1 ? `<span class="arr-count${over ? ' warn' : ''}">×${n}</span>` : ''}</span>${pendOf[p] ? badgeHtml(pendOf[p]) : ''}${instBtn('more', p)}${lockBtn(p)}</span>`; };
-    const total = onNext.filter(countsToCap).length;
+    // (the count: the tracks playing now, as the Mixer lists them without the riser and the voices; when the next phrase
+    // start changes it, that count too, the one the cap reads, D8; fix-31 sf3: the Mixer said 11 while the line said 9)
+    const total = onNext.filter(countsToCap).length, nowN = on.filter(countsToCap).length;
     const over = order.filter(p => countOf(p) > RECOMMENDED[p]);
     const sel = (k, list, lab) => `<label class="arr-sel"><span>${esc(t(lab))}</span><select data-riser="${k}" data-no-knob>${list.map(([v, l]) => `<option value="${v}"${String(riserForm[k]) === String(v) ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>`;
     const riserRow = `<div class="arr-riser" title="${esc(t('steerTip:riser'))}">${btn({ kind: 'riser', bars: riserForm.bars, dir: riserForm.dir, sound: riserForm.sound }, t('steer:riser'))}${sel('bars', RISER_BARS.map(b => [b, b === 'auto' ? t('riserAuto') : t('riserBarsN', { n: b })]), 'riserBars')}${sel('dir', [['up', t('riserDir:up')], ['down', t('riserDir:down')]], 'riserDir')}${sel('sound', RISER_SOUNDS.map(x => [x, t(`riserSound:${x}`)]), 'riserSound')}${lockBtn('riser')}</div>`;
     // the complexity row (ui-polish-help-voices-complexity D5): «− Simpler» then «+ More complex», their keys drawn on
     // them, and the track count beside them (under them on a phone), between the instruments and the Riser
-    const cxRow = `<div class="arr-cx">${btn({ kind: 'less-complex' }, null, { kbd: '−', keys: '-' })}${btn({ kind: 'more-complex' }, null, { kbd: '+', keys: 'Plus' })}<p class="arr-info muted">${esc(t('arrCount', { n: total, usual: item.plan.usualHigh, cap: TRACK_CAP }))}</p></div>`;
+    const cxRow = `<div class="arr-cx">${btn({ kind: 'less-complex' }, null, { kbd: '−', keys: '-' })}${btn({ kind: 'more-complex' }, null, { kbd: '+', keys: 'Plus' })}<p class="arr-info muted">${esc(t(nowN === total ? 'arrCount' : 'arrCountNext', { n: nowN, next: total, usual: item.plan.usualHigh, cap: TRACK_CAP }))}</p></div>`;
     // (the two groups named, ui8 option B: a small label above each, none for an empty group; a thin line between them
     // when they wrap, set by markArrWrap after the rebuild; fix-30b: a third label, «Build», over the complexity and riser
     // rows, which act on the whole song and no longer look part of «Melodic»)
