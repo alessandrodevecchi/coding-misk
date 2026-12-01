@@ -73,6 +73,8 @@ const FAKE = () => {
   const ask = async q => { if (!typed) { typed = true; await page.fill('#radio-steer .ask-input', q); await page.press('#radio-steer .ask-input', 'Enter'); } else await page.evaluate(x => { globalThis.codingMiskRadio.ask.send(x); }, q); await until(() => page.evaluate(() => !globalThis.codingMiskRadio.ask.busy), 8000); await sleep(150); return page.innerText('#radio-steer .ask-answer').catch(() => ''); };
   const calls = () => page.evaluate(() => globalThis.__aiCalls);
   const queue = () => page.innerText('#radio-steer .steer-queue');
+  // (the queue without its countdowns, "+1 arp · 13 s", which change while the check reads it)
+  const queueNow = async () => (await queue()).replace(/\s*·\s*\d+\s*s\b/g, '');
 
   // a precise request: More energy queued, + Arp in its batch
   let a = await ask('more energy and add an arp');
@@ -95,10 +97,10 @@ const FAKE = () => {
   check(/Cannot/.test(a) && /tempo/.test(a) && (await calls()) === before, '"cannot" is answered without asking the model', a.replace(/\n/g, ' '));
 
   // a vague request: a proposal even in Apply at once, applied on Apply
-  const qBefore = await queue();
+  const qBefore = await queueNow();
   a = await ask('it is getting boring');
   check(/vague/i.test(a) && !!(await page.$('#radio-steer [data-ask-apply]')), 'a vague request is a proposal with Apply', a.replace(/\n/g, ' '));
-  check((await queue()) === qBefore, 'nothing is queued before Apply');
+  check((await queueNow()) === qBefore, 'nothing is queued before Apply');
   await page.click('#radio-steer [data-ask-apply]'); await sleep(400);
   check(/chords/i.test(await queue()), 'Apply queues the proposal', (await queue()).replace(/\n/g, ' | ').slice(0, 160));
 
@@ -113,9 +115,11 @@ const FAKE = () => {
   await page.click('#radio-steer [data-ask-menu]');
   const q2 = await queue();
   a = await ask('make it dirtier');
-  check(!!(await page.$('#radio-steer .ask-chip.proposed')) && (await queue()) === q2, 'Ask before applying shows a proposal and queues nothing');
+  // (the queue's own commands may apply on a bar boundary meanwhile: what counts is that Dirtier is not queued)
+  const noDirt = async () => !/dirtier/i.test(await queue());
+  check(!!(await page.$('#radio-steer .ask-chip.proposed')) && (await noDirt()), 'Ask before applying shows a proposal and queues nothing', `${q2.replace(/\n/g, ' | ')} → ${(await queue()).replace(/\n/g, ' | ')}`);
   await page.click('#radio-steer [data-ask-dismiss]'); await sleep(200);
-  check((await queue()) === q2 && !(await page.$('#radio-steer .ask-chip')), 'Dismiss drops the proposal');
+  check((await noDirt()) && !(await page.$('#radio-steer .ask-chip')), 'Dismiss drops the proposal', (await queue()).replace(/\n/g, ' | '));
   await page.evaluate(() => localStorage.setItem('coding-misk-ai', JSON.stringify({ radio: { engine: 'nano', model: 'built-in', apply: 'now' } })));
 
   // not understood, unknown pattern, cancel
@@ -124,9 +128,9 @@ const FAKE = () => {
   a = await ask('add my saved pattern Sunset Lead');
   check(/no saved pattern called “Sunset Lead”/.test(a), 'an unknown saved pattern is refused by name', a.replace(/\n/g, ' '));
   // a "cannot" answer to a request that names one command (probe v4): a proposal of that command, not the note
-  const q3 = await queue();
+  const q3 = await queueNow();
   a = await ask('go to the drop part');
-  check(/may not match/.test(a) && !/tempo/.test(a) && !!(await page.$('#radio-steer .ask-chip')) && (await queue()) === q3, 'a "cannot" answer to "go to the drop part" becomes a proposal of Drop', a.replace(/\n/g, ' '));
+  check(/may not match/.test(a) && !/tempo/.test(a) && !!(await page.$('#radio-steer .ask-chip')) && (await queueNow()) === q3, 'a "cannot" answer to "go to the drop part" becomes a proposal of Drop', a.replace(/\n/g, ' '));
   if (shots) await (await page.$('#radio-steer .ask-row')).screenshot({ path: path.join(shots, 'ai-cannot-drop.png') });
   await page.click('#radio-steer [data-ask-dismiss]'); await sleep(200);
   // a request for the drop (#25): Drop without the model (the fake model would answer "+ Pad, Brighter"), applied or

@@ -22,16 +22,20 @@ async function launch() {
 }
 const compose = page => page.evaluate(() => globalThis.codingMiskPatterns.compose());
 const cap = (page, fn, arg) => page.evaluate(([f, a]) => new Function('C', 'a', `return (${f})(C, a)`)(globalThis.codingMiskCaptions, a), [fn.toString(), arg]);
-async function openSong(page, id, { profile = 'switch', style = 'auto', narrated = false } = {}) {
+async function openSong(page, id, { profile = 'switch', style = 'auto', narrated = false, opening = id === 'luci-rosse' && profile === 'switch' ? 'full-kick' : null } = {}) {
   await page.click('[data-tab="componi"]'); await sleep(300);
   for (let k = 0; k < 3; k++) { await page.selectOption('#track-pick', id); await sleep(1200); if ((await compose(page)).T.id === id) break; }
   if (await page.$eval('#live-toggle', el => el.getAttribute('aria-pressed')) !== 'true') { await page.click('#live-toggle'); await sleep(600); }
   await page.$eval(`#live-profile [data-profile="${profile}"]`, el => el.click());
   await sleep(400);
+  // (varied-openings: a Live coder song draws its own opening now; the counts and bars below are those of the full-kick
+  // opening luci-rosse drew before, as in check-spoken.mjs, so that opening is picked)
+  if (opening) { await page.selectOption('#live-opening', opening); await sleep(400); }
   await page.selectOption('#live-narrator-style', style).catch(() => {});
   await sleep(300);
   const nd = await page.$('#live-narrated');
-  if (nd && !(await nd.evaluate(el => el.hidden || el.disabled)) && (await nd.evaluate(el => el.getAttribute('aria-pressed') === 'true')) !== narrated) { await nd.click(); await sleep(300); }
+  // (clicked through the page, which opens the Compose view that holds it: a handle in a hidden view cannot be clicked)
+  if (nd && !(await nd.evaluate(el => el.hidden || el.disabled)) && (await nd.evaluate(el => el.getAttribute('aria-pressed') === 'true')) !== narrated) { await page.click('#live-narrated'); await sleep(300); }
   await page.waitForFunction(() => { const b = globalThis.codingMiskBars().compose; return !b.pending; }, null, { timeout: WAIT });
   await sleep(800);
 }

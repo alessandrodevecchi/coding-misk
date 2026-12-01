@@ -193,10 +193,11 @@ const INIT = () => {
     await clickRow('a'); await opened('a.wav');
     let s = await dec();
     check(s.canNext && !s.canPrev && s.next === 'b', 'the first row: Previous disabled, Next to b', `${s.canPrev} ${s.canNext} ${s.next}`);
-    check(await page.$eval('#pb-prev', b => b.disabled) && !(await page.$eval('#pb-next', b => b.disabled)), 'the player bar: Previous disabled, Next enabled');
     const t0 = await now();
     await page.click(await page.evaluate(() => (document.querySelector('#dc-play') ? '#dc-play' : '#play')));
     const prepped = await waitFor(async () => { const x = await dec(); return x.prep && x.prep.state === 'ready' ? x : null; }, 15000);
+    // (the bar controls what was last started, play-source D2: an opened track is in the bar once it plays)
+    check(await page.$eval('#pb-prev', b => b.disabled) && !(await page.$eval('#pb-next', b => b.disabled)), 'the player bar: Previous disabled, Next enabled');
     const lt = await longSince(t0);
     check(!!prepped && prepped.prep.name === 'b', 'Autoplay: a 20-second track prepares the next one at once (read, decoded, Live analysis started)', prepped && JSON.stringify(prepped.prep.times));
     measures.prepare = prepped && prepped.prep.times;

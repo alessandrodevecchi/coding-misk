@@ -24,7 +24,8 @@ const idsOf = t => (t.type === 'drums' ? [...new Set(Object.entries((t.patterns.
 
 // the radio's start button stops it while it plays (the seed field is read-only meanwhile)
 async function stopRadio(page) {
-  if ((await page.getAttribute('#radio-start', 'aria-pressed')) === 'true') await page.click(await page.evaluate(() => (globalThis.codingMiskRadio && globalThis.codingMiskRadio.on ? '#stop' : '#radio-start')));
+  // (the radio's own state: the start key has no pressed state since the player bar plays the radio)
+  if (await page.evaluate(() => !!(globalThis.codingMiskRadio && globalThis.codingMiskRadio.on))) await page.click('#stop');
   await sleep(400);
 }
 // play code from a bar for ms in real time: the output peak, the peak of some analysers, underruns, long tasks, notes

@@ -79,6 +79,8 @@ const shot = async (page, name) => { if (!SHOTS) return; fs.mkdirSync(SHOTS, { r
       const song = await open(browser, { 'coding-misk-code-over': { stage: true }, 'coding-misk-code-widgets': cloudy });
       await playSong(song.page, id);
       const w = await watch(song.page, 14);
+      // (on a loaded machine the pad's section may not be drawn within 14 s: watched up to 16 s more for the cloud)
+      if (id === PAD && !w.clouds) { const more = await watch(song.page, 16); w.clouds = Math.max(w.clouds, more.clouds); }
       // (how many widgets a section gets is drawn by the seed: a song without a pad may get none, never two)
       check(id === PAD ? w.clouds === 1 : w.clouds <= 1, `${id}: with every line asking for the tone cloud, ${id === PAD ? 'exactly one is drawn' : 'never more than one'}`, `most ${w.clouds}`);
       await song.ctx.close();

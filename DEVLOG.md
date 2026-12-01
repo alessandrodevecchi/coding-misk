@@ -4428,3 +4428,12 @@ Note del proprietario (01/12) e un fallimento di `check-navigation` nella regres
 - **Nota della radio.** «Valgono dai prossimi brani. Il brano in onda si cambia dalla Console.»: tolta la frase sul pannello Nuovo brano di Componi.
 - **«?» di Brani, Playlist e Decode** a 28 px come quello della riga delle tab (fx30-19 lo aveva rimpicciolito solo lì; `check-navigation` lo segnalava).
 - **Controllo nuovo** `tools/check-confirm-open.cjs`.
+
+## 2026-12-01: controlli rossi dopo l'integrazione
+
+Otto controlli nel browser fallivano due volte sull'integrazione (`chore/95-integration`).
+
+- **App.** `fitLane` cercava `co-on` sul genitore di `#say`, che con i layout (#96) è `.stagein`: sotto Code over una riga lunga restava su una riga e veniva tagliata. Ora legge `co-on` dal palco (`check-captions`). Il `_base` della lista dei campioni diventava un suono `_base` nella mappa di Strudel (un file `/samples//samples/` che non si decodifica, `check-sounds`): tolto dalla mappa a ogni caricamento.
+- **Controlli vecchi.** `check-song-pages` (i brani Crescendo letti dai file, non dal nome), `check-gestures` (la radio si ferma dal suo stato, il tasto non ha più `aria-pressed`), `check-patterns` (il pannello traccia apre sulla traccia scelta, le batterie non hanno il menu dei preset), `check-captions` (apertura full-kick come `check-spoken`, clic su Narrated growth dalla pagina), `check-decode-library` (la barra prende la traccia quando suona), `check-ai` (la coda senza i conti alla rovescia).
+- **Carico.** `check-widget-placement` (la nuvola dopo 14 s con load ~26: ora aspetta fino a 30 s), i 100 ms di `check-decode-library` e gli underrun di `check-gestures` passano a carico normale.
+- **Aperto.** `check-gestures`, industrial seme 2: Metal hits alza la linea fx di 0,03 oltre la tolleranza, ripetibile; da guardare a parte.

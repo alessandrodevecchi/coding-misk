@@ -201,6 +201,9 @@ const shot = (page, name) => (shots ? page.screenshot({ path: path.join(shots, n
 
   // Compose: the listen button next to a preset menu
   await page.click('[data-mode="ascolta"]'); await page.click('[data-tab="componi"]'); await sleep(600);
+  // (the track panel opens on the selected track since the four views, #96, and the loop's first track is the drums,
+  // which has no preset menu: the panel shows every track of the section)
+  await page.click('#track-panel [data-view="full"]').catch(() => {}); await sleep(300);
   const host = await page.$('#track-panel [data-ptrk] [id$="_pt-preset"]');
   const ti = await host.evaluate(el => +el.closest('[data-ptrk]').dataset.ptrk);
   const d = await draft(), tr = d.T.tracks[ti], sec = d.T.sections[d.sel || 0];

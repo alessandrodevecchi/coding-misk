@@ -30,7 +30,11 @@ const check = (ok, name, extra = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'}  
   }
   await page.click('[data-f="builds"][data-v="crescendo"]'); await sleep(400);
   const cresc = await visible();
-  check(cresc.length >= 6 && cresc.every(id => /crescendo-|switch-/.test(id)), 'build style crescendo', cresc.join(','));
+  // the songs built in the Crescendo style, read from the song files (test songs like prova-* are among them)
+  const fs = require('fs'), path = require('path'), dir = path.join(__dirname, '..', 'songs');
+  const crescIds = new Set(fs.readdirSync(dir).filter(f => f.endsWith('.json')).map(f => f.slice(0, -5))
+    .filter(id => { try { return JSON.parse(fs.readFileSync(path.join(dir, `${id}.json`), 'utf8')).buildStyle === 'crescendo'; } catch (e) { return false; } }));
+  check(cresc.length >= 6 && cresc.every(id => crescIds.has(id)), 'build style crescendo', cresc.filter(id => !crescIds.has(id)).join(','));
   await page.click('#sv-never'); await sleep(400);
   check(!(await visible()).includes('crescendo-primo-passo') && (await visible()).length === cresc.length - 1, 'never played hides a played song');
   if (process.argv[2]) await page.screenshot({ path: process.argv[2], clip: { x: 0, y: 500, width: 1440, height: 1000 } });
