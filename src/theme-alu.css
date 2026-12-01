@@ -169,6 +169,10 @@
 :root[data-ui="alu"] .step[aria-pressed="true"] { background: var(--alu-keyd); border-color: var(--alu-keyd); }
 :root[data-ui="alu"] .step.now { outline: 2px solid var(--alu-fill); outline-offset: -1px; }
 :root[data-ui="alu"] .mini { background: var(--alu-key); border-color: var(--ctl-line); color: var(--ink); font-family: var(--mono); font-weight: 500; text-transform: lowercase; }
+/* m and s on (Arrangement rows, the radio Mixer): mute lit like a pressed key, solo the orange key, so on reads apart
+   from off in both variants (the .mini rule above would hide the base fills) */
+:root[data-ui="alu"] .mini:is([data-mute], [data-mix-mute])[aria-pressed="true"] { background: var(--alu-keyd); border-color: var(--alu-keyd); color: var(--alu-keydi); font-weight: 700; }
+:root[data-ui="alu"] .mini[data-solo][aria-pressed="true"] { background: var(--alu-fill); border-color: var(--alu-fill-edge); color: var(--alu-fill-ink); font-weight: 700; }
 :root[data-ui="alu"] .trk-cell { background: color-mix(in srgb, var(--line) 45%, transparent); border-radius: 2px; font-family: var(--mono); font-weight: 400; }
 :root[data-ui="alu"] .trk-cell.on:not(.ncell, .xcell) { background: var(--alu-keyd); color: var(--alu-keydi); }
 :root[data-ui="alu"] .trk-cell[aria-current="true"] { background: var(--alu-fill); color: var(--alu-fill-ink); outline: 1px solid var(--ink); }

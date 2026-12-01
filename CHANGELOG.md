@@ -294,6 +294,9 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 
 ### Fixed
 
+- Solo and mute keys that are on in the Compose arrangement and the radio Mixer are filled in every theme, ALU and GRAFITE included.
+- The radio console's track count matches the Mixer and gives the next phrase's count when it differs.
+- The radio director no longer takes out its own tracks to make room for the tracks added with "+".
 - Strudel lessons: the intro no longer splits into narrow columns on a phone.
 - Hardware theme: the radio track card uses the visual's accent for its border, open name and marks, like its buttons, and the Movement knob's value is amber like the other displays.
 - Crescendo and Live coder growth: a track with two movement devices of the same kind on different targets (a path on the volume and one on the filter) ends the growth with both.
