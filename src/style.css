@@ -1302,6 +1302,8 @@ button.tag-chip:hover { border-color: var(--ink); color: var(--ink); }
 .mix-row { display: grid; align-items: center; gap: 6px; font-size: 13px; min-width: 0; }
 .mix-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mix-row .mini[aria-pressed="true"] { color: var(--a1); border-color: var(--a1); }
+/* the Mixer's M on is filled like the Arrangement's (the lock keeps the outline) */
+.mix-row .mini[data-mix-mute][aria-pressed="true"] { background: var(--s2); color: var(--on-accent); border-color: var(--s2); }
 .mix-val { min-width: 3.2em; font: 12px/18px var(--mono); color: var(--muted); text-align: center; font-variant-numeric: tabular-nums; }
 /* D4: rows, the card under its row */
 .steer-mixer[data-view="rows"] { display: flex; flex-direction: column; gap: 2px; max-width: 760px; }
