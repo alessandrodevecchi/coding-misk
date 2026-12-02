@@ -4453,3 +4453,7 @@ Nota del proprietario su fx31-4: «Gesto registrato» non si vede, né nel codic
 - **Cosa.** Proposta 1 approvata: un modulo del rack con un gesto registrato mostra «Gesto» sulla sua riga, accanto al pallino di registrazione; il clic apre i dettagli dove ci sono «Gesto registrato: N punti» e il grafico. Prima il gesto si vedeva solo aprendo ☰.
 - **Controllo.** `check-live-knobs`, percorso del proprietario: il segno è visibile con i dettagli chiusi e il clic sul segno apre il corpo con «Gesto registrato». 52 ok su 5303.
 - **Pompa e Gate.** Il proprietario vuole che tutte le manopole funzionino allo stesso modo; resta in sospeso finché sceglie (serve un gesto letto a ogni nota, non sul bus della nota tenuta).
+
+## 2026-12-02: versione `v0.6.0-beta.3` su develop
+
+- Punto fermo chiesto dal proprietario prima della varietà della radio, che cambia il suono dei brani nuovi: develop (`#95` movimento e manopole, `#96` disposizioni e navigazione, le correzioni di novembre e dicembre) diventa `v0.6.0-beta.3`. Tag annotato su develop, come `v0.6.0-beta.2`; main non cambia.

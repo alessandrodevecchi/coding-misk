@@ -5,6 +5,8 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 
 ## [Unreleased]
 
+## [0.6.0-beta.3] - 2026-12-02
+
 ### Added
 
 - A rack device with a recorded gesture shows a «Gesture» mark on its row, which opens its details.
@@ -429,5 +431,6 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 - Songs keep playing when the tab is in the background.
 - Sample addresses that never loaded.
 
-[Unreleased]: https://github.com/alessandrodevecchi/coding-misk/compare/v0.6.0-beta.2...HEAD
+[Unreleased]: https://github.com/alessandrodevecchi/coding-misk/compare/v0.6.0-beta.3...HEAD
+[0.6.0-beta.3]: https://github.com/alessandrodevecchi/coding-misk/compare/v0.6.0-beta.2...v0.6.0-beta.3
 [0.6.0-beta.2]: https://github.com/alessandrodevecchi/coding-misk/compare/v0.5.0...v0.6.0-beta.2
